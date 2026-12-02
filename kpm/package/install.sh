@@ -17,8 +17,18 @@ say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
   SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$"
-  say "Installing $(basename "$DEST")..."
-  cp "$SOURCE" "$TEMP"; chmod 755 "$TEMP"; mv -f "$TEMP" "$DEST"
+  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
+    say "Already current; leaving unchanged: $(basename "$DEST")"
+    return 0
+  fi
+  if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+    say "Updating active launcher: $(basename "$DEST")"
+  else
+    say "Installing active launcher: $(basename "$DEST")"
+  fi
+  cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
+  chmod 755 "$TEMP" || { rm -f "$TEMP"; return 1; }
+  mv -f "$TEMP" "$DEST"
 }
 
 
@@ -172,19 +182,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
   exit 1
 fi
 
-# Temporary hidden handoff for the already-running pre-upgrade Update All script.
-# The new updater performs the cleanup itself, then removes this one-use shim.
-cat > "$INTERNAL_DIR/cleanup.sh" <<'CLEANUP_HANDOFF'
-#!/bin/sh
-SELF="$0"
-sh "/mnt/us/documents/KPM-Update-All.sh" --cleanup-only
-RESULT=$?
-rm -f "$SELF"
-exit "$RESULT"
-CLEANUP_HANDOFF
-chmod 700 "$INTERNAL_DIR/cleanup.sh"
-
-say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup files are installed."
+say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
 say "Manual launchers installed: native bridge export, JavaScript bundle export, current Royal Road page-fetch test, USB display inspection, and KPM updater."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
