@@ -190,9 +190,9 @@ else
 fi
 say ""
 
-# The Dropbox uploader is a separate KPM package, but it is installed from a
-# verified local KPKG so a missing repository-index entry cannot block the core
-# tools dependency graph.
+# Install the Dropbox uploader as a separate KPM package. The package is
+# downloaded to the private tools directory and installed from a local KPKG,
+# so an unavailable repository-index entry cannot break the core upgrade.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
   ADDON_VERSION="1.0.0"
@@ -202,24 +202,7 @@ install_dropbox_uploader() {
   ADDON_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
 
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
-    CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | grep -E '^[[:space:]]*[0-9]+[[:space:],]*if run_and_show "$KPM" -y upgrade; then
-  say "SUCCESS — KPM upgrade completed."
-  say ""
-  say "Checking the separate Dropbox Test Uploader package..."
-  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but Dropbox Test Uploader was not installed; see the error above."; fi
-  say ""
-  say "Checking and removing retired project artifacts..."
-  if cleanup_retired_files; then say "SUCCESS — retired artifacts are absent or removed."; else say "WARNING — unresolved retired artifacts will be checked again next time."; fi
-  say ""
-  say "Regenerating the Kindle software version report..."
-  if [ -x "$VERSION_REPORT" ]; then
-    if run_and_show sh "$VERSION_REPORT"; then say "SUCCESS — Kindle-Version-Report.txt was regenerated and replaced."; else say "WARNING — version report refresh failed."; fi
-  else say "WARNING — internal version-report helper is missing: $VERSION_REPORT"; fi
-  say "Finished: $(date)"
-  exit 0
-else RC=$?; say "ERROR — KPM upgrade failed (exit code $RC). Cleanup was not run."; say "Finished: $(date)"; exit "$RC"; fi
- | tr -cd '0-9\\n' | awk 'BEGIN { ORS="." } { print }')"
-    CURRENT_VERSION="$(printf '%s' "$CURRENT_VERSION" | sed 's/[.]*$//')"
+    CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
     if [ "$CURRENT_VERSION" = "$ADDON_VERSION" ]; then
       say "Dropbox Test Uploader $ADDON_VERSION is already installed through KPM."
       return 0
@@ -254,10 +237,12 @@ else RC=$?; say "ERROR — KPM upgrade failed (exit code $RC). Cleanup was not r
 
   say "Installing Dropbox Test Uploader through KPM as a separate package..."
   if run_and_show "$KPM" -y install "file://$ADDON_CACHE"; then
+    rm -f "$ADDON_CACHE"
     say "SUCCESS — Dropbox Test Uploader $ADDON_VERSION installed through KPM."
     return 0
   else
     RC=$?
+    rm -f "$ADDON_CACHE"
     say "ERROR — Dropbox Test Uploader installation failed (exit code $RC)."
     return "$RC"
   fi
@@ -266,6 +251,9 @@ else RC=$?; say "ERROR — KPM upgrade failed (exit code $RC). Cleanup was not r
 say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
+  say ""
+  say "Checking the separate Dropbox Test Uploader package..."
+  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but Dropbox Test Uploader was not installed; see the error above."; fi
   say ""
   say "Checking and removing retired project artifacts..."
   if cleanup_retired_files; then say "SUCCESS — retired artifacts are absent or removed."; else say "WARNING — unresolved retired artifacts will be checked again next time."; fi
