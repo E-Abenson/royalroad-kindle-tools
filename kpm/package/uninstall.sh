@@ -23,7 +23,8 @@ fi
 
 for ITEM in RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
   RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
-  KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh KPP-Page-Text-Capture.sh \
+  KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh \
+  KPP-InPage-Text-Test-Install.sh KPP-Page-Text-Capture.sh \
   RR-KPP-Bytecode-Export.sh Install-Rabbinic-Screensavers.sh \
   RR-LIPC-READONLY-PROBE.sh RR-LIPC-READONLY-UPLOAD.sh; do
   rm -f "$DOCS/$ITEM"
@@ -43,7 +44,17 @@ rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh"
   "$DOCS/.royalroadtools/bytecode-export.sh" \
   "$DOCS/.royalroadtools/inspector-upload.sh" \
   "$DOCS/.royalroadtools/kpp-page-capture" \
+  "$DOCS/.royalroadtools/KPPBrowser.db.before-inpage-test" \
   "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
+
+# Remove only this package's diagnostic bookmark; leave all other bookmarks alone.
+if [ -f /var/local/KPPBrowser.db ] && command -v sqlite3 >/dev/null 2>&1; then
+  sqlite3 -cmd '.timeout 5000' /var/local/KPPBrowser.db \
+    "DELETE FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" >/dev/null 2>&1 || true
+fi
+for ITEM in "$DOCS"/RoyalRoad-Page-Capture-*.txt; do
+  [ -f "$ITEM" ] && rm -f "$ITEM"
+done
 rm -rf "$DOCS/USB-Screen-Inspection"
 rmdir "$DOCS/.royalroadtools" "$DOCS/.rr-kpp-research" 2>/dev/null || true
 
