@@ -144,10 +144,50 @@ say "Device time: $(date)"
 say "Progress will appear here and be saved to $LOG."
 if [ ! -x "$KPM" ]; then say "ERROR: KPM executable not found at $KPM"; exit 1; fi
 say ""
+APPSTORE_REPO_ID="dominikdorn"
+APPSTORE_REPO_URL="https://raw.githubusercontent.com/domdorn/kindlepw2-kpm/main/manifest.v2.json"
+APPSTORE_PACKAGE_ID="koplugin-appstore"
+APPSTORE_KPM_DIR="/mnt/us/kmc/kpm/packages/koplugin-appstore"
+APPSTORE_PLUGIN_DIR="/mnt/us/koreader/plugins/appstore.koplugin"
+
+say "Checking the KOReader App Store package source..."
+if "$KPM" list-repo 2>&1 | grep -Fq "$APPSTORE_REPO_ID"; then
+  say "KOReader App Store repository is already registered."
+else
+  say "Registering the KOReader App Store package repository..."
+  if run_and_show "$KPM" add-repo "$APPSTORE_REPO_URL"; then
+    say "KOReader App Store repository registered."
+  else
+    RC=$?
+    say "ERROR — could not register the KOReader App Store repository (exit code $RC)."
+    exit "$RC"
+  fi
+fi
+say ""
+
 say "STEP 1 OF 2 — Refreshing registered KPM repositories..."
 if run_and_show "$KPM" update; then say "Repository refresh succeeded."
 else RC=$?; say "ERROR — KPM repository refresh failed (exit code $RC). Package upgrades and cleanup skipped."; exit "$RC"; fi
 say ""
+say "Ensuring the KOReader App Store is installed and KPM-managed..."
+if [ -d "$APPSTORE_KPM_DIR" ] && [ -d "$APPSTORE_PLUGIN_DIR" ]; then
+  say "KOReader App Store is installed; KPM will check it for updates below."
+else
+  if [ ! -d "/mnt/us/koreader" ]; then
+    say "ERROR — KOReader was not found at /mnt/us/koreader; App Store installation skipped."
+    exit 1
+  fi
+  say "App Store package is missing or incomplete; installing it through KPM..."
+  if run_and_show "$KPM" -y install "$APPSTORE_PACKAGE_ID"; then
+    say "SUCCESS — KOReader App Store package installed through KPM."
+  else
+    RC=$?
+    say "ERROR — KOReader App Store installation failed (exit code $RC)."
+    exit "$RC"
+  fi
+fi
+say ""
+
 say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
