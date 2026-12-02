@@ -37,10 +37,10 @@ cleanup_retired_files() {
     fi
   done
 
-  # Retired files only. KPP-Page-Text-Capture is the one current page-fetch test;
-  # keep its launcher, private helper, and RoyalRoad-Page-Capture-*.txt results.
-  # Working exporters, USB inspector, updater, current report, books, EPUBs,
-  # browser data, and unrelated user files are not targets.
+  # Retire the separate offscreen WebKit test. The active page test now runs
+  # inside the existing KPP tab as a bookmarklet; keep only its installer.
+  # Working exporters, USB inspector, updater, report, books, EPUBs and browser
+  # data are not targets.
   remove_names \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \
@@ -54,13 +54,13 @@ cleanup_retired_files() {
     RoyalRoadTools-Cleanup.sh RoyalRoadTools-Cleanup-Queue.txt RoyalRoadTools-Cleanup-Completed.txt RoyalRoadTools-Cleanup.log \
     Install-RoyalRoadTools.sh KPP-Comprehensive-Diagnostic-upload-url.txt KPP-Last-Open-Page-Check-upload-url.txt \
     KPP-Comprehensive-Diagnostic.txt KPP-Last-Open-Page-Check.txt KPP-Comprehensive-Diagnostic.sh KPP-Last-Open-Page-Check.sh \
-    RR-KPP-Bytecode-Export.sh KPP-Bytecode-Export.txt Install-Rabbinic-Screensavers.sh Install-Rabbinic-Screensavers.log \
+    KPP-Page-Text-Capture.sh RR-KPP-Bytecode-Export.sh KPP-Bytecode-Export.txt Install-Rabbinic-Screensavers.sh Install-Rabbinic-Screensavers.log \
     KindleBatchPrepareFix.sh KindleBatchPrepareFix.log KindleBatchPrepare-main.lua.gz \
     KPP-Native-Bridge-Full-Export.sh KPP-Native-Bridge-Full-Export.txt
 
   # Generated test/status patterns only; no recursive sweep of Documents.
   remove_patterns \
-    RoyalRoadTools-test-*.log .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
+    RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
     .KindleBatchPrepareFix-status.* .RR-JS-Smoke-Test-upload-*.txt .RR-JS-Smoke-Test-response-*.txt \
     .RR-JS-Smoke-Test-headers-*.txt .RR-KPP-Bundle-Scan-upload-*.txt .RR-KPP-Bundle-Scan-response-*.txt \
     .RR-KPP-Bundle-Scan-headers-*.txt .RR-KPP-Interface-Inspector-* .KPM-Update-All-status.* \
@@ -76,6 +76,7 @@ cleanup_retired_files() {
   remove_file "$INTERNAL/inspector-upload.sh"
   remove_file "$INTERNAL/bytecode-export.sh"
   remove_file "$INTERNAL/last-open-page-private.txt"
+  remove_file "$INTERNAL/kpp-page-capture"
   remove_file "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
   rmdir "$DOCS/.rr-kpp-research" 2>/dev/null || true
 
@@ -86,6 +87,7 @@ cleanup_retired_files() {
     scriptlets/RR-KPP-Bundle-Scan.sh scriptlets/RR-Upload-Bundle-Scan.sh \
     scriptlets/RR-KPP-Interface-Inspector.sh scriptlets/RR-KPP-Interface-Inspector-Upload.sh \
     scriptlets/KPP-Comprehensive-Diagnostic.sh scriptlets/KPP-Last-Open-Page-Check.sh \
+    scriptlets/KPP-Page-Text-Capture.sh files/kpp-page-capture.gz \
     scriptlets/RR-KPP-Bytecode-Export.sh scriptlets/RR-JS-Smoke-Test.sh \
     scriptlets/RR-LIPC-Metadata-Check.sh scriptlets/RR-Upload-Diagnostic.sh \
     scriptlets/KindleBatchPrepareDiagnostics.sh scriptlets/RoyalRoadTools.sh \
@@ -109,15 +111,15 @@ cleanup_retired_files() {
   if [ -f "$DB" ] && command -v sqlite3 >/dev/null 2>&1; then
     TABLE_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bookmark';" 2>/dev/null)"
     if [ "$TABLE_COUNT" = "1" ]; then
-      EXISTING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title='Royal Road Session Test' AND url LIKE 'javascript:%';" 2>/dev/null)"
+      EXISTING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" 2>/dev/null)"
       case "$EXISTING" in
         0) ;;
         ''|*[!0-9]*) FAILED=$((FAILED + 1)) ;;
         *)
           BACKUP="$INTERNAL/.KPPBrowser-cleanup-$$.db"
           if sqlite3 -cmd '.timeout 5000' "$DB" ".backup '$BACKUP'" >/dev/null 2>&1 &&
-            sqlite3 -cmd '.timeout 5000' "$DB" "DELETE FROM bookmark WHERE title='Royal Road Session Test' AND url LIKE 'javascript:%';" >/dev/null 2>&1 &&
-            [ "$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title='Royal Road Session Test' AND url LIKE 'javascript:%';" 2>/dev/null)" = "0" ]; then
+            sqlite3 -cmd '.timeout 5000' "$DB" "DELETE FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" >/dev/null 2>&1 &&
+            [ "$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" 2>/dev/null)" = "0" ]; then
             rm -f "$BACKUP"; CLEANED=$((CLEANED + 1))
           else FAILED=$((FAILED + 1)); fi
           ;;
