@@ -10,11 +10,11 @@
       "description": "Manual KPP native and Hermes JavaScript exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.131/royalroad-kindle-tools_1.1.131_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.132/royalroad-kindle-tools_1.1.132_kindlehf.kpkg",
           "version": [
             1,
             1,
-            131
+            132
           ],
           "dependencies": [],
           "supported_platforms": [
