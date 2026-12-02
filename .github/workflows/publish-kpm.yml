@@ -89,37 +89,31 @@ jobs:
           PY
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
-          test -s kpm/package/scriptlets/KPP-Page-Text-Capture.sh
-          test -s kpm/package/files/kpp-page-capture.gz
+          test -s kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
+          test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
+          test ! -e kpm/package/files/kpp-page-capture.gz
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/RR-JS-Smoke-Test.sh
           test ! -e kpm/package/scriptlets/RR-KPP-Bundle-Scan.sh
           test ! -e kpm/package/scriptlets/KPP-Comprehensive-Diagnostic.sh
           test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
           test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
-          test -s scripts/native/kpp_page_capture.c
-          test -s scripts/native/kpp_start.S
-          test -s scripts/native/build_kpp_page_capture.sh
-          grep -Fq "files/kpp-page-capture.gz" kpm/package/install.sh
-          grep -Fq "webkit_web_view_execute_script_return_str" scripts/native/kpp_page_capture.c
-          python - <<'PY'
-          import gzip
-          import struct
-          from pathlib import Path
-          blob = gzip.decompress(Path("kpm/package/files/kpp-page-capture.gz").read_bytes())
-          assert blob[:4] == b"\x7fELF", "helper is not an ELF executable"
-          assert blob[4] == 1 and blob[5] == 1, "helper must be ELF32 little-endian"
-          assert struct.unpack_from("<H", blob, 18)[0] == 40, "helper must target ARM"
-          flags = struct.unpack_from("<I", blob, 36)[0]
-          assert flags & 0x400, "helper must use ARM hard-float ABI"
-          for marker in (
-              b"gtk_offscreen_window_new",
-              b"webkit_web_view_load_uri",
-              b"webkit_web_view_execute_script_return_str",
-              b"/lib/ld-linux-armhf.so.3",
-          ):
-              assert marker in blob, "missing expected Kindle runtime linkage: " + marker.decode()
+          test -s scripts/native/README.md
+          python - "$RUNNER_TEMP/rr-inpage-bookmarklet.js" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path("kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh")
+          source = p.read_text(encoding="utf-8")
+          match = re.search(r'cat > "\$TMP_URL" <<\x27RR_BOOKMARKLET\x27\n(.*?)\nRR_BOOKMARKLET', source, re.S)
+          assert match, "bookmarklet heredoc not found"
+          js = match.group(1)
+          assert js.startswith("javascript:/*RR_INPAGE_TEXT_TEST_V1*/"), "test marker missing"
+          lowered = js.lower()
+          for forbidden in ("xmlhttprequest", "fetch(", ".send(", "document.cookie", "window.open"):
+              assert forbidden not in lowered, "unexpected network/session API in bookmarklet: " + forbidden
+          pathlib.Path(sys.argv[1]).write_text(js[len("javascript:"):], encoding="utf-8")
+          print("Verified the in-page bookmarklet reads the current DOM without network or cookie access.")
           PY
+          node --check "$RUNNER_TEMP/rr-inpage-bookmarklet.js"
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -e kpm/package/scriptlets/KindleBatchPrepareFix.sh
           test ! -e kpm/package/scriptlets/RoyalRoadTools-Cleanup.sh
@@ -231,8 +225,11 @@ jobs:
           grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'KPP-Page-Text-Capture.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'kpp-page-capture.gz' dist/PACKAGE-CONTENTS.txt
+          grep -q 'KPP-InPage-Text-Test-Install.sh' dist/PACKAGE-CONTENTS.txt
+          if grep -Eiq 'KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
+            echo "The retired offscreen WebKit capture test was included in the KPM package."
+            exit 1
+          fi
           if grep -Eiq 'RR-JS-Smoke-Test|RR-KPP-Bundle-Scan|KPP-Comprehensive-Diagnostic|KPP-Last-Open-Page-Check|rav-zvi-usb-overlay-fix[.]kpkg' dist/PACKAGE-CONTENTS.txt; then
             echo "A retired browser test or separate USB overlay package was included in the main KPM package."
             exit 1
@@ -268,7 +265,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on. Dropbox upload is direct from Kindle and uses a one-file explicit handoff; no KOReader or Google Drive dependency. Also includes the current KPP investigation tools, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on. Includes the same-tab KPP in-page DOM test for the currently displayed Royal Road chapter, native and Hermes exports, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The in-page test reads the existing tab without network requests or cookie access. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -293,12 +290,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP investigation exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup, version reporting, and ScreenLockPin KOReader maintenance; the USB overlay fix is separately packaged.",
+              "description": "KPM packages for KPP investigation exports, the same-tab in-page Royal Road DOM test, USB display inspection, automatic retired-artifact cleanup, version reporting, and ScreenLockPin KOReader maintenance; the USB overlay fix is separately packaged.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+                      "description": "Manual KPP native and Hermes JavaScript exports, a same-tab in-page DOM test for the currently displayed Royal Road chapter, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
