@@ -36,3 +36,10 @@ This is deliberately **not** a bookmarklet and does not inject into, attach to, 
 This is an experimental first proof of concept. It was cross-compiled for the Kindle's ARM EABI5 hard-float ABI and linked against libraries in the supplied firmware export, but it has **not yet been runtime-tested on the actual Kindle**. It requires the Kindle GTK display and the matching WebKitGTK runtime. A failed attempt leaves the original browser window untouched. It does not read or export cookies, passwords, browser database rows, process memory, or other browser history entries.
 
 The reproducible native source and build recipe are in `scripts/native/`. The package stores the executable compressed as `files/kpp-page-capture.gz`; the installer validates and expands it into the private `Documents/.royalroadtools/` directory. Uninstall removes that helper and launcher but leaves any previously captured text files in Documents.
+
+
+## Dropbox plugin for KOReader
+
+This package installs a **separate KOReader extension** at `/mnt/us/koreader/plugins/dropbox.koplugin`. In KOReader, open **Tools → Dropbox → Browse and upload files**. Navigate the Kindle filesystem, tap files to select or deselect them, then choose **Upload selected**. You can upload multiple files, including large files. Uploads require a confirmation, show progress, and leave the local originals untouched.
+
+This is a manual file browser. It does not automatically scan folders or upload files, and it is independent of the KPM test-uploader workflow. Both projects use the same private three-line credential file, `Documents/.royalroadtools/dropbox-uploader.conf`: Dropbox App Key, offline refresh token, and the KPM destination. The plugin preserves that file's third line and stores its own destination preference separately in KOReader settings. No second authorization is needed when the shared KPM credentials already exist.

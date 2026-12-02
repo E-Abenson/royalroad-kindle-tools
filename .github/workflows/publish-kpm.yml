@@ -46,6 +46,26 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
+      - name: Validate the manual Dropbox KOReader plugin
+        run: |
+          set -eu
+          test -s kpm/package/files/dropbox.koplugin.tar.gz
+          mkdir -p "$RUNNER_TEMP/dropbox-plugin"
+          tar -tzf kpm/package/files/dropbox.koplugin.tar.gz > "$RUNNER_TEMP/dropbox-plugin-files.txt"
+          grep -qx 'dropbox.koplugin/_meta.lua' "$RUNNER_TEMP/dropbox-plugin-files.txt"
+          grep -qx 'dropbox.koplugin/main.lua' "$RUNNER_TEMP/dropbox-plugin-files.txt"
+          grep -qx 'dropbox.koplugin/pkce.lua' "$RUNNER_TEMP/dropbox-plugin-files.txt"
+          test "$(wc -l < "$RUNNER_TEMP/dropbox-plugin-files.txt" | tr -d ' ')" = "3"
+          tar -xzf kpm/package/files/dropbox.koplugin.tar.gz -C "$RUNNER_TEMP/dropbox-plugin"
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
+          luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/pkce.lua"
+          luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/_meta.lua"
+          grep -Fq 'dropbox-uploader.conf' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
+          grep -Fq 'files.content.write' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
+          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          echo "Validated plugin syntax and shared KPM Dropbox authorization."
       - name: Validate separate USB overlay recovery package
         run: |
           set -eu
@@ -87,6 +107,7 @@ jobs:
           assert not core.get("dependencies"), core
           print("Verified separate Dropbox uploader package and core-package dependency.")
           PY
+          test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test -s kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -157,6 +178,7 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
@@ -233,6 +255,7 @@ jobs:
           grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPP-Page-Text-Capture.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'kpp-page-capture.gz' dist/PACKAGE-CONTENTS.txt
+          grep -q 'dropbox.koplugin.tar.gz' dist/PACKAGE-CONTENTS.txt
           if grep -Eiq 'RR-JS-Smoke-Test|RR-KPP-Bundle-Scan|KPP-Comprehensive-Diagnostic|KPP-Last-Open-Page-Check|rav-zvi-usb-overlay-fix[.]kpkg' dist/PACKAGE-CONTENTS.txt; then
             echo "A retired browser test or separate USB overlay package was included in the main KPM package."
             exit 1
@@ -268,7 +291,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on. Dropbox upload is direct from Kindle and uses a one-file explicit handoff; no KOReader or Google Drive dependency. Also includes the current KPP investigation tools, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Both Dropbox tools share one private authorization file; the KOReader plugin supports manually selected multiple files while the KPM uploader handles one explicitly supplied test result. Also includes the current KPP investigation tools, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:

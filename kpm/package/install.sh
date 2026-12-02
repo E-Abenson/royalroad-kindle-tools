@@ -35,6 +35,107 @@ install_scriptlet() {
 # The USB overlay is a separate KPM package. Do not stage or reapply it here.
 
 
+
+# Install the independent manual Dropbox file browser for KOReader.
+# It shares the exact three-line OAuth credential file with the separate KPM add-on.
+install_dropbox_koreader_plugin() {
+  SOURCE_ARCHIVE="files/dropbox.koplugin.tar.gz"
+  KO_ROOT="/mnt/us/koreader"
+  PLUGIN_ROOT="$KO_ROOT/plugins"
+  PLUGIN_NAME="dropbox.koplugin"
+  DEST_DIR="$PLUGIN_ROOT/$PLUGIN_NAME"
+  STAGE_ROOT="$PLUGIN_ROOT/.dropbox-plugin-stage.$$"
+  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$"
+  BACKUP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.backup.$$"
+  MARKER_NAME=".royalroad-kpm-managed"
+
+  if [ ! -d "$KO_ROOT" ]; then
+    say "ERROR: KOReader root not found: $KO_ROOT"
+    return 1
+  fi
+  if [ -L "$DEST_DIR" ]; then
+    say "ERROR: Refusing to replace a symbolic link at $DEST_DIR."
+    return 1
+  fi
+  if [ -e "$DEST_DIR" ] && {
+    [ ! -f "$DEST_DIR/$MARKER_NAME" ] ||
+    ! grep -Fqx "managed_by=royalroad-kindle-tools" "$DEST_DIR/$MARKER_NAME"
+  }; then
+    say "ERROR: An unmanaged Dropbox KOReader plugin already exists. It was left untouched."
+    return 1
+  fi
+  if ! command -v tar >/dev/null 2>&1 ||
+     [ ! -s "$SOURCE_ARCHIVE" ] ||
+     ! tar -tzf "$SOURCE_ARCHIVE" >/dev/null 2>&1; then
+    say "ERROR: The bundled Dropbox KOReader plugin archive is missing or corrupt."
+    return 1
+  fi
+
+  ARCHIVE_LIST="$(tar -tzf "$SOURCE_ARCHIVE")"
+  for SOURCE_FILE in _meta.lua main.lua pkce.lua; do
+    if ! printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "dropbox.koplugin/$SOURCE_FILE"; then
+      say "ERROR: Dropbox KOReader plugin archive is missing $SOURCE_FILE."
+      return 1
+    fi
+  done
+  ENTRY_COUNT="$(printf '%s\n' "$ARCHIVE_LIST" | wc -l | tr -d ' ')"
+  if [ "$ENTRY_COUNT" != "3" ]; then
+    say "ERROR: Dropbox KOReader plugin archive contains unexpected entries."
+    return 1
+  fi
+
+  mkdir -p "$PLUGIN_ROOT"
+  rm -rf "$STAGE_ROOT" "$TEMP_DIR" "$BACKUP_DIR"
+  if ! mkdir "$STAGE_ROOT" || ! tar -xzf "$SOURCE_ARCHIVE" -C "$STAGE_ROOT"; then
+    rm -rf "$STAGE_ROOT"
+    say "ERROR: Could not extract the Dropbox KOReader plugin."
+    return 1
+  fi
+  STAGED_PLUGIN="$STAGE_ROOT/dropbox.koplugin"
+  if [ ! -s "$STAGED_PLUGIN/main.lua" ] ||
+     [ ! -s "$STAGED_PLUGIN/pkce.lua" ] ||
+     [ ! -s "$STAGED_PLUGIN/_meta.lua" ]; then
+    rm -rf "$STAGE_ROOT"
+    say "ERROR: The extracted Dropbox KOReader plugin is incomplete."
+    return 1
+  fi
+  if ! cp -R "$STAGED_PLUGIN" "$TEMP_DIR"; then
+    rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+    say "ERROR: Could not stage the Dropbox KOReader plugin."
+    return 1
+  fi
+  if ! {
+    printf '%s\n' "managed_by=royalroad-kindle-tools"
+    printf '%s\n' "plugin=dropbox.koplugin"
+    printf '%s\n' "plugin_version=1.0.0"
+  } > "$TEMP_DIR/$MARKER_NAME"; then
+    rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+    say "ERROR: Could not write the Dropbox plugin ownership marker."
+    return 1
+  fi
+  chmod 644 "$TEMP_DIR/main.lua" "$TEMP_DIR/pkce.lua" "$TEMP_DIR/_meta.lua" "$TEMP_DIR/$MARKER_NAME"
+
+  HAD_OLD=0
+  if [ -e "$DEST_DIR" ]; then
+    if ! mv "$DEST_DIR" "$BACKUP_DIR"; then
+      rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+      say "ERROR: Could not preserve the existing managed Dropbox plugin."
+      return 1
+    fi
+    HAD_OLD=1
+  fi
+  if ! mv "$TEMP_DIR" "$DEST_DIR"; then
+    rm -rf "$TEMP_DIR"
+    if [ "$HAD_OLD" -eq 1 ]; then mv "$BACKUP_DIR" "$DEST_DIR" || true; fi
+    rm -rf "$STAGE_ROOT"
+    say "ERROR: Could not install the Dropbox KOReader plugin."
+    return 1
+  fi
+  rm -rf "$BACKUP_DIR" "$STAGE_ROOT"
+  say "Installed the separate manual Dropbox KOReader file-browser plugin."
+  say "It shares Documents/.royalroadtools/dropbox-uploader.conf with the KPM Dropbox uploader."
+}
+
 # Install the KPM-managed ScreenLockPin plugin into the existing KOReader tree.
 # Plugin PIN/settings live in KOReader's settings.reader.lua, not in this code folder.
 install_screenlockpin_plugin() {
@@ -154,8 +255,9 @@ chmod 700 "$CAPTURE_HELPER_TEMP"
 mv -f "$CAPTURE_HELPER_TEMP" "$INTERNAL_DIR/kpp-page-capture"
 install_scriptlet "scriptlets/RoyalRoadTools-Version-Info.sh" "$INTERNAL_DIR/version-info.sh"
 install_screenlockpin_plugin
+install_dropbox_koreader_plugin
 
-say "ScreenLockPin installation step complete."
+say "ScreenLockPin and the separate Dropbox KOReader plugin installation steps are complete."
 say "Reading the package version from manifest.json..."
 VERSION_COMPONENTS="$(sed -n '/"version"[[:space:]]*:/,/]/p' manifest.json | grep -E '^[[:space:]]*[0-9]+[[:space:],]*$' | tr -cd '0-9\n' | tr '\n' ' ')"
 set -- $VERSION_COMPONENTS

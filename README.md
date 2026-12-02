@@ -38,3 +38,10 @@ Batch Preparation is not part of the regular KPM package. Its optional repair sc
 ## Experimental KPP Royal Road page-text capture
 
 The KPM package includes an experimental **KPP-Page-Text-Capture** launcher. It reads only KPP's latest-page history metadata and opens that Royal Road address in a separate GTK offscreen WebKit view to extract visible text. It does not use bookmarklets, does not inject into the running browser, and does not navigate or modify the existing browser window. The separate WebKit instance does not share KPP's cookies or login state, so authenticated pages or anti-bot challenges may prevent capture. The helper is compiled for the Kindle's ARM hard-float ABI against the matching exported firmware libraries, but it has not yet been runtime-tested on the device. See [the KPM package documentation](kpm/package/README.md) for its limitations.
+
+
+## Dropbox for KOReader
+
+The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader is a one-file uploader for an explicitly supplied test result. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to `/Kindle tests` (or another configured Dropbox folder). It does not depend on a KPM test being run, and it never uploads files without your selection.
+
+Both use the same private credential file at `/mnt/us/documents/.royalroadtools/dropbox-uploader.conf`. It contains the App Key, offline refresh token, and KPM destination on separate lines. The KOReader plugin preserves the KPM destination line and stores its own chosen destination in KOReader settings.

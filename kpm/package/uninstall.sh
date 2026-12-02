@@ -2,6 +2,16 @@
 DOCS="/mnt/us/documents"
 if [ "$1" = "upgrade" ]; then exit 0; fi
 
+
+# Remove only the Dropbox KOReader plugin installed and marked by this package.
+# Preserve the shared Dropbox authorization file for the separate KPM uploader.
+DROPBOX_PLUGIN_DIR="/mnt/us/koreader/plugins/dropbox.koplugin"
+DROPBOX_PLUGIN_MARKER="$DROPBOX_PLUGIN_DIR/.royalroad-kpm-managed"
+if [ -f "$DROPBOX_PLUGIN_MARKER" ] &&
+   grep -Fqx "managed_by=royalroad-kindle-tools" "$DROPBOX_PLUGIN_MARKER"; then
+  rm -rf "$DROPBOX_PLUGIN_DIR"
+fi
+
 # Remove only the ScreenLockPin code folder installed by this package.
 # KOReader's central settings.reader.lua, including the PIN, is never deleted.
 SCREENLOCKPIN_DIR="/mnt/us/koreader/plugins/screenlockpin.koplugin"
