@@ -2,12 +2,12 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "KPM packages for KPP investigation exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup, version reporting, and ScreenLockPin KOReader maintenance; the USB overlay fix is separately packaged.",
+  "description": "KPM packages for KPP investigation exports, the same-tab in-page Royal Road DOM test, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; the USB overlay fix is separately packaged.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "Manual KPP native and Hermes JavaScript exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+      "description": "Manual KPP native and Hermes JavaScript exports, a same-tab in-page DOM test for the currently displayed Royal Road chapter, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
       "artifacts": [
         {
           "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.134/royalroad-kindle-tools_1.1.134_kindlehf.kpkg",
