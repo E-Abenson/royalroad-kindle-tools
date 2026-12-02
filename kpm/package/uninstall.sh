@@ -1,5 +1,6 @@
 #!/bin/sh
 DOCS="/mnt/us/documents"
+INTERNAL="$DOCS/.royalroadtools"
 if [ "$1" = "upgrade" ]; then exit 0; fi
 
 # Remove only the ScreenLockPin code folder installed by this package.
@@ -13,7 +14,8 @@ fi
 
 for ITEM in RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
   RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
-  KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh KPP-Page-Text-Capture.sh \
+  KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh \
+  KPP-InPage-Text-Test-Install.sh KPP-Page-Text-Capture.sh \
   RR-KPP-Bytecode-Export.sh Install-Rabbinic-Screensavers.sh \
   RR-LIPC-READONLY-PROBE.sh RR-LIPC-READONLY-UPLOAD.sh; do
   rm -f "$DOCS/$ITEM"
@@ -29,13 +31,23 @@ for ITEM in Kindle-Version-Report.txt .RoyalRoadTools-installed-version.txt \
   .USB-Screen-Inspection-delete-url.txt; do
   rm -f "$DOCS/$ITEM"
 done
-rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh" \
-  "$DOCS/.royalroadtools/bytecode-export.sh" \
-  "$DOCS/.royalroadtools/inspector-upload.sh" \
-  "$DOCS/.royalroadtools/kpp-page-capture" \
-  "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
+for ITEM in "$DOCS"/RoyalRoad-Page-Capture-*.txt; do
+  [ -f "$ITEM" ] && rm -f "$ITEM"
+done
+
+# Remove only the exact bookmarklet installed by this package; leave all other bookmarks intact.
+DB="/var/local/KPPBrowser.db"
+if [ -f "$DB" ] && command -v sqlite3 >/dev/null 2>&1; then
+  sqlite3 -cmd '.timeout 5000' "$DB" \
+    "DELETE FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" >/dev/null 2>&1 || true
+fi
+
+rm -f "$INTERNAL/version-info.sh" "$INTERNAL/cleanup.sh" \
+  "$INTERNAL/bytecode-export.sh" "$INTERNAL/inspector-upload.sh" \
+  "$INTERNAL/kpp-page-capture" "$INTERNAL/KPPBrowser.db.before-inpage-test"
+rm -f "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
 rm -rf "$DOCS/USB-Screen-Inspection"
-rmdir "$DOCS/.royalroadtools" "$DOCS/.rr-kpp-research" 2>/dev/null || true
+rmdir "$INTERNAL" "$DOCS/.rr-kpp-research" 2>/dev/null || true
 
 # Remove only the exact legacy project-managed sleep images. The third-party
 # Custom Screensaver extension and every other user's image/settings remain.
