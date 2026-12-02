@@ -5,7 +5,7 @@ on:
     branches: [main, kpp-js-bundle-export-and-cleanup]
     paths:
       - "kpm/package/**"
-      - "kpm/dropbox-uploader-source.tar.gz"
+      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -14,7 +14,7 @@ on:
   pull_request:
     paths:
       - "kpm/package/**"
-      - "kpm/dropbox-uploader-source.tar.gz"
+      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -41,7 +41,7 @@ jobs:
         run: |
           set -eu
           mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm/dropbox-uploader-source.tar.gz -C kpm/dropbox-uploader
+          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
           find install kpm/package kpm/dropbox-uploader scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
@@ -150,7 +150,7 @@ jobs:
         run: |
           set -eu
           mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm/dropbox-uploader-source.tar.gz -C kpm/dropbox-uploader
+          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
           test -s kpm/dropbox-uploader/manifest.json
           test -s kpm/dropbox-uploader/install.sh
           test -s kpm/dropbox-uploader/uninstall.sh
