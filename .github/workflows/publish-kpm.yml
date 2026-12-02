@@ -124,7 +124,7 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path("kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh")
           source = p.read_text(encoding="utf-8")
-          match = re.search(r'cat > "\\$TMP_URL" <<\\x27RR_BOOKMARKLET\\x27\\n(.*?)\\nRR_BOOKMARKLET', source, re.S)
+          match = re.search(r"""cat > "\$TMP_URL" <<'RR_BOOKMARKLET'\n(.*?)\nRR_BOOKMARKLET""", source, re.S)
           assert match, "bookmarklet heredoc not found"
           js = match.group(1)
           assert js.startswith("javascript:/*RR_INPAGE_TEXT_TEST_V1*/"), "test marker missing"
