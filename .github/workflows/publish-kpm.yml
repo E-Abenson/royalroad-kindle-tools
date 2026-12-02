@@ -317,6 +317,7 @@ jobs:
                           "supported_platforms": ["kindlehf"]
                       }]
                   }
+              }
           }
           previous_index = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
           overlay_package = previous_index.get("packages", {}).get("rav-zvi-usb-overlay-fix")
