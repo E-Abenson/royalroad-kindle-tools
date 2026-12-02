@@ -234,25 +234,17 @@ install_scriptlet "scriptlets/KPP-Native-Bridge-Export.sh" "$DOCS/KPP-Native-Bri
 install_scriptlet "scriptlets/KPP-JavaScript-Bundle-Export.sh" "$DOCS/KPP-JavaScript-Bundle-Export.sh"
 install_scriptlet "scriptlets/KPM-Update-All.sh" "$DOCS/KPM-Update-All.sh"
 install_scriptlet "scriptlets/Inspect-USB-Screen.sh" "$DOCS/Inspect-USB-Screen.sh"
-install_scriptlet "scriptlets/KPP-Page-Text-Capture.sh" "$DOCS/KPP-Page-Text-Capture.sh"
+install_scriptlet "scriptlets/KPP-InPage-Text-Test-Install.sh" "$DOCS/KPP-InPage-Text-Test-Install.sh"
 
-# Install the firmware-matched experimental offscreen WebKit helper privately.
-command -v gzip >/dev/null 2>&1 || {
-  say "ERROR: gzip is required to install the experimental page-capture helper."
-  exit 1
-}
-CAPTURE_HELPER_TEMP="$INTERNAL_DIR/kpp-page-capture.new.$$"
-if [ ! -s "files/kpp-page-capture.gz" ] || ! gzip -t "files/kpp-page-capture.gz"; then
-  say "ERROR: Experimental KPP page-capture helper archive is missing or corrupt."
-  exit 1
+# Install or refresh the diagnostic bookmark in the existing KPP browser.
+# This is best-effort: if KPP's database is unavailable or locked, leave the
+# installer in Documents so it can be run again after closing the browser.
+say "Installing the same-tab KPP in-page text-test bookmark..."
+if sh "$DOCS/KPP-InPage-Text-Test-Install.sh"; then
+  say "The in-page text-test bookmark is ready in KPP."
+else
+  say "WARNING: The in-page bookmark could not be installed automatically; its installer remains in Documents."
 fi
-if ! gzip -dc "files/kpp-page-capture.gz" > "$CAPTURE_HELPER_TEMP" || [ ! -s "$CAPTURE_HELPER_TEMP" ]; then
-  rm -f "$CAPTURE_HELPER_TEMP"
-  say "ERROR: Could not unpack the experimental KPP page-capture helper."
-  exit 1
-fi
-chmod 700 "$CAPTURE_HELPER_TEMP"
-mv -f "$CAPTURE_HELPER_TEMP" "$INTERNAL_DIR/kpp-page-capture"
 install_scriptlet "scriptlets/RoyalRoadTools-Version-Info.sh" "$INTERNAL_DIR/version-info.sh"
 install_screenlockpin_plugin
 install_dropbox_koreader_plugin
@@ -285,7 +277,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: native bridge export, JavaScript bundle export, current Royal Road page-fetch test, USB display inspection, and KPM updater."
+say "Manual launchers installed: native bridge export, JavaScript bundle export, same-tab KPP in-page DOM test, USB display inspection, and KPM updater."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
