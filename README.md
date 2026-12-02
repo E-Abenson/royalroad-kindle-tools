@@ -6,6 +6,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
+- **KPP-Page-Text-Capture** — the current experimental Royal Road page-fetch test.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
@@ -13,13 +14,17 @@ The working exporters remain. Their automated export-test harness has been remov
 
 ## KPM package version compatibility
 
-Existing installations may report Royal Road Kindle Tools as **1.1.125**. KPM compares semantic version numbers, so the later-published `0.1.x` builds were numerically lower and could not replace that installation. The package version line has been restored to **1.1.126** and the publishing workflow enforces a minimum version floor of **1.1.125**, so subsequent releases continue upward and remain upgradeable through **KPM Update All**.
+Existing installations may report Royal Road Kindle Tools as **1.1.125**. The publishing workflow keeps the package on an increasing `1.1.x` version line above that compatibility floor, so updates remain installable through **KPM Update All**.
 
 ## KPM cleanup
 
 Cleanup is built into **KPM-Update-All** and runs only after a successful package upgrade. There is no separate cleanup launcher, hidden helper, queue, completed-items history, or cleanup log. Each run checks the fixed retirement list; absent items are skipped and retired items that reappear are removed. Only a brief count appears in the ordinary `KPM-Update-All.log`.
 
-Cleanup targets old browser/KPP tests, diagnostics, upload helpers, obsolete feature/deletion URLs, the old test bookmark, stale package-cache scriptlets, old Batch Preparation repair files, and exact project-managed legacy screensaver images. It does not sweep books, EPUBs, browser data, or unrelated images. Directories are removed only when empty.
+Cleanup removes retired browser/KPP test launchers and diagnostics while retaining **KPP-Page-Text-Capture** as the one current page-fetch test. Its saved `RoyalRoad-Page-Capture-*.txt` results are preserved. Cleanup also removes obsolete upload helpers, feature/deletion URLs, the old test bookmark, stale package-cache scriptlets, old Batch Preparation repair files, and exact project-managed legacy screensaver images. It does not sweep books, EPUBs, browser data, or unrelated images. Directories are removed only when empty.
+
+## USB overlay
+
+The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Once installed, the main Royal Road Kindle Tools package does not bundle, stage, reinstall, or reapply it during updates. Existing USB overlay files and system changes are left untouched.
 
 ## Optional Batch Preparation
 

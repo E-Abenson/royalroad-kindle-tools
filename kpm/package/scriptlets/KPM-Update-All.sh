@@ -37,8 +37,10 @@ cleanup_retired_files() {
     fi
   done
 
-  # Retired files only; working exporters, USB inspector, updater, current report,
-  # KPP bundle copy, books, EPUBs and unrelated user files are not targets.
+  # Retired files only. KPP-Page-Text-Capture is the one current page-fetch test;
+  # keep its launcher, private helper, and RoyalRoad-Page-Capture-*.txt results.
+  # Working exporters, USB inspector, updater, current report, books, EPUBs,
+  # browser data, and unrelated user files are not targets.
   remove_names \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \

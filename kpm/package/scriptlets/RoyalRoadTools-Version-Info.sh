@@ -82,17 +82,10 @@ else
   say "Installed package version: unavailable from KPM database"
 fi
 say "RAV ZVI USB OVERLAY FIX"
-OVERLAY_STAMP="$DOCS/.royalroadtools/usb-overlay-version.txt"
-if [ -r "$OVERLAY_STAMP" ]; then
-  say "Bundled component version: $(sed -n 's/^version=//p' "$OVERLAY_STAMP" | head -n 1)"
-  say "Staging status: installer and restore files present"
-  say "System overlay applied by this package: no (user-controlled)"
-  say "Install launcher: $( [ -x "$DOCS/Install-Rav-Zvi-USB-Overlay-Fix.sh" ] && echo present || echo missing )"
-  say "Restore launcher: $( [ -x "$DOCS/Restore-Rav-Zvi-USB-Overlay-Fix.sh" ] && echo present || echo missing )"
-  say "Existing bg_usbconnect.png: left unchanged by package staging"
-else
-  say "Bundled component: not staged"
-fi
+say "Management: separate KPM package"
+say "Included in Royal Road Kindle Tools: no"
+say "Routine updates: any existing overlay installation is left untouched"
+say "Reinstallation or restoration: use the separate Rav Zvi USB Overlay Fix package when needed"
 say ""
 say "KPM updater launcher: $( [ -x "$DOCS/KPM-Update-All.sh" ] && echo present || echo missing )"
 say "Native bridge export launcher: $( [ -x "$DOCS/KPP-Native-Bridge-Export.sh" ] && echo present || echo missing )"

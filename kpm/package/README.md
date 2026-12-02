@@ -6,16 +6,21 @@ This package installs the active KPP investigation launchers, KPM-Update-All, a 
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
+- **KPP-Page-Text-Capture** — the current experimental Royal Road page-fetch test.
 - **Inspect-USB-Screen** — read-only USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
 
-The automated exporter test harness is excluded. No Batch Preparation repair launcher or source archive is installed by this package.
+The automated exporter test harness and all superseded browser test launchers are excluded. **KPP-Page-Text-Capture is the only current page-fetch test** installed by this package. KPM Update All removes old test launchers left by earlier releases but preserves saved page-capture results. No Batch Preparation repair launcher or source archive is installed by this package.
 
 ## Automatic cleanup
 
 Cleanup logic is part of `KPM-Update-All.sh`; there is no cleanup helper, queue, completed-items ledger, or cleanup log. Each run checks fixed retired files and narrow generated-file patterns, without sweeping books, EPUBs, browser data, or unrelated files. Retired image directories are removed only when empty.
 
 Only a brief cleanup count is added to the ordinary `KPM-Update-All.log`.
+
+## USB overlay
+
+The Rav Zvi USB Overlay Fix is maintained as a separate KPM package. It is not bundled or staged by this package, and routine Royal Road Kindle Tools upgrades do not reinstall or reapply it. Any already-installed USB overlay remains untouched.
 
 ## Optional Batch Preparation
 

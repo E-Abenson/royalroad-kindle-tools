@@ -42,16 +42,16 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
-      - name: Validate bundled USB overlay repository artifact
+      - name: Validate separate USB overlay recovery package
         run: |
           set -eu
           curl -fsSL "https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/packages/rav-zvi-usb-overlay-fix_1.0.0_kindlehf.kpkg" -o "$RUNNER_TEMP/rav-zvi-usb-overlay-fix.kpkg"
           tar -tzf "$RUNNER_TEMP/rav-zvi-usb-overlay-fix.kpkg" > "$RUNNER_TEMP/overlay-files.txt"
-          echo "USB overlay package contents:"
+          echo "Standalone USB overlay recovery package contents:"
           cat "$RUNNER_TEMP/overlay-files.txt"
-          echo "Embedded USB overlay manifest:"
+          echo "Standalone USB overlay manifest:"
           tar -xOzf "$RUNNER_TEMP/rav-zvi-usb-overlay-fix.kpkg" ./manifest.json
-          echo "Embedded USB overlay install hook:"
+          echo "Standalone USB overlay install hook:"
           tar -xOzf "$RUNNER_TEMP/rav-zvi-usb-overlay-fix.kpkg" ./install.sh
           grep -qx './manifest.json' "$RUNNER_TEMP/overlay-files.txt"
           grep -qx './install.sh' "$RUNNER_TEMP/overlay-files.txt"
@@ -68,24 +68,14 @@ jobs:
         run: |
           set -eu
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
-          test -s kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test -s kpm/package/scriptlets/KPP-Page-Text-Capture.sh
           test -s kpm/package/files/kpp-page-capture.gz
-          test -s kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
-          tar -tzf kpm/package/files/rav-zvi-usb-overlay-fix.kpkg | grep -qx './manifest.json'
-          tar -tzf kpm/package/files/rav-zvi-usb-overlay-fix.kpkg | grep -qx './install.sh'
-          tar -tzf kpm/package/files/rav-zvi-usb-overlay-fix.kpkg | grep -qx './payload/Install-Rav-Zvi-USB-Overlay-Fix.sh'
-          tar -tzf kpm/package/files/rav-zvi-usb-overlay-fix.kpkg | grep -qx './payload/Restore-Rav-Zvi-USB-Overlay-Fix.sh'
-          python - <<'PY'
-          import json, subprocess
-          path = "kpm/package/files/rav-zvi-usb-overlay-fix.kpkg"
-          raw = subprocess.check_output(["tar", "-xOzf", path, "./manifest.json"])
-          manifest = json.loads(raw)
-          assert manifest.get("id") == "rav-zvi-usb-overlay-fix"
-          assert manifest.get("version") == [1, 0, 0]
-          print("Bundled USB overlay component: 1.0.0")
-          PY
+          test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
+          test ! -e kpm/package/scriptlets/RR-JS-Smoke-Test.sh
+          test ! -e kpm/package/scriptlets/RR-KPP-Bundle-Scan.sh
+          test ! -e kpm/package/scriptlets/KPP-Comprehensive-Diagnostic.sh
+          test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
           test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
           test -s scripts/native/kpp_page_capture.c
           test -s scripts/native/kpp_start.S
@@ -141,7 +131,7 @@ jobs:
           set -eu
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
-          test -s kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
+          test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -d pc-tools
           test ! -d kpm/assets
@@ -202,8 +192,11 @@ jobs:
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPP-Page-Text-Capture.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'rav-zvi-usb-overlay-fix.kpkg' dist/PACKAGE-CONTENTS.txt
           grep -q 'kpp-page-capture.gz' dist/PACKAGE-CONTENTS.txt
+          if grep -Eiq 'RR-JS-Smoke-Test|RR-KPP-Bundle-Scan|KPP-Comprehensive-Diagnostic|KPP-Last-Open-Page-Check|rav-zvi-usb-overlay-fix[.]kpkg' dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired browser test or separate USB overlay package was included in the main KPM package."
+            exit 1
+          fi
           if grep -Eiq 'KindleBatchPrepareFix.sh|kindle_batch_prepare_main.lua.gz|RoyalRoadTools-Cleanup(-Queue|-Completed)?\.txt|RoyalRoadTools-Cleanup\.log|RoyalRoadTools-Cleanup\.sh' dist/PACKAGE-CONTENTS.txt; then
             echo "Optional Batch Preparation or separate cleanup-history files found in the KPM package."
             exit 1
@@ -232,7 +225,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Manual KPP native-binary and Hermes JavaScript-bundle exports for offline analysis in ChatGPT; experimental separate offscreen WebKit capture of public Royal Road page text (without KPP cookies or modification of the running browser); retired-artifact cleanup built into KPM-Update-All without an on-device queue or cleanup history; software-version reporting; and USB display inspection; the Rav Zvi USB overlay installer and restore tools are bundled and staged without changing the existing USB background image. Batch Preparation is optional and is not included in the regular package."
+            --notes "Manual KPP native-binary and Hermes JavaScript-bundle exports for offline analysis in ChatGPT; experimental separate offscreen WebKit capture of public Royal Road page text (without KPP cookies or modification of the running browser); retired-artifact cleanup built into KPM-Update-All without an on-device queue or cleanup history; software-version reporting; and USB display inspection; the separately published Rav Zvi USB Overlay Fix package is not bundled or staged by routine Royal Road Kindle Tools updates; existing USB overlay installations are left untouched. Batch Preparation is optional and is not included in the regular package."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -253,12 +246,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP investigation exports, experimental offscreen Royal Road page-text capture, USB display inspection, automatic retired-artifact cleanup, version reporting, bundled Rav Zvi USB Overlay Fix staging, and ScreenLockPin KOReader maintenance.",
+              "description": "KPM packages for KPP investigation exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup, version reporting, and ScreenLockPin KOReader maintenance; the USB overlay fix is separately packaged.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript exports, experimental offscreen Royal Road page-text capture, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, bundled Rav Zvi USB Overlay Fix staging (without applying the system change), and ScreenLockPin KOReader maintenance.",
+                      "description": "Manual KPP native and Hermes JavaScript exports, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
