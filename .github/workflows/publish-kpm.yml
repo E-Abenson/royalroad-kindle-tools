@@ -84,7 +84,7 @@ jobs:
           assert addon.get("id") == "dropbox-test-uploader", addon
           assert addon.get("version") == [1, 0, 0], addon
           assert addon.get("manifest_version") == 2, addon
-          assert {"id": "dropbox-test-uploader", "min": [1, 0, 0]} in core.get("dependencies", []), core
+          assert not core.get("dependencies"), core
           print("Verified separate Dropbox uploader package and core-package dependency.")
           PY
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
@@ -220,7 +220,7 @@ jobs:
           grep -qx 'files/Dropbox-Setup.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Test-Upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-test-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert {"id":"dropbox-test-uploader","min":[1,0,0]} in m.get("dependencies",[]), m'
+          tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
@@ -299,7 +299,7 @@ jobs:
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
-                          "dependencies": [{"id": "dropbox-test-uploader", "min": [1, 0, 0]}],
+                          "dependencies": [],
                           "supported_platforms": ["kindlehf"]
                       }]
                   },
