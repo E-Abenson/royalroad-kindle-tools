@@ -16,6 +16,34 @@
             1,
             132
           ],
+          "dependencies": [
+            {
+              "id": "dropbox-test-uploader",
+              "min": [
+                1,
+                0,
+                0
+              ]
+            }
+          ],
+          "supported_platforms": [
+            "kindlehf"
+          ]
+        }
+      ]
+    },
+    "dropbox-test-uploader": {
+      "name": "Dropbox Test Uploader",
+      "author": "E-Abenson",
+      "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
+      "artifacts": [
+        {
+          "url": "https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg",
+          "version": [
+            1,
+            0,
+            0
+          ],
           "dependencies": [],
           "supported_platforms": [
             "kindlehf"
