@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPP native and Hermes JavaScript export, the current experimental offscreen Royal Road page-fetch test, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The Rav Zvi USB Overlay Fix is a separate KPM package and is not restaged during updates.",
+  "description": "KPP native and Hermes JavaScript export, a same-tab KPP in-page DOM test for the currently displayed Royal Road chapter, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, and ScreenLockPin KOReader maintenance. The Rav Zvi USB Overlay Fix is a separate KPM package and is not restaged during updates.",
   "version": [
     1,
     1,
