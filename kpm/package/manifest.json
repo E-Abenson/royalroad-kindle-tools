@@ -9,6 +9,7 @@
     1,
     126
   ],
+  "dependencies": [],
   "dependencies": [
     {
       "id": "dropbox-test-uploader",
