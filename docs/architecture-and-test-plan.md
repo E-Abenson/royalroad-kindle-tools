@@ -2,56 +2,66 @@
 
 ## Goal
 
-Investigate the Kindle's own built-in KPP browser without changing the application, reading process memory, or bypassing site access controls. The longer-term goal is an offline EPUB only from pages that can be accessed normally. This project is not yet a story downloader.
+Investigate whether the Kindle's built-in KPP browser can read text from a page it has already rendered, without changing the browser application, reading process memory, or bypassing site access controls. The longer-term goal is a user-controlled offline copy of pages that are normally accessible to the user. This project is not an anti-bot bypass or a story downloader.
 
 ## Confirmed device facts
 
 - Kindle firmware last reported: 5.18.1.1.1.
 - The built-in browser can open Royal Road chapters.
-- A separate direct Kindle request received HTTP 403 with Cloudflare challenge markers.
-- The browser service has read-only getLastOpenPage and getAllSettings properties and a write-only invokeAction property.
-- The accepted invokeAction format remains unknown. No payload has been sent.
+- A separate Kindle-side WebKit request received HTTP 403 / Cloudflare challenge content.
+- The KPP browser service exposes getter-only `getLastOpenPage` and `getAllSettings` properties, plus a write/action-style `invokeAction` property.
+- `getLastOpenPage` returns the latest history row (title, URL, date), not the current page's HTML or text.
+- The accepted `invokeAction` format remains unknown. No guessed payload has been sent.
 
-## Completed native inspection
+## Completed native and JavaScript inspection
 
-The 2026-11-18 native archive contained 128 ELF files. The static analysis identified native browser data-provider methods for history, bookmarks, and URL navigation, together with getter-only LIPC properties for a history record and browser settings.
+The native KPP executable exposes history, bookmarks, URL navigation, settings, and browser chrome operations. The inspected native bridge did not reveal a supported read-only page-text method.
 
-The React Native library imports a WebKit script helper that returns an integer and contains scroll-related scripts for an embedded bodySection. It does not import the WebKit DOM-reading functions examined in the report. General DOM APIs exported by the separate WebKit library do not establish that the browser app exposes them through a supported external interface.
+The inspected Hermes bundle uses `BrowserDataProvider` for history, bookmarks, and navigation. It did not reveal a JavaScript-facing method that returns the active page's body text, HTML, or DOM.
 
-No ready-made, supported read-only LIPC property returning the current page's text or HTML was identified. Function names alone do not establish that an API is externally callable or safe to invoke.
+These are scoped negative findings. They do not prove that page JavaScript running inside the open tab cannot access its own DOM.
 
-## Current next stage — correlate the JavaScript bundle
+## Current test — read the already-open KPP page
 
-The previous Hermes bundle was exported and disassembled on 2026-11-13. Its report identified NativeModules, BrowserDataProvider, navigation functions, and a call to BrowserDataProvider.loadURL; that method is navigation, not page reading. A fresh bundle is warranted so the JavaScript code can be matched to the newer native binaries.
+The separate offscreen WebKit experiment is retired. It reopened the last-known URL in a second browser instance. Because that instance did not share KPP's authenticated session, it could receive a CAPTCHA challenge even when the user had opened the chapter in KPP. That result did not test the existing tab.
 
-1. Open the Kindle's built-in browser and leave KPP running.
-2. Run **KPP-JavaScript-Bundle-Export** once. It copies only /app/KPPMainApp/js/KPPMainApp.js.hbc to Documents, validates the Hermes magic, verifies SHA-256, and records the bytecode version.
-3. Copy KPPMainApp.js.hbc to the computer over USB and attach it directly in ChatGPT.
-4. The bundle is inspected offline here and correlated with the 2026-11-18 native findings. There is no Windows helper, local Python dependency, disassembler, or upload service.
+The new test installs a bookmark named **RR In-Page Text Test** in KPP. During KPM Update All, the package installer attempts to add it automatically; if the browser database is unavailable, the installer launcher remains in Documents for a later retry.
 
-The existing **KPP-Native-Bridge-Export** remains the one-time source for native ELF binaries. The new JavaScript exporter does not repeat that export.
+1. Open the desired Royal Road chapter in the Kindle's built-in browser.
+2. Open KPP's Bookmarks and tap **RR In-Page Text Test**.
+3. Read the on-screen report, then close it to return to the same page.
+
+The bookmarklet reads only the current tab's already-rendered DOM. It checks known Royal Road chapter selectors and falls back to the page body. It reports the page title, host, matched selector, character counts, and an 800-character preview. It makes no HTTP/XHR/fetch request, does not reload or navigate, and does not access cookies or browser history.
+
+### Interpreting the result
+
+- **CHAPTER ELEMENT FOUND** — the current page's chapter container and its visible text were readable by the bookmarklet.
+- **PAGE TEXT FOUND; CHAPTER ELEMENT NOT MATCHED** — JavaScript could read the current page, but the current Royal Road markup needs selector investigation.
+- **CHALLENGE PAGE DETECTED IN THE OPEN TAB** — KPP itself is currently displaying a challenge page; this does not indicate whether the chapter body would be readable after normal access.
+- **NO READABLE PAGE TEXT** or no report — the current page DOM was not available to the bookmarklet, or KPP did not execute the bookmark.
+
+The test does not solve, work around, or retry a challenge. It is a proof-of-access test only, not yet a file exporter.
 
 ## Safety and access limits
 
 - Do not write LIPC properties or send events during static inspection.
-- Do not send guessed values to com.lab126.kppbrowser.invokeAction.
+- Do not send guessed values to `com.lab126.kppbrowser.invokeAction`.
 - Do not inspect process memory, cookies, authenticated storage, or runtime browser history.
-- Do not collect or extract live page text in this investigation.
-- Stop on access-denial, Cloudflare challenge, unexpected redirect, or incomplete page.
-- Do not attempt CAPTCHA/proof-of-work or other access-control circumvention.
+- Do not issue network requests as part of the in-page DOM test.
+- Stop on an access-denial or challenge page; do not attempt CAPTCHA or proof-of-work circumvention.
+- Preserve the existing KPP page: the bookmarklet only adds and later removes its own small report panel.
 
 ## Future stages
 
-1. Review the uploaded JavaScript bundle's native-module registrations and call sites.
-2. Correlate any candidate with the native implementation and its documented read-only semantics.
-3. Only if a supported read-only method is established, define a minimal metadata-only test. Do not guess an invokeAction schema.
-4. If no such interface exists, stop the native LIPC approach and evaluate ordinary browser-supported export options.
-5. Only after reliable ordinary retrieval is established, consider a local collector and validate EPUB completeness.
+1. Run the same-tab DOM test on a normally accessible Royal Road chapter.
+2. Use its report to decide whether KPP exposes the DOM, and whether the existing chapter selector is correct.
+3. Only after this is confirmed, design a separate, explicit way to save text locally without changing KPP or bypassing access controls.
+4. Validate completeness on a chapter the user can access normally before considering EPUB creation.
 
 ## Cleanup and versions
 
-There is no separate cleanup launcher. The runner is private at /mnt/us/documents/.royalroadtools/cleanup.sh and is called automatically by KPM-Update-All after a successful package upgrade.
+There is no separate cleanup launcher. Retired-artifact cleanup is built into KPM-Update-All and runs after a successful package upgrade. It removes the old offscreen helper, launcher, and timestamped capture outputs. The current in-page test installer remains.
 
-The installer merges the cleanup template into Documents. Each action is narrow and explicit; image cleanup is limited to the exact legacy project-managed filenames. A folder is removed only with rmdir after those files are removed and only if the directory is empty. Other Custom Screensaver files, user images, books, EPUBs, browser data, and unrelated files are left alone.
+Cleanup is limited to fixed retired files and narrow generated-file patterns. Books, EPUBs, browser history, bookmarks, other browser data, the USB overlay, and unrelated user files are left alone.
 
 Kindle-Version-Report.txt is regenerated after successful Update All and successful plugin repair.
