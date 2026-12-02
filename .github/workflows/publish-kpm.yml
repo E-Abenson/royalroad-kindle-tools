@@ -5,6 +5,7 @@ on:
     branches: [main, kpp-js-bundle-export-and-cleanup]
     paths:
       - "kpm/package/**"
+      - "kpm/dropbox-uploader-source.tar.gz"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - "kpm/package/**"
+      - "kpm/dropbox-uploader-source.tar.gz"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -38,7 +40,9 @@ jobs:
       - name: Validate every shell script
         run: |
           set -eu
-          find install kpm/package scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
+          mkdir -p kpm/dropbox-uploader
+          tar -xzf kpm/dropbox-uploader-source.tar.gz -C kpm/dropbox-uploader
+          find install kpm/package kpm/dropbox-uploader scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
           done
@@ -67,6 +71,22 @@ jobs:
       - name: Verify active launchers and retired components
         run: |
           set -eu
+          test -s kpm/dropbox-uploader/manifest.json
+          test -s kpm/dropbox-uploader/install.sh
+          test -s kpm/dropbox-uploader/uninstall.sh
+          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
+          test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          python - <<'PY'
+          import json
+          addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
+          core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
+          assert addon.get("id") == "dropbox-test-uploader", addon
+          assert addon.get("version") == [1, 0, 0], addon
+          assert addon.get("manifest_version") == 2, addon
+          assert {"id": "dropbox-test-uploader", "min": [1, 0, 0]} in core.get("dependencies", []), core
+          print("Verified separate Dropbox uploader package and core-package dependency.")
+          PY
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test -s kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -129,6 +149,14 @@ jobs:
       - name: Validate package inputs
         run: |
           set -eu
+          mkdir -p kpm/dropbox-uploader
+          tar -xzf kpm/dropbox-uploader-source.tar.gz -C kpm/dropbox-uploader
+          test -s kpm/dropbox-uploader/manifest.json
+          test -s kpm/dropbox-uploader/install.sh
+          test -s kpm/dropbox-uploader/uninstall.sh
+          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
+          test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
@@ -182,11 +210,23 @@ jobs:
               f.write("\n")
           PY
           mkdir -p dist
+          DROPBOX_VERSION="$(python -c 'import json; print(".".join(map(str, json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))["version"])))')"
           python kpm-helper.py package pack kpm/package dist/
-          PACKAGE="$(find dist -maxdepth 1 -type f -name '*.kpkg' | head -n 1)"
-          test -n "$PACKAGE"
+          python kpm-helper.py package pack kpm/dropbox-uploader dist/
+          PACKAGE="dist/royalroad-kindle-tools_${VERSION}_kindlehf.kpkg"
+          DROPBOX_PACKAGE="dist/dropbox-test-uploader_${DROPBOX_VERSION}_kindlehf.kpkg"
+          test -s "$PACKAGE"
+          test -s "$DROPBOX_PACKAGE"
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
+          tar -tzf "$DROPBOX_PACKAGE" > dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'manifest.json' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'install.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'uninstall.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'files/Dropbox-Setup.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'files/Dropbox-Test-Upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'files/dropbox-test-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert {"id":"dropbox-test-uploader","min":[1,0,0]} in m.get("dependencies",[]), m'
           grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
@@ -206,14 +246,17 @@ jobs:
             echo "A retired project screensaver asset or Windows-only helper was included in the KPM package."
             exit 1
           fi
-          sha256sum "$PACKAGE" | tee dist/SHA256SUMS
+          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" | tee dist/SHA256SUMS
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          echo "DROPBOX_PACKAGE=$DROPBOX_PACKAGE" >> "$GITHUB_ENV"
+          echo "DROPBOX_VERSION=$DROPBOX_VERSION" >> "$GITHUB_ENV"
       - name: Upload the KPM package candidate
         uses: actions/upload-artifact@v4
         with:
           name: Royal-Road-Kindle-Tools-KPM-Package
           path: |
             ${{ env.PACKAGE }}
+            ${{ env.DROPBOX_PACKAGE }}
             dist/SHA256SUMS
           retention-days: 7
       - name: Publish versioned KPM release
@@ -223,15 +266,17 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" "$PACKAGE" "dist/SHA256SUMS" \
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Manual KPP native-binary and Hermes JavaScript-bundle exports for offline analysis in ChatGPT; experimental separate offscreen WebKit capture of public Royal Road page text (without KPP cookies or modification of the running browser); retired-artifact cleanup built into KPM-Update-All without an on-device queue or cleanup history; software-version reporting; and USB display inspection; the separately published Rav Zvi USB Overlay Fix package is not bundled or staged by routine Royal Road Kindle Tools updates; existing USB overlay installations are left untouched. Batch Preparation is optional and is not included in the regular package."
+            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on. Dropbox upload is direct from Kindle and uses a one-file explicit handoff; no KOReader or Google Drive dependency. Also includes the current KPP investigation tools, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
           PACKAGE: ${{ env.PACKAGE }}
+          DROPBOX_PACKAGE: ${{ env.DROPBOX_PACKAGE }}
+          DROPBOX_VERSION: ${{ env.DROPBOX_VERSION }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
@@ -241,6 +286,8 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           version = [int(x) for x in os.environ["VERSION"].split(".")]
           filename = os.path.basename(os.environ["PACKAGE"])
+          dropbox_filename = os.path.basename(os.environ["DROPBOX_PACKAGE"])
+          dropbox_version = [int(x) for x in os.environ["DROPBOX_VERSION"].split(".")]
           tag = os.environ["TAG"]
           manifest = {
               "manifest_version": 2,
@@ -255,6 +302,17 @@ jobs:
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
+                          "dependencies": [{"id": "dropbox-test-uploader", "min": [1, 0, 0]}],
+                          "supported_platforms": ["kindlehf"]
+                      }]
+                  },
+                  "dropbox-test-uploader": {
+                      "name": "Dropbox Test Uploader",
+                      "author": "E-Abenson",
+                      "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
+                      "artifacts": [{
+                          "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
+                          "version": dropbox_version,
                           "dependencies": [],
                           "supported_platforms": ["kindlehf"]
                       }]

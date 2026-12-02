@@ -9,7 +9,16 @@
     1,
     126
   ],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "id": "dropbox-test-uploader",
+      "min": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
   "supported_platforms": [
     "kindlehf"
   ]
