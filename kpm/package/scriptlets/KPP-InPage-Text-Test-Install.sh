@@ -58,7 +58,7 @@ case "$FOREIGN_COUNT" in
   *) TITLE="RR In-Page Text Test (KPM)" ;;
 esac
 
-if ! sqlite3 -cmd '.timeout 5000' "$DB" "BEGIN IMMEDIATE; DELETE FROM bookmark WHERE instr(url,'$MARKER')>0; INSERT INTO bookmark(title,url) VALUES('$TITLE',CAST(X'$URL_HEX' AS TEXT)); COMMIT;" >/dev/null 2>&1; then
+if ! sqlite3 -cmd '.timeout 5000' "$DB" "BEGIN IMMEDIATE; DELETE FROM bookmark WHERE instr(url,'$MARKER')>0; DELETE FROM bookmark WHERE title='RR Chapter Session Test' AND url LIKE 'javascript:%'; DELETE FROM bookmark WHERE title='Royal Road Session Test' AND url LIKE 'javascript:%'; INSERT INTO bookmark(title,url) VALUES('$TITLE',CAST(X'$URL_HEX' AS TEXT)); COMMIT;" >/dev/null 2>&1; then
   fail "KPP did not accept the bookmark update. The private database backup was retained."
 fi
 VERIFY="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE instr(url,'$MARKER')>0;" 2>/dev/null)"
