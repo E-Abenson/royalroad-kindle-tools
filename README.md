@@ -26,6 +26,10 @@ Cleanup removes retired browser/KPP test launchers and diagnostics while retaini
 
 The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Once installed, the main Royal Road Kindle Tools package does not bundle, stage, reinstall, or reapply it during updates. Existing USB overlay files and system changes are left untouched.
 
+
+
+For clarity, **KPP-Page-Text-Capture** is the only page-fetch test retained in the active KPM package. Its timestamped capture files are user results, not disposable test artifacts.
+
 ## Optional Batch Preparation
 
 Batch Preparation is not part of the regular KPM package. Its optional repair script, patch helper, and compressed archive remain in `optional/batch-prepare/` in the repository only. They are not installed to Kindle Documents. An already-installed KOReader plugin is left untouched.
