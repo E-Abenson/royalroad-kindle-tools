@@ -135,6 +135,8 @@ jobs:
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh"' kpm/package/install.sh
+          grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -191,6 +193,8 @@ jobs:
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh"' kpm/package/install.sh
+          grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
