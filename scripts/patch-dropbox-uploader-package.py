@@ -15,6 +15,6 @@ target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 if manifest.get("id") != "dropbox-test-uploader":
     raise SystemExit("Unexpected Dropbox package ID")
-manifest["version"] = [1, 0, 1]
+manifest["version"] = [1, 0, 2]
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-print("Applied browser-based PKCE setup and set Dropbox uploader version to 1.0.1")
+print("Applied browser-based PKCE setup and set Dropbox uploader version to 1.0.2")
