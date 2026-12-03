@@ -4,6 +4,7 @@
 set -e
 DOCS="/mnt/us/documents"
 INTERNAL_DIR="$DOCS/.royalroadtools"
+POLICY="deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL_DIR"
 # One-time migration from the former queue-based cleaner. This package install
 # hook runs during KPM Update All, so legacy cleanup state is removed without
@@ -150,6 +151,19 @@ install_dropbox_koreader_plugin() {
   fi
   chmod 644 "$TEMP_DIR/main.lua" "$TEMP_DIR/pkce.lua" "$TEMP_DIR/_meta.lua" "$TEMP_DIR/$MARKER_NAME"
 
+  if [ -d "$DEST_DIR" ] &&
+     [ -f "$DEST_DIR/$MARKER_NAME" ] &&
+     grep -Fqx "managed_by=royalroad-kindle-tools" "$DEST_DIR/$MARKER_NAME" &&
+     cmp -s "$TEMP_DIR/_meta.lua" "$DEST_DIR/_meta.lua" &&
+     cmp -s "$TEMP_DIR/main.lua" "$DEST_DIR/main.lua" &&
+     cmp -s "$TEMP_DIR/pkce.lua" "$DEST_DIR/pkce.lua" &&
+     cmp -s "$TEMP_DIR/$MARKER_NAME" "$DEST_DIR/$MARKER_NAME" &&
+     [ "$(find "$DEST_DIR" -type f | wc -l | tr -d ' ')" = "4" ]; then
+    rm -rf "$STAGE_ROOT" "$TEMP_DIR" "$BACKUP_DIR"
+    say "Dropbox KOReader plugin is already current; leaving it unchanged."
+    return 0
+  fi
+
   HAD_OLD=0
   if [ -e "$DEST_DIR" ]; then
     if ! mv "$DEST_DIR" "$BACKUP_DIR"; then
@@ -227,6 +241,15 @@ install_screenlockpin_plugin() {
     say "NOTICE: Staged ScreenLockPin has no SHA256SUMS; staged checksum validation skipped."
   fi
 
+  if [ -d "$DEST_DIR" ] &&
+     [ -f "$MARKER" ] &&
+     grep -Fqx "managed_by=royalroad-kindle-tools" "$MARKER" &&
+     diff -qr "$TEMP_DIR" "$DEST_DIR" >/dev/null 2>&1; then
+    rm -rf "$TEMP_DIR" "$BACKUP_DIR"
+    say "ScreenLockPin v2026.10 is already current; leaving it unchanged."
+    return 0
+  fi
+
   HAD_OLD=0
   if [ -e "$DEST_DIR" ] || [ -L "$DEST_DIR" ]; then
     if ! mv "$DEST_DIR" "$BACKUP_DIR"; then
@@ -264,17 +287,50 @@ install_screenlockpin_plugin() {
 }
 
 
-say "Royal Road Kindle Tools — installing current toolset."
-install_scriptlet "scriptlets/KPP-Native-Bridge-Export.sh" "$DOCS/KPP-Native-Bridge-Export.sh"
-install_scriptlet "scriptlets/KPP-JavaScript-Bundle-Export.sh" "$DOCS/KPP-JavaScript-Bundle-Export.sh"
-install_scriptlet "scriptlets/KPM-Update-All.sh" "$DOCS/KPM-Update-All.sh"
-install_scriptlet "scriptlets/Inspect-USB-Screen.sh" "$DOCS/Inspect-USB-Screen.sh"
-
-install_scriptlet "scriptlets/RoyalRoadTools-Version-Info.sh" "$INTERNAL_DIR/version-info.sh"
-install_screenlockpin_plugin
-install_dropbox_koreader_plugin
-
-say "ScreenLockPin and the separate Dropbox KOReader plugin installation steps are complete."
+policy_has() {
+  awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
+}
+say "Royal Road Kindle Tools — applying deployment policy."
+if [ ! -s "$POLICY" ]; then
+  say "ERROR: deployment-policy.tsv is missing; refusing to deploy any launchers or plugins."
+  exit 1
+fi
+INSTALL_SCREENLOCKPIN_PLUGIN=0
+INSTALL_DROPBOX_PLUGIN=0
+while IFS='|' read -r ACTION ITEM; do
+  case "$ACTION" in
+    ""|"#"*) continue ;;
+    install-launcher)
+      case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) say "ERROR: Unsafe launcher name in policy: $ITEM"; exit 1 ;; esac
+      [ -s "scriptlets/$ITEM" ] || { say "ERROR: Policy launcher missing: scriptlets/$ITEM"; exit 1; }
+      install_scriptlet "scriptlets/$ITEM" "$DOCS/$ITEM"
+      ;;
+    install-private-helper)
+      [ "$ITEM" = "RoyalRoadTools-Version-Info.sh" ] && [ -s "scriptlets/$ITEM" ] || { say "ERROR: Invalid private helper in policy: $ITEM"; exit 1; }
+      install_scriptlet "scriptlets/$ITEM" "$INTERNAL_DIR/version-info.sh"
+      ;;
+    install-plugin)
+      case "$ITEM" in
+        dropbox.koplugin) INSTALL_DROPBOX_PLUGIN=1 ;;
+        screenlockpin.koplugin) INSTALL_SCREENLOCKPIN_PLUGIN=1 ;;
+        *) say "ERROR: Unknown plugin in deployment policy: $ITEM"; exit 1 ;;
+      esac
+      ;;
+    retire-launcher|retire-output)
+      case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) say "ERROR: Unsafe retired filename in policy: $ITEM"; exit 1 ;; esac
+      if [ -f "$DOCS/$ITEM" ] || [ -L "$DOCS/$ITEM" ]; then
+        rm -f "$DOCS/$ITEM" || { say "ERROR: Could not remove retired item: $ITEM"; exit 1; }
+        say "Removed retired item: $ITEM"
+      fi
+      ;;
+    retire-cache|catalogue-package|optional-kpm-package) ;;
+    *) say "ERROR: Unknown deployment-policy action: $ACTION"; exit 1 ;;
+  esac
+done < "$POLICY"
+if [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ]; then install_screenlockpin_plugin; fi
+if [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ]; then install_dropbox_koreader_plugin; fi
+say "Deployment policy applied: KPM Update All is the only Documents launcher."
+say "Retired exporters, USB inspector, and overlay installer launchers are removed; existing overlay files are untouched."
 say "Reading the package version from manifest.json..."
 VERSION_COMPONENTS="$(sed -n '/"version"[[:space:]]*:/,/]/p' manifest.json | grep -E '^[[:space:]]*[0-9]+[[:space:],]*$' | tr -cd '0-9\n' | tr '\n' ' ')"
 set -- $VERSION_COMPONENTS
@@ -302,8 +358,8 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: native bridge export, JavaScript bundle export, USB display inspection, and KPM updater."
-say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
+say "Manual launcher installed: KPM Update All only."
+say "The Rav Zvi USB Overlay Fix remains optional and separate; this core package never installs, reapplies, or removes the overlay itself."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
 say "No diagnostic, native export, or report upload was executed by installation."
