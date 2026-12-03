@@ -51,7 +51,7 @@ There is currently no working same-tab page-text test or chapter exporter in thi
 
 ## Cleanup and versions
 
-There is no separate cleanup launcher. Retired-artifact cleanup is built into KPM-Update-All and runs after a successful package upgrade. It removes both failed page-text experiments, including the bookmarklet launcher and its marker-bearing bookmark, while preserving unrelated browser bookmarks and data.
+There is no separate cleanup launcher. The core package install hook removes the retired bookmarklet launcher from Documents and the KPM package cache during the upgrade, and removes only the marker-bearing test bookmark after a private database backup and verification. KPM-Update-All repeats that removal as a fallback and cleans the other fixed retired artifacts. Unrelated browser bookmarks, browser data, books, and EPUBs are preserved.
 
 Cleanup is limited to fixed retired files and narrow generated-file patterns. Books, EPUBs, browser history, bookmarks, other browser data, the USB overlay, and unrelated user files are left alone.
 
