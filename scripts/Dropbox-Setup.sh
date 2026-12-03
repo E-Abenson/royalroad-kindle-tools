@@ -195,7 +195,7 @@ BOOKMARK_COUNT="$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$BOOKMARK_TABLE\" WHERE 
 case "$BOOKMARK_COUNT" in ''|*[!0-9]*) say_error "Could not read the browser bookmark table." ;; esac
 
 if [ "$BOOKMARK_COUNT" -eq 0 ]; then
-    BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark-$.db"
+    BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark.db"
     if ! sqlite3 "$DB" ".backup '$BACKUP'" >/dev/null 2>&1; then
         say_error "Could not safely back up the Kindle browser bookmarks."
     fi
