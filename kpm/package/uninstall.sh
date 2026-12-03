@@ -22,7 +22,7 @@ if [ -f "$SCREENLOCKPIN_MARKER" ] &&
 fi
 
 for ITEM in RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
-  RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
+  RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KPP-WebKit-Process-Check.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
   KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh \
   KPP-InPage-Text-Test-Install.sh KPP-Page-Text-Capture.sh \
   RR-KPP-Bytecode-Export.sh Install-Rabbinic-Screensavers.sh \
