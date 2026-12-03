@@ -353,12 +353,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP native and Hermes investigation exports, read-only WebKit process discovery, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
+              "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, a separate Dropbox uploader, and an optional standalone Rav Zvi USB overlay recovery package.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript investigation exports plus a read-only WebKit process-discovery diagnostic, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+                      "description": "KPM Update All and the read-only KPP WebKit process-check launcher. The native exporter, Hermes bundle exporter, and USB screen inspector are retired. Policy-driven cleanup removes their old launchers and outputs while preserving the separate optional Rav Zvi USB Overlay Fix, ScreenLockPin, Dropbox KOReader support, and user data.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
