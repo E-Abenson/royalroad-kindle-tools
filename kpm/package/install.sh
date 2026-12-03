@@ -268,7 +268,6 @@ say "Royal Road Kindle Tools — installing current toolset."
 install_scriptlet "scriptlets/KPP-Native-Bridge-Export.sh" "$DOCS/KPP-Native-Bridge-Export.sh"
 install_scriptlet "scriptlets/KPP-JavaScript-Bundle-Export.sh" "$DOCS/KPP-JavaScript-Bundle-Export.sh"
 install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh" "$DOCS/KPP-WebKit-Process-Check.sh"
-install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh" "$DOCS/KPP-WebKit-Process-Check.sh"
 install_scriptlet "scriptlets/KPM-Update-All.sh" "$DOCS/KPM-Update-All.sh"
 install_scriptlet "scriptlets/Inspect-USB-Screen.sh" "$DOCS/Inspect-USB-Screen.sh"
 
@@ -304,7 +303,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: native bridge export, JavaScript bundle export, USB display inspection, and KPM updater."
+say "Manual launchers installed: native bridge export, JavaScript bundle export, KPP WebKit process check, USB display inspection, and KPM updater."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
