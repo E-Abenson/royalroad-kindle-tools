@@ -134,12 +134,18 @@ jobs:
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
+          test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'install-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
+          grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -149,7 +155,7 @@ jobs:
           test ! -e kpm/package/scriptlets/RR-KPP-Bundle-Scan.sh
           test ! -e kpm/package/scriptlets/KPP-Comprehensive-Diagnostic.sh
           test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
-          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
           python - <<'PY'
           from pathlib import Path
           rows = []
@@ -159,19 +165,22 @@ jobs:
                   action, item = line.split("|", 1)
                   rows.append((action, item))
           values = lambda action: {item for key, item in rows if key == action}
-          assert values("install-launcher") == {"KPM-Update-All.sh"}
+          assert values("install-launcher") == {"KPM-Update-All.sh", "KPP-WebKit-Process-Check.sh"}
           assert values("install-private-helper") == {"RoyalRoadTools-Version-Info.sh"}
           assert values("install-plugin") == {"dropbox.koplugin", "screenlockpin.koplugin"}
           assert values("retire-launcher") == {
-              "Install-Rav-Zvi-Overlay-Fix.sh", "Install-Rav-Zvi-USB-Overlay-Fix.sh",
-              "Rav-Zvi-USB-Overlay-Fix-Install.sh", "KPP-JavaScript-Bundle-Export.sh",
-              "KPP-Native-Bridge-Export.sh", "Inspect-USB-Screen.sh",
+              "Install-Rav-Zvi-Overlay-Fix.sh",
+              "Install-Rav-Zvi-USB-Overlay-Fix.sh",
+              "Rav-Zvi-USB-Overlay-Fix-Install.sh",
+              "KPP-JavaScript-Bundle-Export.sh",
+              "KPP-Native-Bridge-Export.sh",
+              "Inspect-USB-Screen.sh",
           }
           assert values("catalogue-package") == {"royalroad-kindle-tools", "dropbox-test-uploader"}
           assert values("optional-kpm-package") == {"rav-zvi-usb-overlay-fix"}
           scriptlets = {p.name for p in Path("kpm/package/scriptlets").glob("*.sh")}
-          assert scriptlets == {"KPM-Update-All.sh", "RoyalRoadTools-Version-Info.sh"}, scriptlets
-          print("Deployment policy and exact scriptlet inventory validated.")
+          assert scriptlets == {"KPM-Update-All.sh", "KPP-WebKit-Process-Check.sh", "RoyalRoadTools-Version-Info.sh"}, scriptlets
+          print("Deployment policy and exact launcher inventory validated.")
           PY
           test -s scripts/native/README.md
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
@@ -215,12 +224,18 @@ jobs:
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
+          test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'install-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
+          grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -d pc-tools
@@ -291,6 +306,7 @@ jobs:
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           grep -qx 'deployment-policy.tsv' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/KPP-WebKit-Process-Check.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RoyalRoadTools-Version-Info.sh' dist/PACKAGE-CONTENTS.txt
           if grep -Eq '^scriptlets/(KPP-Native-Bridge-Export|KPP-JavaScript-Bundle-Export|Inspect-USB-Screen)[.]sh
           if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
@@ -337,7 +353,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools with policy-driven deployment and cleanup, a separate Dropbox Test Uploader KPM add-on, and the manual Dropbox KOReader file-browser plugin. KPM Update All is the only Documents launcher. The KPP native bridge exporter, Hermes bundle exporter, USB screen inspector, and overlay installer launcher are retired and removed from existing installations; CI prevents their return. The Rav Zvi USB Overlay Fix itself remains a separate optional package and is not installed by the core package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools with one deployment policy, KPM Update All, and the read-only KPP WebKit process-check launcher. The KPP native bridge exporter, Hermes bundle exporter, and USB screen inspector are retired and removed from existing installations. A separate Dropbox Test Uploader KPM add-on and manual Dropbox KOReader file browser remain available. The Rav Zvi USB Overlay Fix remains a separate optional KPM package and is not installed or reapplied by the core tools package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -367,7 +383,7 @@ jobs:
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM Update All, policy-driven retirement cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins. KPM Update All is the only Documents launcher. Former KPP exporters, USB screen inspection, and the overlay installer launcher are retired; the Rav Zvi USB Overlay Fix remains a separate optional package.",
+                      "description": "KPM Update All and the read-only KPP WebKit process-check launcher; policy-driven retirement of old KPP exporters and USB screen inspection; private version reporting, ScreenLockPin, and Dropbox KOReader maintenance. The Rav Zvi USB Overlay Fix remains a separate optional package.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
@@ -422,7 +438,7 @@ jobs:
             git push origin HEAD:main
           fi
  dist/PACKAGE-CONTENTS.txt; then
-            echo "A retired launcher was included in the core KPM package."
+            echo "A retired exporter or USB inspection launcher was included in the core KPM package."
             exit 1
           fi
           if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
@@ -469,7 +485,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools with policy-driven deployment and cleanup, a separate Dropbox Test Uploader KPM add-on, and the manual Dropbox KOReader file-browser plugin. KPM Update All is the only Documents launcher. The KPP native bridge exporter, Hermes bundle exporter, USB screen inspector, and overlay installer launcher are retired and removed from existing installations; CI prevents their return. The Rav Zvi USB Overlay Fix itself remains a separate optional package and is not installed by the core package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools with one deployment policy, KPM Update All, and the read-only KPP WebKit process-check launcher. The KPP native bridge exporter, Hermes bundle exporter, and USB screen inspector are retired and removed from existing installations. A separate Dropbox Test Uploader KPM add-on and manual Dropbox KOReader file browser remain available. The Rav Zvi USB Overlay Fix remains a separate optional KPM package and is not installed or reapplied by the core tools package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -499,7 +515,7 @@ jobs:
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM Update All, policy-driven retirement cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins. KPM Update All is the only Documents launcher. Former KPP exporters, USB screen inspection, and the overlay installer launcher are retired; the Rav Zvi USB Overlay Fix remains a separate optional package.",
+                      "description": "KPM Update All and the read-only KPP WebKit process-check launcher; policy-driven retirement of old KPP exporters and USB screen inspection; private version reporting, ScreenLockPin, and Dropbox KOReader maintenance. The Rav Zvi USB Overlay Fix remains a separate optional package.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
