@@ -7,9 +7,13 @@ INTERNAL="$DOCS/.royalroadtools"
 LOG="$DOCS/KPM-Update-All.log"
 VERSION_REPORT="$INTERNAL/version-info.sh"
 PACKAGE_DIR="/mnt/us/kmc/kpm/packages/royalroad-kindle-tools"
+POLICY="$PACKAGE_DIR/deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL"
 if [ "${1:-}" != "--cleanup-only" ]; then : > "$LOG"; fi
 say() { LINE="[$(date '+%Y-%m-%d %H:%M:%S')] $*"; printf '%s\n' "$LINE" | tee -a "$LOG"; }
+policy_has() {
+  [ -s "$POLICY" ] && awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
+}
 run_and_show() {
   STATUS_FILE="$INTERNAL/.KPM-Update-All-status.$$"; rm -f "$STATUS_FILE"
   ( "$@"; RC=$?; printf '%s\n' "$RC" > "$STATUS_FILE"; exit "$RC" ) 2>&1 | tee -a "$LOG"
@@ -37,10 +41,10 @@ cleanup_retired_files() {
     fi
   done
 
-  # Retire both failed page-text experiments: the offscreen WebKit helper and
-  # the KPP bookmarklet (JavaScript bookmarks do not execute when tapped here).
-  # Keep the native/Hermes exporters, USB inspector, updater, report, books,
-  # EPUBs, unrelated bookmarks, and browser data.
+  # Old page-text experiments and their test bookmarks are retired here.
+  # The native exporter, Hermes exporter and USB inspector are retired by the
+  # shared deployment policy below. Preserve the WebKit process-check utility,
+  # books, EPUBs, unrelated bookmarks, and browser data.
   remove_names \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \
@@ -79,6 +83,25 @@ cleanup_retired_files() {
   remove_file "$INTERNAL/kpp-page-capture"
   remove_file "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
   rmdir "$DOCS/.rr-kpp-research" 2>/dev/null || true
+
+  # Apply the shared retired launcher/output/cache inventory used by install.sh.
+  if [ -s "$POLICY" ]; then
+    while IFS='|' read -r ACTION ITEM; do
+      case "$ACTION" in
+        retire-launcher|retire-output)
+          case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) FAILED=$((FAILED + 1)); continue ;; esac
+          remove_file "$DOCS/$ITEM"
+          ;;
+        retire-cache)
+          case "$ITEM" in ""|/*|..|../*|*/..|*/../*|*[!A-Za-z0-9._/-]*) FAILED=$((FAILED + 1)); continue ;; esac
+          remove_file "$PACKAGE_DIR/$ITEM"
+          ;;
+      esac
+    done < "$POLICY"
+  else
+    FAILED=$((FAILED + 1))
+    say "ERROR: deployment-policy.tsv is missing; retired-launcher cleanup could not be verified."
+  fi
 
   # Stale files from this package's cache only.
   for ITEM in scriptlets/RoyalRoadTools-Cleanup.sh scriptlets/RoyalRoadTools-Cleanup-Queue.txt \
@@ -203,6 +226,11 @@ install_dropbox_uploader() {
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
   ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.2_kindlehf.kpkg"
 
+  if ! policy_has "catalogue-package" "$ADDON_ID"; then
+    say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
+    return 0
+  fi
+
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
     CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
     if [ "$CURRENT_VERSION" = "$ADDON_VERSION" ]; then
@@ -257,8 +285,18 @@ if run_and_show "$KPM" -y upgrade; then
   say "Checking the separate Dropbox Test Uploader package..."
   if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but Dropbox Test Uploader was not installed; see the error above."; fi
   say ""
-  say "Checking and removing retired project artifacts..."
-  if cleanup_retired_files; then say "SUCCESS — retired artifacts are absent or removed."; else say "WARNING — unresolved retired artifacts will be checked again next time."; fi
+  say "Running cleanup from the newly installed package version..."
+  if [ -x "$DOCS/KPM-Update-All.sh" ]; then
+    if run_and_show sh "$DOCS/KPM-Update-All.sh" --cleanup-only; then
+      say "SUCCESS — the newly installed deployment policy was applied immediately."
+    else
+      say "WARNING — the newly installed cleanup pass reported unresolved items."
+    fi
+  elif cleanup_retired_files; then
+    say "SUCCESS — retired artifacts are absent or removed."
+  else
+    say "WARNING — unresolved retired artifacts will be checked again next time."
+  fi
   say ""
   say "Regenerating the Kindle software version report..."
   if [ -x "$VERSION_REPORT" ]; then
