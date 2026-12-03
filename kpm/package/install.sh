@@ -114,7 +114,7 @@ install_dropbox_koreader_plugin() {
     if ! awk '
       !inserted && /menu_items[.]dropbox[[:space:]]*=/ {
         print
-        print "    sorting_hint = \\"more_tools\\","
+        print "    sorting_hint = \"more_tools\","
         inserted = 1
         next
       }
