@@ -1,17 +1,19 @@
 #!/bin/sh
-# Dropbox Test Uploader setup — browser-based OAuth 2.0 PKCE.
+# Dropbox Test Uploader setup — browser bookmark + OAuth 2.0 PKCE.
 # The public App Key is built in. No shell prompt, App Secret, or token copy is needed.
 set -eu
 
 APP_KEY="qvov9nlzw9d19u9"
 REDIRECT_URI="http://localhost:18981/cgi-bin/callback.cgi"
 REDIRECT_ENCODED="http%3A%2F%2Flocalhost%3A18981%2Fcgi-bin%2Fcallback.cgi"
-DOCS="/mnt/us/documents"
-INTERNAL="$DOCS/.royalroadtools"
+INTERNAL="/mnt/us/documents/.royalroadtools"
 CONF="$INTERNAL/dropbox-uploader.conf"
 AUTH_STATE="$INTERNAL/.dropbox-oauth-state"
 AUTH_RESULT="$INTERNAL/.dropbox-oauth-result"
 WEBROOT="$INTERNAL/.dropbox-oauth-web"
+DB="/var/local/KPPBrowser.db"
+BOOKMARK_TITLE="Dropbox Test Uploader Setup"
+BOOKMARK_URL="http://localhost:18981/"
 PORT="18981"
 SERVER_PID=""
 
@@ -34,14 +36,14 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-for CMD in curl openssl busybox lipc-set-prop; do
+for CMD in curl openssl busybox sqlite3; do
     command -v "$CMD" >/dev/null 2>&1 || say_error "Required Kindle command missing: $CMD"
 done
 
+[ -f "$DB" ] || say_error "Kindle browser bookmark database was not found."
 mkdir -p "$INTERNAL"
 chmod 700 "$INTERNAL"
 
-# Generate a fresh PKCE verifier and anti-CSRF state for this authorization.
 STATE="$(openssl rand -hex 16)" || say_error "Could not generate authorization state."
 VERIFIER="$(openssl rand -hex 32)" || say_error "Could not generate PKCE verifier."
 CHALLENGE="$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\r\n')"
@@ -55,7 +57,7 @@ rm -rf "$WEBROOT"
 mkdir -p "$WEBROOT/cgi-bin"
 chmod 700 "$WEBROOT" "$WEBROOT/cgi-bin"
 
-cat > "$WEBROOT/index.html" <<EOF
+cat > "$WEBROOT/index.html" <<EOF_HTML
 <!doctype html>
 <html>
 <head>
@@ -79,9 +81,8 @@ a{display:block;padding:1em;margin:1.5em 0;background:#1769aa;color:white;text-a
 </main>
 </body>
 </html>
-EOF
+EOF_HTML
 
-# Write the CGI callback literally first, then substitute only its fixed configuration values.
 cat > "$WEBROOT/cgi-bin/callback.cgi" <<'CGI'
 #!/bin/sh
 printf 'Content-Type: text/html; charset=utf-8\r\n\r\n'
@@ -160,33 +161,57 @@ mv -f "$WEBROOT/cgi-bin/callback.cgi.tmp" "$WEBROOT/cgi-bin/callback.cgi"
 chmod 700 "$WEBROOT/cgi-bin/callback.cgi"
 chmod 600 "$WEBROOT/index.html"
 
-# Start a tiny local callback server, then open Kindle's browser to the setup page.
 busybox httpd -f -p "127.0.0.1:$PORT" -h "$WEBROOT" >/dev/null 2>&1 &
 SERVER_PID="$!"
 sleep 1
-if ! curl -fsS --connect-timeout 3 "http://127.0.0.1:$PORT/" >/dev/null 2>&1; then
+if ! curl -fsS --connect-timeout 3 "$BOOKMARK_URL" >/dev/null 2>&1; then
     say_error "Could not start the local Dropbox authorization page."
 fi
 
-if ! lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=http://localhost:$PORT/"; then
-    say_error "Could not open the Kindle browser."
+TABLE_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bookmark';" 2>/dev/null || true)"
+[ "$TABLE_COUNT" = "1" ] || say_error "The Kindle browser bookmark table was not found."
+BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark-$$.db"
+if ! sqlite3 -cmd '.timeout 5000' "$DB" ".backup '$BACKUP'" >/dev/null 2>&1; then
+    say_error "Could not safely back up the Kindle browser bookmarks."
 fi
+if ! sqlite3 -cmd '.timeout 5000' "$DB" "BEGIN IMMEDIATE; INSERT INTO bookmark(title,url) SELECT '$BOOKMARK_TITLE','$BOOKMARK_URL' WHERE NOT EXISTS (SELECT 1 FROM bookmark WHERE url='$BOOKMARK_URL'); COMMIT;" >/dev/null 2>&1; then
+    rm -f "$BACKUP"
+    say_error "Could not add the Dropbox setup bookmark. Existing bookmarks were left untouched."
+fi
+BOOKMARK_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE url='$BOOKMARK_URL';" 2>/dev/null || true)"
+if [ "$BOOKMARK_COUNT" != "1" ]; then
+    rm -f "$BACKUP"
+    say_error "Could not verify the Dropbox setup bookmark."
+fi
+rm -f "$BACKUP"
 
-# Keep the callback server alive only while Dropbox authorization is in progress.
+if command -v eips >/dev/null 2>&1; then
+    eips 2 3 "Dropbox setup bookmark added."
+    eips 2 5 "Open Web Browser > Bookmarks"
+    eips 2 7 "Tap: Dropbox Test Uploader Setup"
+fi
+printf '%s\n' "Bookmark added: $BOOKMARK_TITLE ($BOOKMARK_URL)"
+printf '%s\n' "Open the Kindle Web Browser, choose Bookmarks, and tap '$BOOKMARK_TITLE'."
+printf '%s\n' "This setup will wait up to 10 minutes for you to authorize Dropbox."
+
 WAITED=0
-while [ ! -s "$AUTH_RESULT" ] && [ "$WAITED" -lt 300 ]; do
+while [ ! -s "$AUTH_RESULT" ] && [ "$WAITED" -lt 600 ]; do
     sleep 1
     WAITED=$((WAITED + 1))
+    if [ $((WAITED % 60)) -eq 0 ] && command -v eips >/dev/null 2>&1; then
+        REMAINING=$((600 - WAITED))
+        eips 2 7 "Waiting for Dropbox authorization: ${REMAINING}s left"
+    fi
 done
 
 RESULT="$(cat "$AUTH_RESULT" 2>/dev/null || true)"
 if [ "$RESULT" = "complete" ]; then
     if command -v eips >/dev/null 2>&1; then
         eips 2 3 "Dropbox connected successfully."
-        eips 2 5 "You can close this setup."
+        eips 2 5 "Authorization saved on Kindle."
     fi
     printf '%s\n' "Dropbox connected. Private authorization saved in Documents/.royalroadtools."
     exit 0
 fi
 
-say_error "Authorization was not completed within five minutes. Run this setup again."
+say_error "Authorization was not completed within 10 minutes. Run Dropbox-Setup.sh again to restart the local page."
