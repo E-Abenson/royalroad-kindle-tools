@@ -10,11 +10,11 @@
       "description": "Manual KPP native and Hermes JavaScript investigation exports, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.144/royalroad-kindle-tools_1.1.144_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.145/royalroad-kindle-tools_1.1.145_kindlehf.kpkg",
           "version": [
             1,
             1,
-            144
+            145
           ],
           "dependencies": [],
           "supported_platforms": [
@@ -29,7 +29,7 @@
       "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.144/dropbox-test-uploader_1.0.1_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.145/dropbox-test-uploader_1.0.1_kindlehf.kpkg",
           "version": [
             1,
             0,
