@@ -185,7 +185,7 @@ if command -v eips >/dev/null 2>&1; then
     eips 2 5 "Open Web Browser > Bookmarks"
     eips 2 7 "Tap: Dropbox Test Uploader Setup"
 fi
-printf '%s\n' "Bookmark added: $BOOKMARK_TITLE ($BOOKMARK_URL)"
+printf '%s\n' "Bookmark request sent to Kindle Browser: $BOOKMARK_TITLE ($BOOKMARK_URL)"
 printf '%s\n' "Open the Kindle Web Browser, choose Bookmarks, and tap '$BOOKMARK_TITLE'."
 printf '%s\n' "This setup will wait up to 10 minutes for you to authorize Dropbox."
 
