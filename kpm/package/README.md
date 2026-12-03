@@ -6,12 +6,19 @@ This package installs the active KPP investigation launchers, KPM-Update-All, a 
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
+- **KPP-WebKit-Process-Check** — read-only check of active processes and WebKit mappings.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
 
 There is currently **no working KPP page-text reader** in this package. The same-tab test was implemented as a JavaScript bookmarklet, but tapping JavaScript bookmarks in this Kindle browser does not execute them. The bookmarklet installer has therefore been removed. The previous offscreen WebKit experiment is retired too because it used a separate browser session and did not share the signed-in KPP session.
 
 The native and Hermes investigations have not found a supported read-only interface for the active page's DOM, HTML, or text. KPP's `getLastOpenPage` returns history metadata. Its `invokeAction` property routes through a `ChromeInvoke` action-dispatch path, but its accepted payload and any page-reading capability remain unverified. No guessed action payloads are sent.
+
+## Next test — identify the live WebKit process
+
+Open a normally accessible Royal Road chapter in KPP, then run **KPP-WebKit-Process-Check** from the Kindle library. The report is saved as `Documents/KPP-WebKit-Process-Check.txt`. It lists process names, parent PIDs, executable paths, and the names of mapped WebKit/JavaScriptCore libraries. It does not read command lines, process memory, browser data, URLs, page source, or page text, and it sends no browser or network requests.
+
+The native library references `PlugWebView` and `KPPStaticHTMLView`, but those strings may describe an embedded static-HTML component rather than the main Royal Road renderer. The test will show whether the helper is running during a chapter view and which process owns the WebKit mappings. A match is only a process-identification result, not proof that it owns the active chapter.
 
 KPM Update All removes the obsolete bookmarklet installer and its marker-bearing bookmark, as well as the old offscreen test files. It preserves unrelated bookmarks, browser data, books, and EPUBs.
 
