@@ -132,10 +132,16 @@ jobs:
           print("Verified separate Dropbox uploader package and core-package dependency.")
           PY
           test -s kpm/package/files/dropbox.koplugin.tar.gz
-          test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
-          test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          grep -Fq 'install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh"' kpm/package/install.sh
+          test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
+          test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
+          test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'install-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -190,10 +196,16 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s kpm/package/files/dropbox.koplugin.tar.gz
-          test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
-          test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          grep -Fq 'install_scriptlet "scriptlets/KPP-WebKit-Process-Check.sh"' kpm/package/install.sh
+          test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
+          test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
+          test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'install-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
