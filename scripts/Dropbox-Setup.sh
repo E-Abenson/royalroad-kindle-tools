@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dropbox Test Uploader setup — browser bookmark + OAuth 2.0 PKCE.
+# Dropbox setup — create the Kindle browser bookmark and authorize Dropbox with OAuth PKCE.
 # The public App Key is built in. No shell prompt, App Secret, or token copy is needed.
 set -eu
 
@@ -168,22 +168,72 @@ if ! curl -fsS --connect-timeout 3 "$BOOKMARK_URL" >/dev/null 2>&1; then
     say_error "Could not start the local Dropbox authorization page."
 fi
 
-TABLE_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bookmark';" 2>/dev/null || true)"
-[ "$TABLE_COUNT" = "1" ] || say_error "The Kindle browser bookmark table was not found."
-BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark-$$.db"
-if ! sqlite3 -cmd '.timeout 5000' "$DB" ".backup '$BACKUP'" >/dev/null 2>&1; then
-    say_error "Could not safely back up the Kindle browser bookmarks."
-fi
-if ! sqlite3 -cmd '.timeout 5000' "$DB" "BEGIN IMMEDIATE; INSERT INTO bookmark(title,url) SELECT '$BOOKMARK_TITLE','$BOOKMARK_URL' WHERE NOT EXISTS (SELECT 1 FROM bookmark WHERE url='$BOOKMARK_URL'); COMMIT;" >/dev/null 2>&1; then
+# Discover the bookmark table and its actual title/URL columns instead of
+# assuming one particular KPPBrowser.db schema.
+TABLE_LIST="$(sqlite3 "$DB" "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY CASE WHEN lower(name) LIKE '%bookmark%' THEN 0 ELSE 1 END;" 2>/dev/null || true)"
+BOOKMARK_TABLE=""
+BOOKMARK_TITLE_COL=""
+BOOKMARK_URL_COL=""
+BOOKMARK_COL_INFO=""
+for TABLE in $TABLE_LIST; do
+    case "$TABLE" in ""|*[!A-Za-z0-9_]*) continue ;; esac
+    COL_INFO="$(sqlite3 -separator '|' "$DB" "PRAGMA table_info(\"$TABLE\");" 2>/dev/null || true)"
+    TITLE_COL="$(printf '%s\n' "$COL_INFO" | awk -F'|' 'tolower($2) == "title" || tolower($2) == "name" { print $2; exit }')"
+    URL_COL="$(printf '%s\n' "$COL_INFO" | awk -F'|' 'tolower($2) == "url" || tolower($2) == "uri" || tolower($2) == "href" { print $2; exit }')"
+    if [ -n "$TITLE_COL" ] && [ -n "$URL_COL" ]; then
+        case "$TITLE_COL:$URL_COL" in *[!A-Za-z0-9_:]*) continue ;; esac
+        BOOKMARK_TABLE="$TABLE"
+        BOOKMARK_TITLE_COL="$TITLE_COL"
+        BOOKMARK_URL_COL="$URL_COL"
+        BOOKMARK_COL_INFO="$COL_INFO"
+        break
+    fi
+done
+[ -n "$BOOKMARK_TABLE" ] || say_error "Could not identify a bookmark table with title and URL columns in KPPBrowser.db."
+
+BOOKMARK_COUNT="$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL';" 2>/dev/null || true)"
+case "$BOOKMARK_COUNT" in ''|*[!0-9]*) say_error "Could not read the browser bookmark table." ;; esac
+
+if [ "$BOOKMARK_COUNT" -eq 0 ]; then
+    BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark-$.db"
+    if ! sqlite3 "$DB" ".backup '$BACKUP'" >/dev/null 2>&1; then
+        say_error "Could not safely back up the Kindle browser bookmarks."
+    fi
+
+    INSERT_COLUMNS="\"$BOOKMARK_TITLE_COL\",\"$BOOKMARK_URL_COL\""
+    INSERT_VALUES="'$BOOKMARK_TITLE','$BOOKMARK_URL'"
+    # Supply harmless defaults for any additional mandatory columns found in
+    # this firmware's schema; primary keys and columns with defaults are left
+    # to SQLite.
+    while IFS='|' read -r CID COL_NAME COL_TYPE NOT_NULL DEFAULT_VALUE PRIMARY_KEY; do
+        case "$COL_NAME" in ""|"$BOOKMARK_TITLE_COL"|"$BOOKMARK_URL_COL"|*[!A-Za-z0-9_]*) continue ;; esac
+        if [ "$NOT_NULL" = "1" ] && [ -z "$DEFAULT_VALUE" ] && [ "$PRIMARY_KEY" = "0" ]; then
+            TYPE_UPPER="$(printf '%s' "$COL_TYPE" | tr '[:lower:]' '[:upper:]')"
+            case "$TYPE_UPPER" in
+                *INT*|*REAL*|*NUM*|*BOOL*) DEFAULT_SQL="0" ;;
+                *BLOB*) DEFAULT_SQL="X''" ;;
+                *) DEFAULT_SQL="''" ;;
+            esac
+            INSERT_COLUMNS="$INSERT_COLUMNS,\"$COL_NAME\""
+            INSERT_VALUES="$INSERT_VALUES,$DEFAULT_SQL"
+        fi
+    done <<EOF_COLUMNS
+$BOOKMARK_COL_INFO
+EOF_COLUMNS
+
+    INSERT_SQL="BEGIN IMMEDIATE; INSERT INTO \"$BOOKMARK_TABLE\" ($INSERT_COLUMNS) SELECT $INSERT_VALUES WHERE NOT EXISTS (SELECT 1 FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL'); COMMIT;"
+    SQL_ERROR="$(sqlite3 "$DB" "$INSERT_SQL" 2>&1)" || {
+        rm -f "$BACKUP"
+        say_error "The browser rejected the bookmark insert: $SQL_ERROR"
+    }
+    BOOKMARK_COUNT="$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL';" 2>/dev/null || true)"
+    case "$BOOKMARK_COUNT" in ''|*[!0-9]*) rm -f "$BACKUP"; say_error "Could not verify the Dropbox setup bookmark." ;; esac
+    if [ "$BOOKMARK_COUNT" -lt 1 ]; then
+        rm -f "$BACKUP"
+        say_error "The bookmark row was not present after insertion."
+    fi
     rm -f "$BACKUP"
-    say_error "Could not add the Dropbox setup bookmark. Existing bookmarks were left untouched."
 fi
-BOOKMARK_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE url='$BOOKMARK_URL';" 2>/dev/null || true)"
-if [ "$BOOKMARK_COUNT" != "1" ]; then
-    rm -f "$BACKUP"
-    say_error "Could not verify the Dropbox setup bookmark."
-fi
-rm -f "$BACKUP"
 
 if command -v eips >/dev/null 2>&1; then
     eips 2 3 "Dropbox setup bookmark added."
