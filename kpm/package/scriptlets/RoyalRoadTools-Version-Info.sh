@@ -88,9 +88,11 @@ say "Routine updates: any existing overlay installation is left untouched"
 say "Reinstallation or restoration: use the separate Rav Zvi USB Overlay Fix package when needed"
 say ""
 say "KPM updater launcher: $( [ -x "$DOCS/KPM-Update-All.sh" ] && echo present || echo missing )"
-say "Native bridge export launcher: $( [ -x "$DOCS/KPP-Native-Bridge-Export.sh" ] && echo present || echo missing )"
-say "JavaScript bundle export launcher: $( [ -x "$DOCS/KPP-JavaScript-Bundle-Export.sh" ] && echo present || echo missing )"
-say "KPP page-text reader: no working reader is currently installed; bookmarklet and offscreen experiments are retired."
+say "Native bridge exporter: retired; launcher and known outputs are removed by deployment policy."
+say "JavaScript bundle exporter: retired; launcher and known outputs are removed by deployment policy."
+say "USB screen inspector: retired; launcher and known inspection outputs are removed by deployment policy."
+say "Rav Zvi overlay installer launcher: retired; the optional installed overlay itself is preserved."
+say "KPP page-text reader: no supported active-page reader is currently included; unsupported experiments are retired."
 say ""
 
 say "KOREADER"
@@ -127,30 +129,12 @@ else
 fi
 say ""
 
-say "KPP HERMES JAVASCRIPT BUNDLE — USB EXPORT"
-BUNDLE_COPY="$DOCS/KPPMainApp.js.hbc"
-BUNDLE_REPORT="$DOCS/KPP-JavaScript-Bundle-Export.txt"
-say "USB export launcher: $( [ -x "$DOCS/KPP-JavaScript-Bundle-Export.sh" ] && echo present || echo missing )"
-if [ -s "$BUNDLE_COPY" ]; then
-  say "USB transfer copy: present in Documents"
-  say "Bundle size: $(wc -c < "$BUNDLE_COPY" | tr -d ' ') bytes"
-  say "Bundle SHA256: $(fingerprint "$BUNDLE_COPY")"
-  if command -v od >/dev/null 2>&1; then
-    HBC_VERSION="$(od -An -tu4 -j 8 -N 4 "$BUNDLE_COPY" 2>/dev/null | tr -d ' ')"
-    say "Hermes bytecode version (header field): ${HBC_VERSION:-unavailable}"
-  fi
-else
-  say "USB transfer copy: not yet exported"
-fi
-if [ -r "$BUNDLE_REPORT" ]; then
-  say "Export report: present"
-else
-  say "Export report: not yet generated"
-fi
-say "The original /app KPP application file is never modified."
+say "RETIRED KPP / USB INSPECTION OUTPUTS"
+say "Native bridge export, Hermes bundle export, and USB screen inspection are no longer deployed."
+say "Their launchers and known generated output files are removed by deployment-policy.tsv."
+say "The original /app KPP application was not modified by retiring these tools."
 say ""
 
-say "MOST RECENT MAINTENANCE RUNS"
 if [ -r "$DOCS/KPM-Update-All.log" ]; then
   LAST_UPDATE="$(grep -E 'SUCCESS — KPM upgrade completed|ERROR — KPM' "$DOCS/KPM-Update-All.log" | tail -n 1)"
   say "KPM update result: ${LAST_UPDATE:-no completion marker found}"
