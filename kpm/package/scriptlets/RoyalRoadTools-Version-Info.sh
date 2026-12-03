@@ -90,6 +90,7 @@ say ""
 say "KPM updater launcher: $( [ -x "$DOCS/KPM-Update-All.sh" ] && echo present || echo missing )"
 say "Native bridge export launcher: $( [ -x "$DOCS/KPP-Native-Bridge-Export.sh" ] && echo present || echo missing )"
 say "JavaScript bundle export launcher: $( [ -x "$DOCS/KPP-JavaScript-Bundle-Export.sh" ] && echo present || echo missing )"
+say "KPP WebKit process check launcher: $( [ -x "$DOCS/KPP-WebKit-Process-Check.sh" ] && echo present || echo missing )"
 say "KPP page-text reader: no working reader is currently installed; bookmarklet and offscreen experiments are retired."
 say ""
 
