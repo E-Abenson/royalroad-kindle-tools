@@ -134,6 +134,10 @@ jobs:
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -186,6 +190,10 @@ jobs:
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -d pc-tools
@@ -256,6 +264,7 @@ jobs:
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
+          grep -q 'KPP-WebKit-Process-Check.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
           if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
@@ -302,7 +311,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes KPP native and Hermes investigation exports, automatic retirement of both failed page-text experiments, USB inspection, and version reporting. No active-page text reader is currently included: KPP does not execute the attempted JavaScript bookmarks, and no supported page-text API has been established. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes KPP native and Hermes investigation exports, a read-only KPP WebKit process-discovery test, automatic retirement of both failed page-text experiments, USB inspection, and version reporting. No active-page text reader is currently included: the process check identifies WebKit-owning processes but does not inspect page text. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -327,12 +336,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP native and Hermes investigation exports, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
+              "description": "KPM packages for KPP native and Hermes investigation exports, read-only WebKit process discovery, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript investigation exports, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+                      "description": "Manual KPP native and Hermes JavaScript investigation exports plus a read-only WebKit process-discovery diagnostic, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates."
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
