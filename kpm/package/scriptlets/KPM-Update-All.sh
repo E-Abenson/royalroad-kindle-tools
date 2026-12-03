@@ -201,7 +201,7 @@ install_dropbox_uploader() {
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
-  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.145/dropbox-test-uploader_1.0.2_kindlehf.kpkg"
+  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.2_kindlehf.kpkg"
 
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
     CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
