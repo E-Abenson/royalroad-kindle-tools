@@ -155,7 +155,7 @@ jobs:
           test ! -e kpm/package/scriptlets/RR-KPP-Bundle-Scan.sh
           test ! -e kpm/package/scriptlets/KPP-Comprehensive-Diagnostic.sh
           test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
-          test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
           test -s scripts/native/README.md
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -e kpm/package/scriptlets/KindleBatchPrepareFix.sh
