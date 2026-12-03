@@ -221,11 +221,11 @@ say ""
 # so an unavailable repository-index entry cannot break the core upgrade.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
-  ADDON_VERSION="1.0.3"
+  ADDON_VERSION="1.0.4"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
-  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.3_kindlehf.kpkg"
+  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.4_kindlehf.kpkg"
 
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
     say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
