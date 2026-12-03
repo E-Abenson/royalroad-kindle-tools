@@ -4,6 +4,7 @@ catalogue-package|royalroad-kindle-tools
 catalogue-package|dropbox-test-uploader
 optional-kpm-package|rav-zvi-usb-overlay-fix
 install-launcher|KPM-Update-All.sh
+install-launcher|KPP-WebKit-Process-Check.sh
 install-private-helper|RoyalRoadTools-Version-Info.sh
 install-plugin|dropbox.koplugin
 install-plugin|screenlockpin.koplugin
