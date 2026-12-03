@@ -243,11 +243,14 @@ install_screenlockpin_plugin() {
 
   if [ -d "$DEST_DIR" ] &&
      [ -f "$MARKER" ] &&
-     grep -Fqx "managed_by=royalroad-kindle-tools" "$MARKER" &&
-     diff -qr "$TEMP_DIR" "$DEST_DIR" >/dev/null 2>&1; then
-    rm -rf "$TEMP_DIR" "$BACKUP_DIR"
-    say "ScreenLockPin v2026.10 is already current; leaving it unchanged."
-    return 0
+     grep -Fqx "managed_by=royalroad-kindle-tools" "$MARKER"; then
+    if cp "$MARKER" "$TEMP_DIR/.royalroad-kpm-managed" 2>/dev/null &&
+       diff -qr "$TEMP_DIR" "$DEST_DIR" >/dev/null 2>&1; then
+      rm -rf "$TEMP_DIR" "$BACKUP_DIR"
+      say "ScreenLockPin v2026.10 is already current; leaving it unchanged."
+      return 0
+    fi
+    rm -f "$TEMP_DIR/.royalroad-kpm-managed"
   fi
 
   HAD_OLD=0
@@ -329,7 +332,7 @@ while IFS='|' read -r ACTION ITEM; do
 done < "$POLICY"
 if [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ]; then install_screenlockpin_plugin; fi
 if [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ]; then install_dropbox_koreader_plugin; fi
-say "Deployment policy applied: KPM Update All is the only Documents launcher."
+say "Deployment policy applied: KPM Update All and KPP WebKit Process Check are the only Documents launchers."
 say "Retired exporters, USB inspector, and overlay installer launchers are removed; existing overlay files are untouched."
 say "Reading the package version from manifest.json..."
 VERSION_COMPONENTS="$(sed -n '/"version"[[:space:]]*:/,/]/p' manifest.json | grep -E '^[[:space:]]*[0-9]+[[:space:],]*$' | tr -cd '0-9\n' | tr '\n' ' ')"
@@ -358,7 +361,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launcher installed: KPM Update All only."
+say "Routine launcher: KPM Update All. Investigation launcher: KPP WebKit Process Check."
 say "The Rav Zvi USB Overlay Fix remains optional and separate; this core package never installs, reapplies, or removes the overlay itself."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
