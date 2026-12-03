@@ -62,6 +62,21 @@ jobs:
           luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
           luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/pkce.lua"
           luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/_meta.lua"
+          # Exercise the exact KOReader menu-placement repair used by install.sh.
+          awk '
+            !inserted && /menu_items[.]dropbox[[:space:]]*=/ {
+              print
+              print "    sorting_hint = \"more_tools\","
+              inserted = 1
+              next
+            }
+            { print }
+            END { if (!inserted) exit 1 }
+          ' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua" > "$RUNNER_TEMP/dropbox-plugin/main-menu-fixed.lua"
+          grep -Fq 'sorting_hint = "more_tools"' "$RUNNER_TEMP/dropbox-plugin/main-menu-fixed.lua"
+          luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/main-menu-fixed.lua"
+          grep -Fq 'sorting_hint = \"more_tools\"' kpm/package/install.sh
+          grep -Fq 'menu_items[.]dropbox[[:space:]]*=' kpm/package/install.sh
           grep -Fq 'dropbox-uploader.conf' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
           grep -Fq 'files.content.write' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
           grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-test-upload.sh
