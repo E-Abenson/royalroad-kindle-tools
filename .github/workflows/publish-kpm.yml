@@ -132,8 +132,14 @@ jobs:
           print("Verified separate Dropbox uploader package and core-package dependency.")
           PY
           test -s kpm/package/files/dropbox.koplugin.tar.gz
-          test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
-          test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/KPM-Update-All.sh
+          test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
+          test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
+          test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -143,7 +149,30 @@ jobs:
           test ! -e kpm/package/scriptlets/RR-KPP-Bundle-Scan.sh
           test ! -e kpm/package/scriptlets/KPP-Comprehensive-Diagnostic.sh
           test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
-          test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          python - <<'PY'
+          from pathlib import Path
+          rows = []
+          for line in Path("kpm/package/deployment-policy.tsv").read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if line and not line.startswith("#"):
+                  action, item = line.split("|", 1)
+                  rows.append((action, item))
+          values = lambda action: {item for key, item in rows if key == action}
+          assert values("install-launcher") == {"KPM-Update-All.sh"}
+          assert values("install-private-helper") == {"RoyalRoadTools-Version-Info.sh"}
+          assert values("install-plugin") == {"dropbox.koplugin", "screenlockpin.koplugin"}
+          assert values("retire-launcher") == {
+              "Install-Rav-Zvi-Overlay-Fix.sh", "Install-Rav-Zvi-USB-Overlay-Fix.sh",
+              "Rav-Zvi-USB-Overlay-Fix-Install.sh", "KPP-JavaScript-Bundle-Export.sh",
+              "KPP-Native-Bridge-Export.sh", "Inspect-USB-Screen.sh",
+          }
+          assert values("catalogue-package") == {"royalroad-kindle-tools", "dropbox-test-uploader"}
+          assert values("optional-kpm-package") == {"rav-zvi-usb-overlay-fix"}
+          scriptlets = {p.name for p in Path("kpm/package/scriptlets").glob("*.sh")}
+          assert scriptlets == {"KPM-Update-All.sh", "RoyalRoadTools-Version-Info.sh"}, scriptlets
+          print("Deployment policy and exact scriptlet inventory validated.")
+          PY
           test -s scripts/native/README.md
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -e kpm/package/scriptlets/KindleBatchPrepareFix.sh
@@ -184,8 +213,14 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s kpm/package/files/dropbox.koplugin.tar.gz
-          test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
-          test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test -s kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/KPM-Update-All.sh
+          test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
+          test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
+          test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
+          test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
+          grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -d pc-tools
@@ -254,10 +289,10 @@ jobs:
           grep -qx 'files/Dropbox-Test-Upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-test-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
-          grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'deployment-policy.tsv' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/RoyalRoadTools-Version-Info.sh' dist/PACKAGE-CONTENTS.txt
+          if grep -Eq '^scriptlets/(KPP-Native-Bridge-Export|KPP-JavaScript-Bundle-Export|Inspect-USB-Screen)[.]sh
           if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
             echo "A retired page-text experiment was included in the KPM package."
             exit 1
@@ -302,7 +337,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes KPP native and Hermes investigation exports, automatic retirement of both failed page-text experiments, USB inspection, and version reporting. No active-page text reader is currently included: KPP does not execute the attempted JavaScript bookmarks, and no supported page-text API has been established. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools with policy-driven deployment and cleanup, a separate Dropbox Test Uploader KPM add-on, and the manual Dropbox KOReader file-browser plugin. KPM Update All is the only Documents launcher. The KPP native bridge exporter, Hermes bundle exporter, USB screen inspector, and overlay installer launcher are retired and removed from existing installations; CI prevents their return. The Rav Zvi USB Overlay Fix itself remains a separate optional package and is not installed by the core package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -327,12 +362,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP native and Hermes investigation exports, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
+              "description": "Policy-managed Kindle maintenance, a separate Dropbox uploader, and an optional standalone USB overlay recovery package.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript investigation exports, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+                      "description": "KPM Update All, policy-driven retirement cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins. KPM Update All is the only Documents launcher. Former KPP exporters, USB screen inspection, and the overlay installer launcher are retired; the Rav Zvi USB Overlay Fix remains a separate optional package.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
@@ -353,10 +388,160 @@ jobs:
                   }
               }
           }
+          policy_rows = [
+              line.strip().split("|", 1)
+              for line in open("kpm/package/deployment-policy.tsv", encoding="utf-8")
+              if line.strip() and not line.lstrip().startswith("#")
+          ]
+          policy = {}
+          for action, item in policy_rows:
+              policy.setdefault(action, set()).add(item)
+          catalogue_ids = policy.get("catalogue-package", set())
+          optional_ids = policy.get("optional-kpm-package", set())
+          if catalogue_ids != {"royalroad-kindle-tools", "dropbox-test-uploader"}:
+              raise SystemExit(f"Unexpected catalogue package allowlist: {catalogue_ids}")
+          if optional_ids != {"rav-zvi-usb-overlay-fix"}:
+              raise SystemExit(f"Unexpected optional package allowlist: {optional_ids}")
           previous_index = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
-          overlay_package = previous_index.get("packages", {}).get("rav-zvi-usb-overlay-fix")
-          if overlay_package:
-              manifest["packages"]["rav-zvi-usb-overlay-fix"] = overlay_package
+          for optional_id in optional_ids:
+              optional_package = previous_index.get("packages", {}).get(optional_id)
+              if not optional_package:
+                  raise SystemExit(f"Optional package {optional_id} is missing from the current index")
+              manifest["packages"][optional_id] = optional_package
+          if set(manifest["packages"]) != catalogue_ids | optional_ids:
+              raise SystemExit("Published KPM index differs from deployment-policy.tsv")
+          with open("kpm-repo/manifest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kpm-repo/manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish KPM repository index for $TAG"
+            git push origin HEAD:main
+          fi
+ dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired launcher was included in the core KPM package."
+            exit 1
+          fi
+          if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired page-text experiment was included in the KPM package."
+            exit 1
+          fi
+          if grep -Eiq 'KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
+            echo "The retired offscreen WebKit capture test was included in the KPM package."
+            exit 1
+          fi
+          grep -q 'dropbox.koplugin.tar.gz' dist/PACKAGE-CONTENTS.txt
+          if grep -Eiq 'RR-JS-Smoke-Test|RR-KPP-Bundle-Scan|KPP-Comprehensive-Diagnostic|KPP-Last-Open-Page-Check|rav-zvi-usb-overlay-fix[.]kpkg' dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired browser test or separate USB overlay package was included in the main KPM package."
+            exit 1
+          fi
+          if grep -Eiq 'KindleBatchPrepareFix.sh|kindle_batch_prepare_main.lua.gz|RoyalRoadTools-Cleanup(-Queue|-Completed)?\.txt|RoyalRoadTools-Cleanup\.log|RoyalRoadTools-Cleanup\.sh' dist/PACKAGE-CONTENTS.txt; then
+            echo "Optional Batch Preparation or separate cleanup-history files found in the KPM package."
+            exit 1
+          fi
+          grep -q 'screenlockpin.koplugin/plugin/util/screensaverutil.lua' dist/PACKAGE-CONTENTS.txt
+          if grep -Eiq '(^|/)(koreader-screensavers-inverted|Install-Rabbinic-Screensavers|RR-KPP-Bytecode-Export|native-bridge-inspector|kpp-disassembler)(/|$)|chofetz-inverted|pc-tools' dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired project screensaver asset or Windows-only helper was included in the KPM package."
+            exit 1
+          fi
+          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" | tee dist/SHA256SUMS
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          echo "DROPBOX_PACKAGE=$DROPBOX_PACKAGE" >> "$GITHUB_ENV"
+          echo "DROPBOX_VERSION=$DROPBOX_VERSION" >> "$GITHUB_ENV"
+      - name: Upload the KPM package candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Royal-Road-Kindle-Tools-KPM-Package
+          path: |
+            ${{ env.PACKAGE }}
+            ${{ env.DROPBOX_PACKAGE }}
+            dist/SHA256SUMS
+          retention-days: 7
+      - name: Publish versioned KPM release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
+            --title "Royal Road Kindle Tools $RELEASE_VERSION" \
+            --notes "Royal Road Kindle Tools with policy-driven deployment and cleanup, a separate Dropbox Test Uploader KPM add-on, and the manual Dropbox KOReader file-browser plugin. KPM Update All is the only Documents launcher. The KPP native bridge exporter, Hermes bundle exporter, USB screen inspector, and overlay installer launcher are retired and removed from existing installations; CI prevents their return. The Rav Zvi USB Overlay Fix itself remains a separate optional package and is not installed by the core package. Batch Preparation remains optional."
+      - name: Update KPM repository manifest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PACKAGE: ${{ env.PACKAGE }}
+          DROPBOX_PACKAGE: ${{ env.DROPBOX_PACKAGE }}
+          DROPBOX_VERSION: ${{ env.DROPBOX_VERSION }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+          python - <<'PY'
+          import json, os
+          repo = os.environ["GITHUB_REPOSITORY"]
+          version = [int(x) for x in os.environ["VERSION"].split(".")]
+          filename = os.path.basename(os.environ["PACKAGE"])
+          dropbox_filename = os.path.basename(os.environ["DROPBOX_PACKAGE"])
+          dropbox_version = [int(x) for x in os.environ["DROPBOX_VERSION"].split(".")]
+          tag = os.environ["TAG"]
+          manifest = {
+              "manifest_version": 2,
+              "id": "e-abenson",
+              "name": "E-Abenson Kindle Tools",
+              "description": "Policy-managed Kindle maintenance, a separate Dropbox uploader, and an optional standalone USB overlay recovery package.",
+              "packages": {
+                  "royalroad-kindle-tools": {
+                      "name": "Royal Road Kindle Tools",
+                      "author": "E-Abenson",
+                      "description": "KPM Update All, policy-driven retirement cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins. KPM Update All is the only Documents launcher. Former KPP exporters, USB screen inspection, and the overlay installer launcher are retired; the Rav Zvi USB Overlay Fix remains a separate optional package.",
+                      "artifacts": [{
+                          "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
+                          "version": version,
+                          "dependencies": [],
+                          "supported_platforms": ["kindlehf"]
+                      }]
+                  },
+                  "dropbox-test-uploader": {
+                      "name": "Dropbox Test Uploader",
+                      "author": "E-Abenson",
+                      "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
+                      "artifacts": [{
+                          "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
+                          "version": dropbox_version,
+                          "dependencies": [],
+                          "supported_platforms": ["kindlehf"]
+                      }]
+                  }
+              }
+          }
+          policy_rows = [
+              line.strip().split("|", 1)
+              for line in open("kpm/package/deployment-policy.tsv", encoding="utf-8")
+              if line.strip() and not line.lstrip().startswith("#")
+          ]
+          policy = {}
+          for action, item in policy_rows:
+              policy.setdefault(action, set()).add(item)
+          catalogue_ids = policy.get("catalogue-package", set())
+          optional_ids = policy.get("optional-kpm-package", set())
+          if catalogue_ids != {"royalroad-kindle-tools", "dropbox-test-uploader"}:
+              raise SystemExit(f"Unexpected catalogue package allowlist: {catalogue_ids}")
+          if optional_ids != {"rav-zvi-usb-overlay-fix"}:
+              raise SystemExit(f"Unexpected optional package allowlist: {optional_ids}")
+          previous_index = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
+          for optional_id in optional_ids:
+              optional_package = previous_index.get("packages", {}).get(optional_id)
+              if not optional_package:
+                  raise SystemExit(f"Optional package {optional_id} is missing from the current index")
+              manifest["packages"][optional_id] = optional_package
+          if set(manifest["packages"]) != catalogue_ids | optional_ids:
+              raise SystemExit("Published KPM index differs from deployment-policy.tsv")
           with open("kpm-repo/manifest.json", "w", encoding="utf-8") as f:
               json.dump(manifest, f, indent=2)
               f.write("\n")
