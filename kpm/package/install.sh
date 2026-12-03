@@ -104,6 +104,41 @@ install_dropbox_koreader_plugin() {
     say "ERROR: Could not stage the Dropbox KOReader plugin."
     return 1
   fi
+
+  # KOReader's MenuSorter needs an explicit sorting_hint for third-party
+  # plugins. Without it, the plugin is loaded and enabled but is not placed
+  # under Tools -> More tools. Patch the staged copy, not the source archive,
+  # so reinstalling/upgrading the KPM package reliably repairs the menu.
+  if ! grep -Fq 'sorting_hint = "more_tools"' "$TEMP_DIR/main.lua"; then
+    PATCHED_MAIN="$TEMP_DIR/main.lua.patched"
+    if ! awk '
+      !inserted && /menu_items[.]dropbox[[:space:]]*=/ {
+        print
+        print "    sorting_hint = \\"more_tools\\","
+        inserted = 1
+        next
+      }
+      { print }
+      END { if (!inserted) exit 1 }
+    ' "$TEMP_DIR/main.lua" > "$PATCHED_MAIN"; then
+      rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+      say "ERROR: Could not locate the Dropbox main-menu entry to place it under Tools > More tools."
+      return 1
+    fi
+    if ! grep -Fq 'sorting_hint = "more_tools"' "$PATCHED_MAIN"; then
+      rm -f "$PATCHED_MAIN"
+      rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+      say "ERROR: Could not verify the Dropbox Tools menu placement patch."
+      return 1
+    fi
+    if ! mv "$PATCHED_MAIN" "$TEMP_DIR/main.lua"; then
+      rm -rf "$STAGE_ROOT" "$TEMP_DIR"
+      say "ERROR: Could not apply the Dropbox Tools menu placement patch."
+      return 1
+    fi
+    say "Placed Dropbox under Tools > More tools."
+  fi
+
   if ! {
     printf '%s\n' "managed_by=royalroad-kindle-tools"
     printf '%s\n' "plugin=dropbox.koplugin"
