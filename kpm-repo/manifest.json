@@ -2,19 +2,19 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "Policy-managed Kindle maintenance, a separate Dropbox uploader, and an optional standalone USB overlay recovery package.",
+  "description": "KPM packages for KPP native and Hermes investigation exports, read-only WebKit process discovery, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "KPM Update All and the read-only KPP WebKit process-check launcher; policy-driven retirement of old KPP exporters and USB screen inspection; private version reporting, ScreenLockPin, and Dropbox KOReader maintenance. The Rav Zvi USB Overlay Fix remains a separate optional package.",
+      "description": "Manual KPP native and Hermes JavaScript investigation exports plus a read-only WebKit process-discovery diagnostic, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.149/royalroad-kindle-tools_1.1.149_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.150/royalroad-kindle-tools_1.1.150_kindlehf.kpkg",
           "version": [
             1,
             1,
-            149
+            150
           ],
           "dependencies": [],
           "supported_platforms": [
@@ -29,7 +29,7 @@
       "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.149/dropbox-test-uploader_1.0.2_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.150/dropbox-test-uploader_1.0.2_kindlehf.kpkg",
           "version": [
             1,
             0,
