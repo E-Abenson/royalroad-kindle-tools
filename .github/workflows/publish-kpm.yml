@@ -110,7 +110,8 @@ jobs:
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
-          test -s kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
+          test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
+          grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
           test ! -e kpm/package/files/kpp-page-capture.gz
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
@@ -120,21 +121,6 @@ jobs:
           test ! -e kpm/package/scriptlets/KPP-Last-Open-Page-Check.sh
           test -s kpm/package/scriptlets/Inspect-USB-Screen.sh
           test -s scripts/native/README.md
-          python - "$RUNNER_TEMP/rr-inpage-bookmarklet.js" <<'PY'
-          import pathlib, re, sys
-          p = pathlib.Path("kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh")
-          source = p.read_text(encoding="utf-8")
-          match = re.search(r"""cat > "\$TMP_URL" <<'RR_BOOKMARKLET'\n(.*?)\nRR_BOOKMARKLET""", source, re.S)
-          assert match, "bookmarklet heredoc not found"
-          js = match.group(1)
-          assert js.startswith("javascript:/*RR_INPAGE_TEXT_TEST_V1*/"), "test marker missing"
-          lowered = js.lower()
-          for forbidden in ("xmlhttprequest", "fetch(", ".send(", "document.cookie", "window.open"):
-              assert forbidden not in lowered, "unexpected network/session API in bookmarklet: " + forbidden
-          pathlib.Path(sys.argv[1]).write_text(js[len("javascript:"):], encoding="utf-8")
-          print("Verified the in-page bookmarklet reads the current DOM without network or cookie access.")
-          PY
-          node --check "$RUNNER_TEMP/rr-inpage-bookmarklet.js"
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh
           test ! -e kpm/package/scriptlets/KindleBatchPrepareFix.sh
           test ! -e kpm/package/scriptlets/RoyalRoadTools-Cleanup.sh
@@ -247,7 +233,10 @@ jobs:
           grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'Inspect-USB-Screen.sh' dist/PACKAGE-CONTENTS.txt
           grep -q 'KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
-          grep -q 'KPP-InPage-Text-Test-Install.sh' dist/PACKAGE-CONTENTS.txt
+          if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
+            echo "A retired page-text experiment was included in the KPM package."
+            exit 1
+          fi
           if grep -Eiq 'KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
             echo "The retired offscreen WebKit capture test was included in the KPM package."
             exit 1
@@ -288,7 +277,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes the same-tab KPP in-page DOM test for the currently displayed Royal Road chapter, native and Hermes exports, automatic retired-artifact cleanup through KPM Update All, USB inspection, and version reporting. The in-page test reads existing page text without network requests or cookie access. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes KPP native and Hermes investigation exports, automatic retirement of both failed page-text experiments, USB inspection, and version reporting. No active-page text reader is currently included: KPP does not execute the attempted JavaScript bookmarks, and no supported page-text API has been established. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -313,12 +302,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "KPM packages for KPP investigation exports, the same-tab in-page Royal Road DOM test, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; the USB overlay fix is separately packaged.",
+              "description": "KPM packages for KPP native and Hermes investigation exports, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "Manual KPP native and Hermes JavaScript exports, a same-tab in-page DOM test for the currently displayed Royal Road chapter, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. The USB overlay fix is a separate KPM package and is not restaged during updates.",
+                      "description": "Manual KPP native and Hermes JavaScript investigation exports, USB display inspection, automatic retired-artifact cleanup through KPM Update All, version reporting, ScreenLockPin and Dropbox KOReader plugin maintenance. No active-page text reader is currently available. The USB overlay fix is a separate KPM package and is not restaged during updates.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
