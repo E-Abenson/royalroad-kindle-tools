@@ -245,7 +245,7 @@ install_dropbox_uploader() {
     return 1
   fi
 
-  ADDON_TEMP="$ADDON_CACHE.tmp.$"
+  ADDON_TEMP="$ADDON_CACHE.tmp.$$"
   rm -f "$ADDON_TEMP"
   say "Downloading Dropbox Test Uploader $ADDON_VERSION..."
   if ! curl -fLsS --connect-timeout 15 --max-time 180 "$ADDON_URL" -o "$ADDON_TEMP"; then
