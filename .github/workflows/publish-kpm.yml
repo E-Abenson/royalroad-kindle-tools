@@ -42,6 +42,7 @@ jobs:
           set -eu
           mkdir -p kpm/dropbox-uploader
           tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
+          python scripts/patch-dropbox-uploader-package.py
           find install kpm/package kpm/dropbox-uploader scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
@@ -112,12 +113,16 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          grep -Fq 'APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'code_challenge_method=S256' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'token_access_type=offline' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           python - <<'PY'
           import json
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 0], addon
+          assert addon.get("version") == [1, 0, 1], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
           print("Verified separate Dropbox uploader package and core-package dependency.")
@@ -167,6 +172,7 @@ jobs:
           set -eu
           mkdir -p kpm/dropbox-uploader
           tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
+          python scripts/patch-dropbox-uploader-package.py
           test -s kpm/dropbox-uploader/manifest.json
           test -s kpm/dropbox-uploader/install.sh
           test -s kpm/dropbox-uploader/uninstall.sh
