@@ -11,7 +11,7 @@ CONF="$INTERNAL/dropbox-uploader.conf"
 AUTH_STATE="$INTERNAL/.dropbox-oauth-state"
 AUTH_RESULT="$INTERNAL/.dropbox-oauth-result"
 WEBROOT="$INTERNAL/.dropbox-oauth-web"
-DB="/var/local/KPPBrowser.db"
+LIPC_SERVICE="com.lab126.kppbrowser"
 BOOKMARK_TITLE="Dropbox Test Uploader Setup"
 BOOKMARK_URL="http://localhost:18981/"
 PORT="18981"
@@ -36,11 +36,10 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-for CMD in curl openssl busybox sqlite3; do
+for CMD in curl openssl busybox lipc-set-prop; do
     command -v "$CMD" >/dev/null 2>&1 || say_error "Required Kindle command missing: $CMD"
 done
 
-[ -f "$DB" ] || say_error "Kindle browser bookmark database was not found."
 mkdir -p "$INTERNAL"
 chmod 700 "$INTERNAL"
 
@@ -168,75 +167,21 @@ if ! curl -fsS --connect-timeout 3 "$BOOKMARK_URL" >/dev/null 2>&1; then
     say_error "Could not start the local Dropbox authorization page."
 fi
 
-# Discover the bookmark table and its actual title/URL columns instead of
-# assuming one particular KPPBrowser.db schema.
-TABLE_LIST="$(sqlite3 "$DB" "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY CASE WHEN lower(name) LIKE '%bookmark%' THEN 0 ELSE 1 END;" 2>/dev/null || true)"
-BOOKMARK_TABLE=""
-BOOKMARK_TITLE_COL=""
-BOOKMARK_URL_COL=""
-BOOKMARK_COL_INFO=""
-for TABLE in $TABLE_LIST; do
-    case "$TABLE" in ""|*[!A-Za-z0-9_]*) continue ;; esac
-    COL_INFO="$(sqlite3 -separator '|' "$DB" "PRAGMA table_info(\"$TABLE\");" 2>/dev/null || true)"
-    TITLE_COL="$(printf '%s\n' "$COL_INFO" | awk -F'|' 'tolower($2) == "title" || tolower($2) == "name" { print $2; exit }')"
-    URL_COL="$(printf '%s\n' "$COL_INFO" | awk -F'|' 'tolower($2) == "url" || tolower($2) == "uri" || tolower($2) == "href" { print $2; exit }')"
-    if [ -n "$TITLE_COL" ] && [ -n "$URL_COL" ]; then
-        case "$TITLE_COL:$URL_COL" in *[!A-Za-z0-9_:]*) continue ;; esac
-        BOOKMARK_TABLE="$TABLE"
-        BOOKMARK_TITLE_COL="$TITLE_COL"
-        BOOKMARK_URL_COL="$URL_COL"
-        BOOKMARK_COL_INFO="$COL_INFO"
-        break
-    fi
-done
-[ -n "$BOOKMARK_TABLE" ] || say_error "Could not identify a bookmark table with title and URL columns in KPPBrowser.db."
-
-BOOKMARK_COUNT="$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL';" 2>/dev/null || true)"
-case "$BOOKMARK_COUNT" in ''|*[!0-9]*) say_error "Could not read the browser bookmark table." ;; esac
-
-if [ "$BOOKMARK_COUNT" -eq 0 ]; then
-    BACKUP="$INTERNAL/.KPPBrowser-before-dropbox-bookmark.db"
-    if ! sqlite3 "$DB" ".backup '$BACKUP'" >/dev/null 2>&1; then
-        say_error "Could not safely back up the Kindle browser bookmarks."
-    fi
-
-    INSERT_COLUMNS="\"$BOOKMARK_TITLE_COL\",\"$BOOKMARK_URL_COL\""
-    INSERT_VALUES="'$BOOKMARK_TITLE','$BOOKMARK_URL'"
-    # Supply harmless defaults for any additional mandatory columns found in
-    # this firmware's schema; primary keys and columns with defaults are left
-    # to SQLite.
-    while IFS='|' read -r CID COL_NAME COL_TYPE NOT_NULL DEFAULT_VALUE PRIMARY_KEY; do
-        case "$COL_NAME" in ""|"$BOOKMARK_TITLE_COL"|"$BOOKMARK_URL_COL"|*[!A-Za-z0-9_]*) continue ;; esac
-        if [ "$NOT_NULL" = "1" ] && [ -z "$DEFAULT_VALUE" ] && [ "$PRIMARY_KEY" = "0" ]; then
-            TYPE_UPPER="$(printf '%s' "$COL_TYPE" | tr '[:lower:]' '[:upper:]')"
-            case "$TYPE_UPPER" in
-                *INT*|*REAL*|*NUM*|*BOOL*) DEFAULT_SQL="0" ;;
-                *BLOB*) DEFAULT_SQL="X''" ;;
-                *) DEFAULT_SQL="''" ;;
-            esac
-            INSERT_COLUMNS="$INSERT_COLUMNS,\"$COL_NAME\""
-            INSERT_VALUES="$INSERT_VALUES,$DEFAULT_SQL"
-        fi
-    done <<EOF_COLUMNS
-$BOOKMARK_COL_INFO
-EOF_COLUMNS
-
-    INSERT_SQL="BEGIN IMMEDIATE; INSERT INTO \"$BOOKMARK_TABLE\" ($INSERT_COLUMNS) SELECT $INSERT_VALUES WHERE NOT EXISTS (SELECT 1 FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL'); COMMIT;"
-    SQL_ERROR="$(sqlite3 "$DB" "$INSERT_SQL" 2>&1)" || {
-        rm -f "$BACKUP"
-        say_error "The browser rejected the bookmark insert: $SQL_ERROR"
-    }
-    BOOKMARK_COUNT="$(sqlite3 "$DB" "SELECT COUNT(*) FROM \"$BOOKMARK_TABLE\" WHERE \"$BOOKMARK_URL_COL\"='$BOOKMARK_URL';" 2>/dev/null || true)"
-    case "$BOOKMARK_COUNT" in ''|*[!0-9]*) rm -f "$BACKUP"; say_error "Could not verify the Dropbox setup bookmark." ;; esac
-    if [ "$BOOKMARK_COUNT" -lt 1 ]; then
-        rm -f "$BACKUP"
-        say_error "The bookmark row was not present after insertion."
-    fi
-    rm -f "$BACKUP"
+# Ask the running Kindle browser to create the bookmark through its own
+# native bookmark manager. KPPBrowser's insertBookmark LIPC handler validates
+# a JSON object and forwards its title and URL to BookmarksDataProvider.
+if command -v eips >/dev/null 2>&1; then
+    eips 2 3 "Adding Dropbox bookmark..."
 fi
 
+BOOKMARK_JSON="{\"title\":\"$BOOKMARK_TITLE\",\"url\":\"$BOOKMARK_URL\"}"
+LIPC_OUTPUT="$(lipc-set-prop "$LIPC_SERVICE" insertBookmark "$BOOKMARK_JSON" 2>&1)" || {
+    say_error "Kindle Browser rejected the bookmark request: $LIPC_OUTPUT"
+}
+
+
 if command -v eips >/dev/null 2>&1; then
-    eips 2 3 "Dropbox setup bookmark added."
+    eips 2 3 "Dropbox bookmark request sent."
     eips 2 5 "Open Web Browser > Bookmarks"
     eips 2 7 "Tap: Dropbox Test Uploader Setup"
 fi
