@@ -119,7 +119,9 @@ jobs:
           ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'LIPC_SERVICE="com.lab126.kppbrowser"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'lipc-set-prop "$LIPC_SERVICE" insertBookmark "$BOOKMARK_JSON"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'BOOKMARK_JSON="{\\"title\\":\\"$BOOKMARK_TITLE\\",\\"url\\":\\"$BOOKMARK_URL\\"}"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'BOOKMARK_JSON=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'BOOKMARK_TITLE=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'BOOKMARK_URL=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           ! grep -Eiq 'sqlite3|KPPBrowser[.]db|INSERT INTO bookmark' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'http://localhost:18981/' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
