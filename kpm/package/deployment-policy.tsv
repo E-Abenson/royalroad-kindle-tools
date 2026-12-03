@@ -1,0 +1,30 @@
+# Single source of truth for KPM deployment, retirement, and optional packages.
+# Format: action|item
+catalogue-package|royalroad-kindle-tools
+catalogue-package|dropbox-test-uploader
+optional-kpm-package|rav-zvi-usb-overlay-fix
+install-launcher|KPM-Update-All.sh
+install-launcher|KPP-WebKit-Process-Check.sh
+install-private-helper|RoyalRoadTools-Version-Info.sh
+install-plugin|dropbox.koplugin
+install-plugin|screenlockpin.koplugin
+retire-launcher|Install-Rav-Zvi-Overlay-Fix.sh
+retire-launcher|Install-Rav-Zvi-USB-Overlay-Fix.sh
+retire-launcher|Rav-Zvi-USB-Overlay-Fix-Install.sh
+retire-launcher|KPP-JavaScript-Bundle-Export.sh
+retire-launcher|KPP-Native-Bridge-Export.sh
+retire-launcher|Inspect-USB-Screen.sh
+retire-output|KPP-JavaScript-Bundle-Export.txt
+retire-output|KPPMainApp.js.hbc
+retire-output|KPP-Native-Bridge-Binaries.tar.gz
+retire-output|KPP-Native-Bridge-Export.txt
+retire-output|USB-Screen-Inspection.tar.gz
+retire-output|USB-Screen-Inspection.txt
+retire-output|USB-Screen-Inspection-Paste.txt
+retire-output|.USB-Screen-Inspection-delete-url.txt
+retire-cache|scriptlets/Install-Rav-Zvi-Overlay-Fix.sh
+retire-cache|scriptlets/Install-Rav-Zvi-USB-Overlay-Fix.sh
+retire-cache|scriptlets/Rav-Zvi-USB-Overlay-Fix-Install.sh
+retire-cache|scriptlets/KPP-JavaScript-Bundle-Export.sh
+retire-cache|scriptlets/KPP-Native-Bridge-Export.sh
+retire-cache|scriptlets/Inspect-USB-Screen.sh
