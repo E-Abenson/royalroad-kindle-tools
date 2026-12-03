@@ -37,10 +37,10 @@ cleanup_retired_files() {
     fi
   done
 
-  # Retire the separate offscreen WebKit test. The active page test now runs
-  # inside the existing KPP tab as a bookmarklet; keep only its installer.
-  # Working exporters, USB inspector, updater, report, books, EPUBs and browser
-  # data are not targets.
+  # Retire both failed page-text experiments: the offscreen WebKit helper and
+  # the KPP bookmarklet (JavaScript bookmarks do not execute when tapped here).
+  # Keep the native/Hermes exporters, USB inspector, updater, report, books,
+  # EPUBs, unrelated bookmarks, and browser data.
   remove_names \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \
@@ -49,7 +49,7 @@ cleanup_retired_files() {
     RoyalRoadTools.sh RoyalRoadTools-installed-version.txt RoyalRoadTools-package.log RoyalRoadTools-install.log \
     RoyalRoadTools-launch.log RoyalRoadTools-bookmark.log RoyalRoadTools.log RR-LIPC-READONLY-PROBE.sh \
     RR-LIPC-READONLY-PROBE.log RR-LIPC-READONLY-UPLOAD.sh RR-LIPC-READONLY-UPLOAD-URL.txt \
-    RoyalRoadTools-Version-Info.sh Kindle-Version-Report.sh RR-KPP-Interface-Inspector.sh \
+    RoyalRoadTools-Version-Info.sh Kindle-Version-Report.sh RR-KPP-Interface-Inspector.sh KPP-InPage-Text-Test-Install.sh \
     RR-KPP-Interface-Inspector-Upload.sh RR-KPP-Interface-Inspector.log .RR-KPP-Interface-Inspector-delete-url.txt \
     RoyalRoadTools-Cleanup.sh RoyalRoadTools-Cleanup-Queue.txt RoyalRoadTools-Cleanup-Completed.txt RoyalRoadTools-Cleanup.log \
     Install-RoyalRoadTools.sh KPP-Comprehensive-Diagnostic-upload-url.txt KPP-Last-Open-Page-Check-upload-url.txt \
@@ -87,7 +87,7 @@ cleanup_retired_files() {
     scriptlets/RR-KPP-Bundle-Scan.sh scriptlets/RR-Upload-Bundle-Scan.sh \
     scriptlets/RR-KPP-Interface-Inspector.sh scriptlets/RR-KPP-Interface-Inspector-Upload.sh \
     scriptlets/KPP-Comprehensive-Diagnostic.sh scriptlets/KPP-Last-Open-Page-Check.sh \
-    scriptlets/KPP-Page-Text-Capture.sh files/kpp-page-capture.gz \
+    scriptlets/KPP-Page-Text-Capture.sh files/kpp-page-capture.gz scriptlets/KPP-InPage-Text-Test-Install.sh \
     scriptlets/RR-KPP-Bytecode-Export.sh scriptlets/RR-JS-Smoke-Test.sh \
     scriptlets/RR-LIPC-Metadata-Check.sh scriptlets/RR-Upload-Diagnostic.sh \
     scriptlets/KindleBatchPrepareDiagnostics.sh scriptlets/RoyalRoadTools.sh \
@@ -106,20 +106,20 @@ cleanup_retired_files() {
   for NAME in 01_Rav_Zvi_Kushelevsky.png 02_Rav_Osher_Arieli.png; do remove_file "/mnt/us/screensavers/$NAME"; done
   rmdir /mnt/us/koreader-screensavers-inverted 2>/dev/null || true
 
-  # Remove only the exact old JavaScript test bookmark; back up DB privately first.
+  # Remove only the known project test bookmarks, including the failed in-page test marker; back up DB privately first.
   DB="/var/local/KPPBrowser.db"
   if [ -f "$DB" ] && command -v sqlite3 >/dev/null 2>&1; then
     TABLE_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bookmark';" 2>/dev/null)"
     if [ "$TABLE_COUNT" = "1" ]; then
-      EXISTING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" 2>/dev/null)"
+      EXISTING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE (title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%') OR instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" 2>/dev/null)"
       case "$EXISTING" in
         0) ;;
         ''|*[!0-9]*) FAILED=$((FAILED + 1)) ;;
         *)
           BACKUP="$INTERNAL/.KPPBrowser-cleanup-$$.db"
           if sqlite3 -cmd '.timeout 5000' "$DB" ".backup '$BACKUP'" >/dev/null 2>&1 &&
-            sqlite3 -cmd '.timeout 5000' "$DB" "DELETE FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" >/dev/null 2>&1 &&
-            [ "$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%';" 2>/dev/null)" = "0" ]; then
+            sqlite3 -cmd '.timeout 5000' "$DB" "DELETE FROM bookmark WHERE (title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%') OR instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" >/dev/null 2>&1 &&
+            [ "$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE (title IN ('Royal Road Session Test','RR Chapter Session Test') AND url LIKE 'javascript:%') OR instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" 2>/dev/null)" = "0" ]; then
             rm -f "$BACKUP"; CLEANED=$((CLEANED + 1))
           else FAILED=$((FAILED + 1)); fi
           ;;
