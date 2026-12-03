@@ -1,14 +1,13 @@
 # Royal Road Kindle Tools — KPM package
 
-This package installs the active KPP investigation launchers, KPM-Update-All, a private version-report helper, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin. Cleanup is built into KPM-Update-All; no separate cleanup scriptlet or state file is installed.
+This package installs two user-facing launchers in Documents: **KPM-Update-All** for maintenance and **KPP-WebKit-Process-Check** for the next read-only browser investigation. It also maintains a private version-report helper, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
 
 ## Installed launchers
 
-- **KPP-Native-Bridge-Export** — manual native-binary export.
-- **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
-- **KPP-WebKit-Process-Check** — read-only check of active processes and WebKit mappings.
-- **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
+- **KPP-WebKit-Process-Check** — read-only check of active processes and WebKit mappings.
+
+The KPP native bridge exporter, Hermes bundle exporter, and USB screen inspector are retired. Their launchers and known output files are removed from existing installations. The Rav Zvi USB Overlay Fix remains a separate optional KPM package; the core package does not install or reapply it.
 
 There is currently **no working KPP page-text reader** in this package. The same-tab test was implemented as a JavaScript bookmarklet, but tapping JavaScript bookmarks in this Kindle browser does not execute them. The bookmarklet installer has therefore been removed. The previous offscreen WebKit experiment is retired too because it used a separate browser session and did not share the signed-in KPP session.
 
@@ -20,11 +19,11 @@ Open a normally accessible Royal Road chapter in KPP, then run **KPP-WebKit-Proc
 
 The native library references `PlugWebView` and `KPPStaticHTMLView`, but those strings may describe an embedded static-HTML component rather than the main Royal Road renderer. The test will show whether the helper is running during a chapter view and which process owns the WebKit mappings. A match is only a process-identification result, not proof that it owns the active chapter.
 
-KPM Update All removes the obsolete bookmarklet installer and its marker-bearing bookmark, as well as the old offscreen test files. It preserves unrelated bookmarks, browser data, books, and EPUBs.
+KPM Update All removes retired launchers and generated files listed in deployment-policy.tsv, plus obsolete browser experiments and known package-cache remnants. It preserves KPP-WebKit-Process-Check, unrelated bookmarks, browser data, books, and EPUBs.
 
 ## Automatic cleanup
 
-Cleanup logic is part of `KPM-Update-All.sh`; there is no cleanup helper, queue, completed-items ledger, or cleanup log. Each run checks fixed retired files and narrow generated-file patterns, without sweeping books, EPUBs, browser data, or unrelated files. Retired image directories are removed only when empty.
+The installed/retired inventory exists in one `deployment-policy.tsv` file. The installer and updater use that same list, and CI rejects retired launchers if they return. After KPM upgrades the core package, the currently running updater invokes the newly installed cleanup-only mode, so the first run applies the new cleanup rules. There is no extra cleanup helper, queue, completed-items ledger, or cleanup log. Books, EPUBs, browser data, unrelated bookmarks, and the KPP WebKit process-check launcher are preserved.
 
 Only a brief cleanup count is added to the ordinary `KPM-Update-All.log`.
 
