@@ -13,7 +13,7 @@ There is currently **no working KPP page-text reader** in this package. The same
 
 The native and Hermes investigations have not found a supported read-only interface for the active page's DOM, HTML, or text. KPP's `getLastOpenPage` returns history metadata. Its `invokeAction` property routes through a `ChromeInvoke` action-dispatch path, but its accepted payload and any page-reading capability remain unverified. No guessed action payloads are sent.
 
-KPM Update All removes the obsolete bookmarklet installer and its marker-bearing bookmark, as well as the old offscreen test files. It preserves unrelated bookmarks, browser data, books, and EPUBs.
+The package install hook removes the obsolete bookmarklet installer from Documents and the KPM package cache during the upgrade itself. It backs up the KPP bookmark database before deleting only the row bearing the test marker, verifies that removal, and leaves unrelated bookmarks untouched. KPM Update All repeats this as a fallback. The old offscreen test files are also retired; books, EPUBs, and other browser data are preserved.
 
 ## Automatic cleanup
 

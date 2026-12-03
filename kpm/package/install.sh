@@ -15,6 +15,80 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
   "$INTERNAL_DIR/cleanup.sh"
 say() { printf '%s\n' "$*"; }
 
+# Retire the failed same-tab bookmarklet in the package install hook itself.
+# This runs during the upgrade, even when the already-running KPM updater is
+# still executing its older cleanup function.
+retire_legacy_inpage_test() {
+  LEGACY_LAUNCHER="$DOCS/KPP-InPage-Text-Test-Install.sh"
+  LEGACY_CACHE="/mnt/us/kmc/kpm/packages/royalroad-kindle-tools/scriptlets/KPP-InPage-Text-Test-Install.sh"
+
+  for LEGACY_FILE in "$LEGACY_LAUNCHER" "$LEGACY_CACHE"; do
+    if [ -f "$LEGACY_FILE" ] || [ -L "$LEGACY_FILE" ]; then
+      if rm -f "$LEGACY_FILE" 2>/dev/null &&
+         [ ! -e "$LEGACY_FILE" ] && [ ! -L "$LEGACY_FILE" ]; then
+        say "Removed retired KPP bookmarklet installer: $LEGACY_FILE"
+      else
+        say "WARNING: Could not remove retired KPP bookmarklet installer: $LEGACY_FILE"
+      fi
+    fi
+  done
+
+  DB="/var/local/KPPBrowser.db"
+  LEGACY_BACKUP="$INTERNAL_DIR/KPPBrowser.db.before-inpage-test"
+  DB_CLEAN=0
+
+  if [ ! -f "$DB" ]; then
+    # A missing browser database means there cannot be a stored test bookmark.
+    DB_CLEAN=1
+  elif ! command -v sqlite3 >/dev/null 2>&1; then
+    say "WARNING: sqlite3 is unavailable; the retired KPP test bookmark was not checked."
+  else
+    TABLE_COUNT="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='bookmark';" 2>/dev/null || true)"
+    if [ "$TABLE_COUNT" != "1" ]; then
+      say "WARNING: KPP bookmark table could not be verified; leaving browser data and old backup untouched."
+    else
+      EXISTING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" 2>/dev/null || true)"
+      case "$EXISTING" in
+        0)
+          DB_CLEAN=1
+          ;;
+        ''|*[!0-9]*)
+          say "WARNING: Could not inspect the KPP test bookmark; leaving browser data and old backup untouched."
+          ;;
+        *)
+          DB_BACKUP="$INTERNAL_DIR/.KPPBrowser-retire-inpage-$.db"
+          rm -f "$DB_BACKUP"
+          if sqlite3 -cmd '.timeout 5000' "$DB" ".backup '$DB_BACKUP'" >/dev/null 2>&1 &&
+             [ -s "$DB_BACKUP" ]; then
+            chmod 600 "$DB_BACKUP" 2>/dev/null || true
+            if sqlite3 -cmd '.timeout 5000' "$DB" "BEGIN IMMEDIATE; DELETE FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0; COMMIT;" >/dev/null 2>&1; then
+              REMAINING="$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT COUNT(*) FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0;" 2>/dev/null || true)"
+              if [ "$REMAINING" = "0" ]; then
+                rm -f "$DB_BACKUP"
+                DB_CLEAN=1
+                say "Removed the retired KPP bookmarklet entry; unrelated bookmarks were preserved."
+              else
+                say "WARNING: KPP bookmark removal could not be verified; private database backup retained at $DB_BACKUP"
+              fi
+            else
+              say "WARNING: KPP bookmark database is busy or could not be updated; private database backup retained at $DB_BACKUP"
+            fi
+          else
+            rm -f "$DB_BACKUP"
+            say "WARNING: Could not back up the KPP bookmark database; no bookmark was changed."
+          fi
+          ;;
+      esac
+    fi
+  fi
+
+  if [ "$DB_CLEAN" -eq 1 ] && [ -f "$LEGACY_BACKUP" ]; then
+    rm -f "$LEGACY_BACKUP" 2>/dev/null || say "WARNING: Could not remove obsolete private KPP bookmark backup."
+  fi
+}
+
+retire_legacy_inpage_test
+
 install_scriptlet() {
   SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$"
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
