@@ -118,15 +118,20 @@ jobs:
           grep -Fq 'token_access_type=offline' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'DB="/var/local/KPPBrowser.db"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'INSERT INTO bookmark(title,url)' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'PRAGMA table_info' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'sqlite_master' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'http://localhost:18981/' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq '"$HELPERS/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq '"$HELPERS/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq '"$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
           ! grep -Fq 'app://com.lab126.browser?view=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           python - <<'PY'
           import json
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 2], addon
+          assert addon.get("version") == [1, 0, 3], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
           print("Verified separate Dropbox uploader package and core-package dependency.")
