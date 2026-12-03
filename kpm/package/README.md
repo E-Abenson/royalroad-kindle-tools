@@ -1,29 +1,28 @@
 # Royal Road Kindle Tools — KPM package
 
-This package installs the active KPP investigation launchers, KPM-Update-All, a private version-report helper, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin. Cleanup is built into KPM-Update-All; no separate cleanup scriptlet or state file is installed.
+This package installs one user-facing launcher in Documents: **KPM-Update-All**. It also maintains a private version-report helper, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
 
-## Installed launchers
+## One deployment policy
 
-- **KPP-Native-Bridge-Export** — manual native-binary export.
-- **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
-- **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
-- **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
+`deployment-policy.tsv` is the single source of truth for what is installed, what is retired, and which standalone KPM packages are optional. The core installer, KPM Update All cleanup, repository-index publisher, and build validation all consume or verify this same file. The only Documents launcher in the current policy is KPM Update All.
+
+The former KPP JavaScript bundle exporter, native bridge exporter, USB screen inspector, and Rav Zvi overlay installer launcher are retired. Their launchers and known output files are removed from existing installations; their source files are excluded from the new core package. The Rav Zvi overlay itself remains a separate optional package and is not removed.
 
 There is currently **no working KPP page-text reader** in this package. The same-tab test was implemented as a JavaScript bookmarklet, but tapping JavaScript bookmarks in this Kindle browser does not execute them. The bookmarklet installer has therefore been removed. The previous offscreen WebKit experiment is retired too because it used a separate browser session and did not share the signed-in KPP session.
 
 The native and Hermes investigations have not found a supported read-only interface for the active page's DOM, HTML, or text. KPP's `getLastOpenPage` returns history metadata. Its `invokeAction` property routes through a `ChromeInvoke` action-dispatch path, but its accepted payload and any page-reading capability remain unverified. No guessed action payloads are sent.
 
-KPM Update All removes the obsolete bookmarklet installer and its marker-bearing bookmark, as well as the old offscreen test files. It preserves unrelated bookmarks, browser data, books, and EPUBs.
+KPM Update All removes obsolete browser experiments, retired launchers and outputs listed in deployment-policy.tsv, and their known package-cache remnants. It preserves unrelated bookmarks, browser data, books, and EPUBs.
 
 ## Automatic cleanup
 
-Cleanup logic is part of `KPM-Update-All.sh`; there is no cleanup helper, queue, completed-items ledger, or cleanup log. Each run checks fixed retired files and narrow generated-file patterns, without sweeping books, EPUBs, browser data, or unrelated files. Retired image directories are removed only when empty.
+The active/retired inventory exists only in `deployment-policy.tsv`, not as separate conflicting install and cleanup lists. CI rejects retired launchers if they reappear in the build. After a KPM upgrade, the running updater explicitly invokes the newly installed KPM Update All in cleanup-only mode, so the first run applies the new policy instead of stale rules. There is no extra cleanup helper, queue, completed-items ledger, or cleanup log. The cleanup preserves books, EPUBs, browser data, unrelated bookmarks, and unrelated files.
 
 Only a brief cleanup count is added to the ordinary `KPM-Update-All.log`.
 
 ## USB overlay
 
-The Rav Zvi USB Overlay Fix is maintained as a separate KPM package. It is not bundled or staged by this package, and routine Royal Road Kindle Tools upgrades do not reinstall or reapply it. Any already-installed USB overlay remains untouched.
+The Rav Zvi USB Overlay Fix remains a separate optional KPM package for manual recovery or installation. It is not bundled, staged, or installed by this core package. Existing overlay files and the custom USB background are left untouched by core cleanup.
 
 ## Dropbox plugin for KOReader
 
