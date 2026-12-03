@@ -32,6 +32,26 @@ Static inspection of the native `invokeAction` callback shows that it forwards a
 
 There is currently no working same-tab page-text test or chapter exporter in this repository. A new approach must use a KPP-supported browser action, extension hook, or native interface that can be verified from the code before any device-side test is attempted.
 
+## Next test — identify the live WebKit process
+
+The complete native export contains a useful but ambiguous lead in `libReactNative.so`:
+
+- `/app/bin/PlugWebView %d %s %d %d`
+- `com.lab126.KPPStaticHTMLView.socket`
+- `KPPStaticHTMLViewUIDecoratorImplGTK`
+- `WebViewUtils` and `getHTMLStringFromSource`
+
+This may be KPP's embedded static-HTML helper, not the main Royal Road renderer. Do not assume the `PlugWebView` process owns the active browser page.
+
+The next test is the read-only `KPP-WebKit-Process-Check.sh` launcher. Run it while a normally accessible Royal Road chapter is open in KPP. It scans process names and `/proc/PID/maps` metadata to report candidate process names, parent PIDs, executable paths, and mapped WebKit/JavaScriptCore library names. It deliberately does not read process command lines, process memory, environment variables, cookies, browser history, URLs, HTML, or page text. It does not send LIPC requests, browser actions, or network requests.
+
+Interpretation:
+- If `PlugWebView` is running and has WebKit mapped, it becomes a candidate for further static inspection; this alone does not prove it owns the Royal Road page.
+- If WebKit is mapped only in `KPPMainAppV2`, continue investigating the main KPP process.
+- If another process (such as a WebReader/browser helper) owns WebKit, target that process's executable and mappings instead.
+
+The report is saved to `Documents/KPP-WebKit-Process-Check.txt`. Only after identifying the likely page-renderer process should the next native test try to identify a WebKit view and confirm that its host is `royalroad.com`. A DOM text query is a later stage; this process check does not read page text.
+
 ## Safety and access limits
 
 - Do not write LIPC properties or send events during static inspection.
