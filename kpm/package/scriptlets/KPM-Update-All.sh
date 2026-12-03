@@ -60,7 +60,8 @@ cleanup_retired_files() {
     KPP-Comprehensive-Diagnostic.txt KPP-Last-Open-Page-Check.txt KPP-Comprehensive-Diagnostic.sh KPP-Last-Open-Page-Check.sh \
     KPP-Page-Text-Capture.sh RR-KPP-Bytecode-Export.sh KPP-Bytecode-Export.txt Install-Rabbinic-Screensavers.sh Install-Rabbinic-Screensavers.log \
     KindleBatchPrepareFix.sh KindleBatchPrepareFix.log KindleBatchPrepare-main.lua.gz \
-    KPP-Native-Bridge-Full-Export.sh KPP-Native-Bridge-Full-Export.txt
+    KPP-Native-Bridge-Full-Export.sh KPP-Native-Bridge-Full-Export.txt \
+    Dropbox-Test-Upload.sh dropbox-test-upload.sh
 
   # Generated test/status patterns only; no recursive sweep of Documents.
   remove_patterns \
@@ -220,11 +221,11 @@ say ""
 # so an unavailable repository-index entry cannot break the core upgrade.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
-  ADDON_VERSION="1.0.2"
+  ADDON_VERSION="1.0.3"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
-  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.2_kindlehf.kpkg"
+  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.3_kindlehf.kpkg"
 
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
     say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
