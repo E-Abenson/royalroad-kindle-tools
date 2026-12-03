@@ -6,7 +6,6 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
-- **KPP-InPage-Text-Test-Install** — installs a bookmarklet that reads the page already open in KPP.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
