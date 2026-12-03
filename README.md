@@ -19,7 +19,7 @@ Existing installations may report Royal Road Kindle Tools as **1.1.125**. The pu
 
 Cleanup is built into **KPM-Update-All** and runs only after a successful package upgrade. There is no separate cleanup launcher, hidden helper, queue, completed-items history, or cleanup log. Each run checks the fixed retirement list; absent items are skipped and retired items that reappear are removed. Only a brief count appears in the ordinary `KPM-Update-All.log`.
 
-The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate offscreen WebKit instance, which did not share the existing KPP login session. It is retired as well. KPM Update All removes that launcher, helper, bookmarklet installer, its test bookmark, and old timestamped output files. Cleanup does not sweep books, EPUBs, unrelated bookmarks, or other browser data.
+The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate offscreen WebKit instance, which did not share the existing KPP login session. It is retired as well. The package install hook removes the old bookmarklet installer from Documents and the KPM package cache during the upgrade itself, and removes only its marker-bearing test bookmark after a private backup and verification. KPM Update All retains the same cleanup as a fallback. Books, EPUBs, unrelated bookmarks, and other browser data are not swept.
 
 ## Current page-text research status
 
