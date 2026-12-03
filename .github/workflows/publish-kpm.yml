@@ -2,7 +2,7 @@ name: Publish KPM package
 
 on:
   push:
-    branches: [main, kpp-js-bundle-export-and-cleanup, kpm-deployment-policy-overhaul]
+    branches: [main, kpp-js-bundle-export-and-cleanup]
     paths:
       - "kpm/package/**"
       - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
