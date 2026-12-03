@@ -17,7 +17,7 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
 say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
-  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$"
+  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$$"
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     say "Already current; leaving unchanged: $(basename "$DEST")"
     return 0
@@ -193,8 +193,8 @@ install_screenlockpin_plugin() {
   PLUGIN_ROOT="$KO_ROOT/plugins"
   PLUGIN_NAME="screenlockpin.koplugin"
   DEST_DIR="$PLUGIN_ROOT/$PLUGIN_NAME"
-  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$"
-  BACKUP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.backup.$"
+  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$"
+  BACKUP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.backup.$$"
   MARKER="$DEST_DIR/.royalroad-kpm-managed"
 
   if [ ! -d "$KO_ROOT" ]; then
