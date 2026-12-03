@@ -35,7 +35,7 @@ The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Onc
 
 The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader handles one explicitly supplied test result. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. It does not automatically scan folders or upload files.
 
-Both use the same private credential file at `Documents/.royalroadtools/dropbox-uploader.conf`. The KOReader plugin preserves the KPM destination line and stores its own destination preference separately in KOReader settings.
+The Dropbox Test Uploader setup launcher opens a Kindle browser authorization page and uses OAuth PKCE; its public App Key is preconfigured, so no shell prompt or App Secret is needed. The refresh token is saved privately on the Kindle. Both Dropbox tools use the same private credential file at `Documents/.royalroadtools/dropbox-uploader.conf`. The KOReader plugin preserves the KPM destination line and stores its own destination preference separately in KOReader settings.
 
 ## Optional Batch Preparation
 
