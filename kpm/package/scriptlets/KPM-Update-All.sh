@@ -197,7 +197,7 @@ say ""
 # so an unavailable repository-index entry cannot break the core upgrade.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
-  ADDON_VERSION="1.0.0"
+  ADDON_VERSION="1.0.1"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
