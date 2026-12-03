@@ -6,6 +6,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
+- **KPP-WebKit-Process-Check** — read-only check of which Kindle processes have WebKit mapped.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
@@ -25,7 +26,9 @@ The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate o
 
 The native and Hermes investigations have not identified a supported read-only KPP interface that returns the active page's DOM, HTML, or text. The read-only `getLastOpenPage` property returns history metadata, not page content. The write/action-style `invokeAction` property routes through KPP's `ChromeInvoke` action-dispatch path; no documented payload or evidence of JavaScript evaluation or page-text retrieval has been established. No guessed action payloads are sent.
 
-The next step is to continue investigating a supported KPP browser hook or extension point. Until one is established, this repository does not claim to read or export the currently displayed chapter.
+The next concrete test is **KPP-WebKit-Process-Check**. With a normally accessible Royal Road chapter open in KPP, run the launcher from the Kindle library. It records process names, parent PIDs, executable paths, and mapped WebKit/JavaScriptCore library names. It does not read process memory, command lines, URLs, cookies, history, page HTML, or text, and it sends no browser actions or network requests.
+
+The native React Native library contains references to a separate `PlugWebView` helper and `KPPStaticHTMLView`. That may be an embedded static-HTML component rather than the Royal Road renderer. The process check will establish whether that helper exists while the chapter is open and which process actually has WebKit mapped. It does not claim to read the chapter yet.
 
 ## USB overlay
 
