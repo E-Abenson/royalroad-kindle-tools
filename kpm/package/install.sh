@@ -234,17 +234,7 @@ install_scriptlet "scriptlets/KPP-Native-Bridge-Export.sh" "$DOCS/KPP-Native-Bri
 install_scriptlet "scriptlets/KPP-JavaScript-Bundle-Export.sh" "$DOCS/KPP-JavaScript-Bundle-Export.sh"
 install_scriptlet "scriptlets/KPM-Update-All.sh" "$DOCS/KPM-Update-All.sh"
 install_scriptlet "scriptlets/Inspect-USB-Screen.sh" "$DOCS/Inspect-USB-Screen.sh"
-install_scriptlet "scriptlets/KPP-InPage-Text-Test-Install.sh" "$DOCS/KPP-InPage-Text-Test-Install.sh"
 
-# Install or refresh the diagnostic bookmark in the existing KPP browser.
-# This is best-effort: if KPP's database is unavailable or locked, leave the
-# installer in Documents so it can be run again after closing the browser.
-say "Installing the same-tab KPP in-page text-test bookmark..."
-if sh "$DOCS/KPP-InPage-Text-Test-Install.sh"; then
-  say "The in-page text-test bookmark is ready in KPP."
-else
-  say "WARNING: The in-page bookmark could not be installed automatically; its installer remains in Documents."
-fi
 install_scriptlet "scriptlets/RoyalRoadTools-Version-Info.sh" "$INTERNAL_DIR/version-info.sh"
 install_screenlockpin_plugin
 install_dropbox_koreader_plugin
@@ -277,7 +267,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: native bridge export, JavaScript bundle export, same-tab KPP in-page DOM test, USB display inspection, and KPM updater."
+say "Manual launchers installed: native bridge export, JavaScript bundle export, USB display inspection, and KPM updater."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."

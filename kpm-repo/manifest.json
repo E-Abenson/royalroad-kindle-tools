@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "KPM packages for KPP investigation exports, the same-tab in-page Royal Road DOM test, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; the USB overlay fix is separately packaged.",
+  "description": "KPM packages for KPP investigation exports, USB display inspection, automatic retired-artifact cleanup, version reporting, ScreenLockPin and Dropbox KOReader plugins; no active-page text reader is currently available, and the USB overlay fix is separately packaged.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",

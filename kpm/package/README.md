@@ -6,24 +6,14 @@ This package installs the active KPP investigation launchers, KPM-Update-All, a 
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
-- **KPP-InPage-Text-Test-Install** — installs the same-tab diagnostic bookmark in KPP.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
 
-The package installer automatically tries to install the **RR In-Page Text Test** bookmark during an update. If the browser database is unavailable or locked, the installer launcher remains in Documents and can be run again after closing the browser. It makes one private backup of the browser database before the first bookmark change, in `Documents/.royalroadtools/`.
+There is currently **no working KPP page-text reader** in this package. The same-tab test was implemented as a JavaScript bookmarklet, but tapping JavaScript bookmarks in this Kindle browser does not execute them. The bookmarklet installer has therefore been removed. The previous offscreen WebKit experiment is retired too because it used a separate browser session and did not share the signed-in KPP session.
 
-## The current page-text test
+The native and Hermes investigations have not found a supported read-only interface for the active page's DOM, HTML, or text. KPP's `getLastOpenPage` returns history metadata. Its `invokeAction` property routes through a `ChromeInvoke` action-dispatch path, but its accepted payload and any page-reading capability remain unverified. No guessed action payloads are sent.
 
-1. Open the Royal Road chapter normally in the Kindle's built-in browser (KPP).
-2. Open KPP's Bookmarks and tap **RR In-Page Text Test**.
-3. The report shows whether a chapter element was found, the character counts, the current page title/host, and the first 800 characters of text already rendered in that tab.
-4. Close the report to return to the same page.
-
-This test reads the existing page DOM only. It does **not** open another browser, reload or navigate the tab, issue `fetch` / XHR requests, access cookies, read history, or attempt to solve or bypass a CAPTCHA. It can report that a challenge page is already showing in the current tab; that is a test result, not something it tries to circumvent.
-
-A successful chapter-element result establishes that a bookmarklet can read chapter text from the currently displayed KPP page. It is only a proof of access, not yet an exporter or EPUB builder. If KPP blocks JavaScript bookmarks, or the active tab itself contains a challenge page, the report makes that distinction visible.
-
-The former **KPP-Page-Text-Capture** launcher used a separate offscreen WebKit instance and received a different browser session. That experiment is retired. KPM Update All removes its launcher, private helper, and timestamped output files, while preserving books, EPUBs, browser history, bookmarks, and unrelated user files.
+KPM Update All removes the obsolete bookmarklet installer and its marker-bearing bookmark, as well as the old offscreen test files. It preserves unrelated bookmarks, browser data, books, and EPUBs.
 
 ## Automatic cleanup
 

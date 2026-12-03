@@ -11,7 +11,7 @@ Investigate whether the Kindle's built-in KPP browser can read text from a page 
 - A separate Kindle-side WebKit request received HTTP 403 / Cloudflare challenge content.
 - The KPP browser service exposes getter-only `getLastOpenPage` and `getAllSettings` properties, plus a write/action-style `invokeAction` property.
 - `getLastOpenPage` returns the latest history row (title, URL, date), not the current page's HTML or text.
-- The accepted `invokeAction` format remains unknown. No guessed payload has been sent.
+- The native `invokeAction` callback forwards its string through the ChromeBar `ChromeInvoke` action-dispatch path. Its accepted payload remains unverified, and this does not establish a JavaScript-evaluation or page-content API. No guessed payload has been sent.
 
 ## Completed native and JavaScript inspection
 
@@ -19,28 +19,18 @@ The native KPP executable exposes history, bookmarks, URL navigation, settings, 
 
 The inspected Hermes bundle uses `BrowserDataProvider` for history, bookmarks, and navigation. It did not reveal a JavaScript-facing method that returns the active page's body text, HTML, or DOM.
 
-These are scoped negative findings. They do not prove that page JavaScript running inside the open tab cannot access its own DOM.
+These are scoped negative findings. They do not prove that an internal browser component cannot access its own DOM, but no supported KPP extension or invocation route for doing so has been established.
 
-## Current test — read the already-open KPP page
+## Current page-text status — no working test
 
-The separate offscreen WebKit experiment is retired. It reopened the last-known URL in a second browser instance. Because that instance did not share KPP's authenticated session, it could receive a CAPTCHA challenge even when the user had opened the chapter in KPP. That result did not test the existing tab.
+Two approaches have been investigated and retired:
 
-The new test installs a bookmark named **RR In-Page Text Test** in KPP. During KPM Update All, the package installer attempts to add it automatically; if the browser database is unavailable, the installer launcher remains in Documents for a later retry.
+- **Offscreen WebKit capture:** reopened the last-known URL in a separate browser instance. It did not share the active KPP session and could receive HTTP 403 / Cloudflare challenge content. It did not test the already-open tab.
+- **Same-tab bookmarklet:** installed a JavaScript bookmark intended to inspect the currently displayed DOM. The user has already established that tapping JavaScript bookmarks in this Kindle KPP browser does not execute them. The bookmarklet approach therefore cannot be used as a test or as an installation feature and has been removed.
 
-1. Open the desired Royal Road chapter in the Kindle's built-in browser.
-2. Open KPP's Bookmarks and tap **RR In-Page Text Test**.
-3. Read the on-screen report, then close it to return to the same page.
+Static inspection of the native `invokeAction` callback shows that it forwards an action string through the `ChromeInvoke` / ChromeBar dispatch path. It is not a documented arbitrary-JavaScript interface, and there is no demonstrated result channel for returning page text. Its accepted payload remains unknown; no guessed values have been sent.
 
-The bookmarklet reads only the current tab's already-rendered DOM. It checks known Royal Road chapter selectors and falls back to the page body. It reports the page title, host, matched selector, character counts, and an 800-character preview. It makes no HTTP/XHR/fetch request, does not reload or navigate, and does not access cookies or browser history.
-
-### Interpreting the result
-
-- **CHAPTER ELEMENT FOUND** — the current page's chapter container and its visible text were readable by the bookmarklet.
-- **PAGE TEXT FOUND; CHAPTER ELEMENT NOT MATCHED** — JavaScript could read the current page, but the current Royal Road markup needs selector investigation.
-- **CHALLENGE PAGE DETECTED IN THE OPEN TAB** — KPP itself is currently displaying a challenge page; this does not indicate whether the chapter body would be readable after normal access.
-- **NO READABLE PAGE TEXT** or no report — the current page DOM was not available to the bookmarklet, or KPP did not execute the bookmark.
-
-The test does not solve, work around, or retry a challenge. It is a proof-of-access test only, not yet a file exporter.
+There is currently no working same-tab page-text test or chapter exporter in this repository. A new approach must use a KPP-supported browser action, extension hook, or native interface that can be verified from the code before any device-side test is attempted.
 
 ## Safety and access limits
 
@@ -49,18 +39,19 @@ The test does not solve, work around, or retry a challenge. It is a proof-of-acc
 - Do not inspect process memory, cookies, authenticated storage, or runtime browser history.
 - Do not issue network requests as part of the in-page DOM test.
 - Stop on an access-denial or challenge page; do not attempt CAPTCHA or proof-of-work circumvention.
-- Preserve the existing KPP page: the bookmarklet only adds and later removes its own small report panel.
+- Do not suggest JavaScript bookmarks as a trigger for this KPP browser.
+- Do not invoke undocumented Chrome actions or LIPC payloads on the device.
 
 ## Future stages
 
-1. Run the same-tab DOM test on a normally accessible Royal Road chapter.
-2. Use its report to decide whether KPP exposes the DOM, and whether the existing chapter selector is correct.
-3. Only after this is confirmed, design a separate, explicit way to save text locally without changing KPP or bypassing access controls.
+1. Continue static inspection for a KPP-supported trigger or extension point that reaches the active browser view.
+2. Verify its accepted inputs and output path from the implementation; do not send trial payloads to the device.
+3. If a read-only page-text capability is identified, build a small test with visible progress and an explicit result before designing a local chapter exporter.
 4. Validate completeness on a chapter the user can access normally before considering EPUB creation.
 
 ## Cleanup and versions
 
-There is no separate cleanup launcher. Retired-artifact cleanup is built into KPM-Update-All and runs after a successful package upgrade. It removes the old offscreen helper, launcher, and timestamped capture outputs. The current in-page test installer remains.
+There is no separate cleanup launcher. Retired-artifact cleanup is built into KPM-Update-All and runs after a successful package upgrade. It removes both failed page-text experiments, including the bookmarklet launcher and its marker-bearing bookmark, while preserving unrelated browser bookmarks and data.
 
 Cleanup is limited to fixed retired files and narrow generated-file patterns. Books, EPUBs, browser history, bookmarks, other browser data, the USB overlay, and unrelated user files are left alone.
 

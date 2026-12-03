@@ -6,11 +6,10 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 - **KPP-Native-Bridge-Export** — manual native-binary export.
 - **KPP-JavaScript-Bundle-Export** — manual Hermes bundle copy for offline inspection.
-- **KPP-InPage-Text-Test-Install** — installs a bookmarklet that reads the page already open in KPP.
 - **Inspect-USB-Screen** — read-only stock USB-connection display inspection.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
-The current page test runs inside the existing KPP tab. It reads the rendered DOM and shows a short preview, without opening a second browser, reloading the page, sending network requests, or accessing cookies.
+There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
 
 ## KPM package version compatibility
 
@@ -20,13 +19,13 @@ Existing installations may report Royal Road Kindle Tools as **1.1.125**. The pu
 
 Cleanup is built into **KPM-Update-All** and runs only after a successful package upgrade. There is no separate cleanup launcher, hidden helper, queue, completed-items history, or cleanup log. Each run checks the fixed retirement list; absent items are skipped and retired items that reappear are removed. Only a brief count appears in the ordinary `KPM-Update-All.log`.
 
-The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate offscreen WebKit instance, which did not share the existing KPP login session. It is retired. KPM Update All removes that launcher, its private helper, and its timestamped output files. The new same-tab test installer is retained. Cleanup does not sweep books, EPUBs, browser history, bookmarks, or unrelated files.
+The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate offscreen WebKit instance, which did not share the existing KPP login session. It is retired as well. KPM Update All removes that launcher, helper, bookmarklet installer, its test bookmark, and old timestamped output files. Cleanup does not sweep books, EPUBs, unrelated bookmarks, or other browser data.
 
-## The in-page test
+## Current page-text research status
 
-After KPM installs or updates the package, open a Royal Road chapter in the Kindle browser and tap **RR In-Page Text Test** in KPP's Bookmarks. The report shows whether a chapter-content element was found, text character counts, page title/host, and the first 800 characters of text already rendered in that tab.
+The native and Hermes investigations have not identified a supported read-only KPP interface that returns the active page's DOM, HTML, or text. The read-only `getLastOpenPage` property returns history metadata, not page content. The write/action-style `invokeAction` property routes through KPP's `ChromeInvoke` action-dispatch path; no documented payload or evidence of JavaScript evaluation or page-text retrieval has been established. No guessed action payloads are sent.
 
-The test does not send HTTP requests or try to bypass anti-bot controls. If it detects a challenge page, it reports that the challenge is what is currently displayed. A successful result is only proof that page JavaScript can read the current DOM; it is not yet a page exporter.
+The next step is to continue investigating a supported KPP browser hook or extension point. Until one is established, this repository does not claim to read or export the currently displayed chapter.
 
 ## USB overlay
 
