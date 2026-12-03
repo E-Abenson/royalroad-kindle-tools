@@ -394,7 +394,7 @@ jobs:
             git push origin HEAD:main
           fi
  dist/PACKAGE-CONTENTS.txt; then
-            echo "A retired exporter or USB inspection launcher was included in the core KPM package."
+            echo "Retired KPP/USB launchers found in core KPM package."
             exit 1
           fi
           if grep -Eiq 'KPP-InPage-Text-Test-Install|RR_INPAGE_TEXT_TEST_V1|KPP-Page-Text-Capture|kpp-page-capture[.]gz' dist/PACKAGE-CONTENTS.txt; then
