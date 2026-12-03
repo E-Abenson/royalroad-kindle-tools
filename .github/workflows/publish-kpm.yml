@@ -132,6 +132,10 @@ jobs:
           test -s kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq "retire_legacy_inpage_test()" kpm/package/install.sh
+          grep -Fq '/mnt/us/documents/KPP-InPage-Text-Test-Install.sh' kpm/package/install.sh
+          grep -Fq '/mnt/us/kmc/kpm/packages/royalroad-kindle-tools/scriptlets/KPP-InPage-Text-Test-Install.sh' kpm/package/install.sh
+          grep -Fq "DELETE FROM bookmark WHERE instr(url,'RR_INPAGE_TEXT_TEST_V1')>0" kpm/package/install.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
           test ! -e kpm/package/files/kpp-page-capture.gz
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
