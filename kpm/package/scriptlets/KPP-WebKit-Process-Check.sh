@@ -78,15 +78,15 @@ for MAPS in /proc/[0-9]*/maps; do
 
   [ "$IS_CANDIDATE" -eq 1 ] || [ -n "$LIBS" ] || continue
 
-  PPID="$(awk '/^PPid:/ { print $2; exit }' "/proc/$PID/status" 2>/dev/null)"
-  [ -n "$PPID" ] || PPID="unknown"
+  PARENT_PID="$(awk '/^PPid:/ { print $2; exit }' "/proc/$PID/status" 2>/dev/null)"
+  [ -n "$PARENT_PID" ] || PARENT_PID="unknown"
   EXE="$(readlink "/proc/$PID/exe" 2>/dev/null)"
   [ -n "$EXE" ] || EXE="unavailable"
 
   CANDIDATE_COUNT=$((CANDIDATE_COUNT + 1))
   [ -n "$LIBS" ] && WEBKIT_COUNT=$((WEBKIT_COUNT + 1))
 
-  say "PROCESS name=$COMM pid=$PID ppid=$PPID exe=$EXE"
+  say "PROCESS name=$COMM pid=$PID ppid=$PARENT_PID exe=$EXE"
   if [ -n "$LIBS" ]; then
     say "  WEBKIT_LIBRARIES:"
     printf '%s\n' "$LIBS" | while IFS= read -r LIB; do
