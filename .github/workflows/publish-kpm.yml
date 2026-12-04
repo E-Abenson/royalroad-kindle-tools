@@ -191,6 +191,9 @@ jobs:
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'KPP-CONSOLIDATED-COLLECTION-V1' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'NATIVE WEBVIEW PROBE PREREQUISITES' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'NATIVE_PROBE_PREREQUISITE=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'KPPMODS_HEALTH' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'XGetWindowProperty' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'X11 CLIENT LIBRARY AVAILABILITY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'X11 UNIX-SOCKET CLIENT CORRELATION' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
