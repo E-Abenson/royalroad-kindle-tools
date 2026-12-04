@@ -254,7 +254,7 @@ button{font-size:18px;padding:12px 18px;margin-top:14px}
 <main>
 <h2>Dropbox Kindle Setup</h2>
 <p>Enter the six-digit transfer PIN shown in the PowerShell window on your PC.</p>
-<form method="post" action="/download">
+<form method="post" action="/dropbox-uploader.txt">
 <label for="pin">Transfer PIN</label><br>
 <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
 <br><button type="submit">Download Kindle configuration</button>
@@ -327,7 +327,7 @@ function Start-OneTimeConfigTransfer {
                     continue
                 }
 
-                if ($request.Method -eq 'POST' -and $request.Target -eq '/download') {
+                if ($request.Method -eq 'POST' -and $request.Target -eq '/dropbox-uploader.txt') {
                     $submittedPin = ''
                     foreach ($field in ($request.Body -split '&')) {
                         if ($field.StartsWith('pin=')) {
