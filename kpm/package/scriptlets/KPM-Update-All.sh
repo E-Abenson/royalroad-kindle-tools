@@ -318,7 +318,7 @@ install_dropbox_uploader() {
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
     CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
     if [ "$CURRENT_VERSION" = "$ADDON_VERSION" ]; then
-      say "Dropbox Test Uploader $ADDON_VERSION is already installed through KPM."
+      say "Dropbox Private Upload Support $ADDON_VERSION is already installed through KPM."
       return 0
     fi
   fi
@@ -338,8 +338,8 @@ say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
   say ""
-  say "Checking the separate Dropbox Test Uploader package..."
-  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but Dropbox Test Uploader was not installed; see the error above."; fi
+  say "Checking the private Dropbox upload support package..."
+  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but private Dropbox upload support was not installed; see the error above."; fi
   say ""
   say "Running cleanup from the newly installed package version..."
   if [ -x "$DOCS/KPM-Update-All.sh" ]; then
