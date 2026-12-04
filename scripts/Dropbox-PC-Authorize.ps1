@@ -348,9 +348,9 @@ function Start-OneTimeConfigTransfer {
                     }
 
                     $fileBytes = [IO.File]::ReadAllBytes($ConfigPath)
-                    Send-HttpResponse -Stream $stream -Status 200 -Reason 'OK' -ContentType 'application/octet-stream' -Body $fileBytes -ExtraHeader 'Content-Disposition: attachment; filename="dropbox-uploader.conf"'
+                    Send-HttpResponse -Stream $stream -Status 200 -Reason 'OK' -ContentType 'text/plain; charset=utf-8' -Body $fileBytes -ExtraHeader 'Content-Disposition: attachment; filename="dropbox-uploader.txt"'
                     $downloaded = $true
-                    Write-Host 'The Kindle configuration file was sent.' -ForegroundColor Green
+                    Write-Host 'The Kindle text configuration file was sent.' -ForegroundColor Green
                     continue
                 }
 

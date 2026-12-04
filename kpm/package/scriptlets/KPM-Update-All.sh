@@ -223,7 +223,7 @@ say ""
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
   ADDON_REPO_ID="e-abenson"
-  ADDON_FALLBACK_VERSION="1.0.8"
+  ADDON_FALLBACK_VERSION="1.0.9"
   ADDON_VERSION="$ADDON_FALLBACK_VERSION"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"

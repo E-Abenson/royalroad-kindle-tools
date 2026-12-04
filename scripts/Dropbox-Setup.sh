@@ -67,6 +67,10 @@ chmod 700 "$INTERNAL" 2>/dev/null || true
 
 # Kindle Browser downloads can land in Documents or a Downloads subfolder.
 for CANDIDATE in \
+    "$DOCS/dropbox-uploader.txt" \
+    "$DOCS/Downloads/dropbox-uploader.txt" \
+    "/mnt/us/downloads/dropbox-uploader.txt" \
+    "/mnt/us/Downloads/dropbox-uploader.txt" \
     "$DOCS/dropbox-uploader.conf" \
     "$DOCS/Downloads/dropbox-uploader.conf" \
     "/mnt/us/downloads/dropbox-uploader.conf" \
@@ -86,7 +90,7 @@ if [ -z "$SOURCE" ]; then
         printf '%s\n' "Private configuration: Documents/.royalroadtools/dropbox-uploader.conf"
         exit 0
     fi
-    fail "No dropbox-uploader.conf was found. Run Dropbox-PC-Authorize.cmd on your Windows PC, download its configuration file to Kindle Documents, then run Dropbox-Setup.sh again."
+    fail "No dropbox-uploader.txt was found. Run Dropbox-PC-Authorize.cmd on your Windows PC, download the text file to Kindle Documents, then run Dropbox-Setup.sh again."
 fi
 
 log "Found the PC-generated configuration file at $SOURCE."
