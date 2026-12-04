@@ -253,7 +253,8 @@ install_dropbox_uploader() {
     ' "$ADDON_INDEX")"
     case "$REMOTE_ADDON_URL" in
       https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/*/dropbox-test-uploader_*_kindlehf.kpkg)
-        ADDON_VERSION="$(printf '%s\\n' "$REMOTE_ADDON_URL" | awk -F 'dropbox-test-uploader_|_kindlehf' '{print $2}')"
+        ADDON_VERSION="${REMOTE_ADDON_URL##*dropbox-test-uploader_}"
+        ADDON_VERSION="${ADDON_VERSION%_kindlehf.kpkg}"
         if [ -z "$ADDON_VERSION" ]; then
           ADDON_VERSION="$ADDON_FALLBACK_VERSION"
           say "WARNING: Could not parse the indexed Dropbox version; using fallback $ADDON_VERSION."
