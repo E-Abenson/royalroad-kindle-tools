@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch the Dropbox KPM add-on: one visible setup launcher, private helpers."""
+"""Patch the Dropbox KPM add-on for PC-side OAuth and Kindle config import."""
 import json
 from pathlib import Path
 
@@ -14,16 +14,18 @@ required = [
     source, target, manifest_path, install_path, uninstall_path,
     root / "files" / "Dropbox-Test-Upload.sh",
     root / "files" / "dropbox-test-upload.sh",
+    Path("scripts/Dropbox-PC-Authorize.ps1"),
+    Path("scripts/Dropbox-PC-Authorize.cmd"),
 ]
 missing = [str(path) for path in required if not path.is_file()]
 if missing:
     raise SystemExit("Dropbox uploader package input is missing: " + ", ".join(missing))
 
+# The Kindle launcher only imports a PC-generated credential file. It does
+# not start a web server, open Dropbox, or perform OAuth on the device.
 target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
 
-# Keep only the bookmark-creating setup launcher in Documents. The upload
-# scripts remain available, but live under Documents/.royalroadtools so they
-# do not clutter the user's visible file list.
+# Keep one visible setup launcher in Documents. Upload helpers remain hidden.
 install_script = r'''#!/bin/sh
 set -eu
 
@@ -35,7 +37,7 @@ TEMP_SETUP="$DOCS/.Dropbox-Setup.sh.new.$$"
 say() { printf '%s\n' "$*"; }
 fail() { say "Dropbox uploader install failed: $1" >&2; exit 1; }
 
-[ -s "files/Dropbox-Setup.sh" ] || fail "the bookmark setup script is missing"
+[ -s "files/Dropbox-Setup.sh" ] || fail "the setup/import launcher is missing"
 [ -s "files/Dropbox-Test-Upload.sh" ] || fail "the upload launcher is missing"
 [ -s "files/dropbox-test-upload.sh" ] || fail "the upload helper is missing"
 
@@ -50,16 +52,16 @@ cp "files/Dropbox-Test-Upload.sh" "$HELPERS/Dropbox-Test-Upload.sh" || fail "cou
 cp "files/dropbox-test-upload.sh" "$HELPERS/dropbox-test-upload.sh" || fail "could not install the private upload helper"
 chmod 700 "$HELPERS/Dropbox-Test-Upload.sh" "$HELPERS/dropbox-test-upload.sh"
 
-# Remove the old duplicate visible launchers left by versions 1.0.0–1.0.2.
+# Remove duplicate visible launchers left by versions 1.0.0–1.0.2.
 rm -f "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh"
 
 say "Installed one visible Dropbox file: Documents/Dropbox-Setup.sh"
-say "Upload helper files are kept in Documents/.royalroadtools/dropbox-uploader/"
+say "Run it after downloading dropbox-uploader.conf from the Windows PC."
 '''
 
 uninstall_script = r'''#!/bin/sh
 DOCS="/mnt/us/documents"
-if [ "${1:-}" = "upgrade" ]; then
+if [ "$1" = "upgrade" ]; then
     exit 0
 fi
 
@@ -80,8 +82,7 @@ uninstall_path.chmod(0o755)
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 if manifest.get("id") != "dropbox-test-uploader":
     raise SystemExit("Unexpected Dropbox package ID")
-manifest["version"] = [1, 0, 7]
-# Keep embedded package metadata consistent with the KPM repository index.
+manifest["version"] = [1, 0, 8]
 manifest["dependencies"] = []
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-print("Patched Dropbox add-on 1.0.7: dependency-free manifest aligned with KPM index; startup-safe diagnostics; native LIPC bookmark request; one visible setup launcher.")
+print("Patched Dropbox Test Uploader 1.0.8: PC-side PKCE authorization, one-use LAN config transfer, Kindle-side import only.")

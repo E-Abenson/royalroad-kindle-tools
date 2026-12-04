@@ -113,27 +113,25 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          grep -Fq 'SCRIPT_VERSION="1.0.6"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq '"/mnt/us/Dropbox-Setup.log"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          test -s scripts/Dropbox-PC-Authorize.ps1
+          test -s scripts/Dropbox-PC-Authorize.cmd
+          grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.7"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.8"' kpm/package/scriptlets/KPM-Update-All.sh
           grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'code_challenge_method=S256' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'token_access_type=offline' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'LIPC_SERVICE="com.lab126.kppbrowser"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'for LOG_CANDIDATE in "$DOCS/Dropbox-Setup.log" "/mnt/us/Dropbox-Setup.log" "/tmp/Dropbox-Setup.log"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'lipc-probe -a -v' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'lipc-set-prop "$LIPC_SERVICE" insertBookmark "$BOOKMARK_JSON"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'LIPC insertBookmark command exit=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'CALLBACK: ' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'BOOKMARK_JSON=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'BOOKMARK_TITLE=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'BOOKMARK_URL=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          ! grep -Eiq 'sqlite3|KPPBrowser[.]db|INSERT INTO bookmark' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'http://localhost:18981/' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq "token_access_type = 'offline'" scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq "code_challenge_method = 'S256'" scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq 'code_verifier=' scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq 'files.content.write' scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq 'TcpListener' scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq 'Dropbox-PC-Authorize.ps1' scripts/Dropbox-PC-Authorize.cmd
+          ! grep -Fq 'client_secret' scripts/Dropbox-PC-Authorize.ps1
+          ! grep -Fq 'redirect_uri' scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq 'dropbox-uploader.conf' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
           grep -Fq '"$HELPERS/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
           grep -Fq '"$HELPERS/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
@@ -144,7 +142,7 @@ jobs:
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 7], addon
+          assert addon.get("version") == [1, 0, 8], addon
           assert addon.get("dependencies") == [], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
@@ -285,8 +283,22 @@ jobs:
           python kpm-helper.py package pack kpm/dropbox-uploader dist/
           PACKAGE="dist/royalroad-kindle-tools_${VERSION}_kindlehf.kpkg"
           DROPBOX_PACKAGE="dist/dropbox-test-uploader_${DROPBOX_VERSION}_kindlehf.kpkg"
+          PC_SETUP_ZIP="dist/Dropbox-PC-Setup.zip"
+          python - <<'PY'
+          from zipfile import ZipFile, ZIP_DEFLATED
+          with ZipFile("dist/Dropbox-PC-Setup.zip", "w", ZIP_DEFLATED) as archive:
+              archive.write("scripts/Dropbox-PC-Authorize.cmd", "Dropbox-PC-Authorize.cmd")
+              archive.write("scripts/Dropbox-PC-Authorize.ps1", "Dropbox-PC-Authorize.ps1")
+          PY
           test -s "$PACKAGE"
           test -s "$DROPBOX_PACKAGE"
+          test -s "$PC_SETUP_ZIP"
+          python - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("dist/Dropbox-PC-Setup.zip") as archive:
+              names = set(archive.namelist())
+              assert names == {"Dropbox-PC-Authorize.cmd", "Dropbox-PC-Authorize.ps1"}, names
+          PY
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
           tar -tzf "$DROPBOX_PACKAGE" > dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
@@ -325,10 +337,11 @@ jobs:
             echo "A retired project screensaver asset or Windows-only helper was included in the KPM package."
             exit 1
           fi
-          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" | tee dist/SHA256SUMS
+          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" | tee dist/SHA256SUMS
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
           echo "DROPBOX_PACKAGE=$DROPBOX_PACKAGE" >> "$GITHUB_ENV"
           echo "DROPBOX_VERSION=$DROPBOX_VERSION" >> "$GITHUB_ENV"
+          echo "PC_SETUP_ZIP=$PC_SETUP_ZIP" >> "$GITHUB_ENV"
       - name: Upload the KPM package candidate
         uses: actions/upload-artifact@v4
         with:
@@ -336,6 +349,7 @@ jobs:
           path: |
             ${{ env.PACKAGE }}
             ${{ env.DROPBOX_PACKAGE }}
+            ${{ env.PC_SETUP_ZIP }}
             dist/SHA256SUMS
           retention-days: 7
       - name: Publish versioned KPM release
@@ -345,9 +359,9 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "dist/SHA256SUMS" \
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools plus a separate Dropbox Test Uploader KPM add-on and a separate manual Dropbox file-browser plugin for KOReader. Includes KPP native and Hermes investigation exports, a read-only KPP WebKit process-discovery test, automatic retirement of both failed page-text experiments, USB inspection, and version reporting. No active-page text reader is currently included: the process check identifies WebKit-owning processes but does not inspect page text. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package, Dropbox Test Uploader add-on, and Windows PC authorization helper. Dropbox OAuth is completed once in the normal PC browser with PKCE; the Kindle only imports the private configuration over a temporary one-use local Wi-Fi transfer page. The Kindle does not run an OAuth server or display Dropbox login. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -388,7 +402,7 @@ jobs:
                   "dropbox-test-uploader": {
                       "name": "Dropbox Test Uploader",
                       "author": "E-Abenson",
-                      "description": "One-time Dropbox PKCE authorization and direct single-file upload for a current Kindle test result. No KOReader or Google Drive dependency.",
+                      "description": "Windows PC Dropbox PKCE authorization, Kindle-side configuration import, and direct single-file upload for a current Kindle test result.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
                           "version": dropbox_version,
