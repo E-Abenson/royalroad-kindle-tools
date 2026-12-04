@@ -1,6 +1,7 @@
 #!/bin/sh
 # Name: KPP WebKit Process and Window Owner Check
 # Read-only process/mapping and X11 window-ownership metadata probe.
+# Keep the PlugWebView name as a tracked native-helper lead; its absence from the last process scan is not proof that no embedded helper exists.
 # It does not inspect process memory or read browser/page data.
 
 DOCS="/mnt/us/documents"
