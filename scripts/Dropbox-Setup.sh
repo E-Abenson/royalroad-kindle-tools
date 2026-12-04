@@ -125,53 +125,7 @@ else
     log "WARNING: lipc-get-prop is unavailable; read-back diagnostics will be limited"
 fi
 
-log "Generating OAuth PKCE values (values intentionally omitted from log)."
-STATE="$(openssl rand -hex 16)" || say_error "Could not generate authorization state."
-VERIFIER="$(openssl rand -hex 32)" || say_error "Could not generate PKCE verifier."
-CHALLENGE="$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\r\n')"
-[ -n "$CHALLENGE" ] || say_error "Could not generate PKCE challenge."
-printf '%s\n%s\n' "$STATE" "$VERIFIER" > "$AUTH_STATE" || say_error "Could not save private authorization state."
-chmod 600 "$AUTH_STATE" || say_error "Could not secure private authorization state."
-log "OAuth state and PKCE verifier created and stored with private permissions."
-
-REDIRECT_URI="http://localhost:18981/cgi-bin/callback.cgi"
-REDIRECT_ENCODED="http%3A%2F%2Flocalhost%3A18981%2Fcgi-bin%2Fcallback.cgi"
-APP_KEY="qvov9nlzw9d19u9"
-AUTH_URL="https://www.dropbox.com/oauth2/authorize?client_id=$APP_KEY&response_type=code&redirect_uri=$REDIRECT_ENCODED&token_access_type=offline&code_challenge=$CHALLENGE&code_challenge_method=S256&scope=files.content.write&state=$STATE"
-
-log "Preparing temporary local authorization page."
-rm -rf "$WEBROOT"
-mkdir -p "$WEBROOT/cgi-bin" || say_error "Could not create the temporary authorization page folder."
-chmod 700 "$WEBROOT" "$WEBROOT/cgi-bin" 2>/dev/null || true
-
-cat > "$WEBROOT/index.html" <<EOF_HTML
-<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connect Dropbox</title>
-<style>
-body{font-family:sans-serif;margin:2em;line-height:1.5;color:#222}
-main{max-width:34em;margin:auto}
-a{display:block;padding:1em;margin:1.5em 0;background:#1769aa;color:white;text-align:center;text-decoration:none;font-weight:bold;border-radius:8px}
-.note{font-size:.9em;color:#555}
-</style>
-</head>
-<body>
-<main>
-<h2>Connect your Dropbox</h2>
-<p>Tap the button below and sign in to Dropbox. Approve the requested upload permission to finish setup.</p>
-<a href="$AUTH_URL">AUTHORIZE DROPBOX</a>
-<p class="note">This setup uses secure PKCE authorization. An App Secret is not needed. The refresh token will be stored privately on this Kindle.</p>
-<p class="note">Setup only connects your account. It does not select, scan, or upload any files.</p>
-</main>
-</body>
-</html>
-EOF_HTML
-[ -s "$WEBROOT/index.html" ] || say_error "The local authorization page was not created."
-chmod 600 "$WEBROOT/index.html" || say_error "Could not set authorization page permissions."
-log "Authorization page # The Kindle firmware's BusyBox build does not include its httpd applet.
+# The Kindle firmware's BusyBox build does not include its httpd applet.
 # Use the system netcat listener instead; -e runs this small HTTP request
 # handler for each browser connection. The listener binds to loopback when
 # the installed netcat supports -s, and is stopped by the EXIT trap.
