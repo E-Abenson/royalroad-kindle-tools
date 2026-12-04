@@ -80,6 +80,14 @@ jobs:
           grep -Fq 'menu_items[.]dropbox[[:space:]]*=' kpm/package/install.sh
           grep -Fq 'dropbox-uploader.conf' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
           grep -Fq 'files.content.write' "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
+          PLUGIN_MAIN="$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
+          grep -Fq 'pcall(current.file.close, current.file)' "$PLUGIN_MAIN"
+          grep -Fq 'socketutil.table_sink(response)' "$PLUGIN_MAIN"
+          grep -Fq 'socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)' "$PLUGIN_MAIN"
+          if sed -n '1,80p' "$PLUGIN_MAIN" | grep -Eq 'require\\("(socket[.]http|socket|socketutil|ltn12|ui/network/manager|ui/widget/filechooser|pkce|json)"\\)'; then
+            echo "Dropbox KOReader network/UI modules must not load during KOReader startup."
+            exit 1
+          fi
           grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-test-upload.sh
           echo "Validated plugin syntax and shared KPM Dropbox authorization."
       - name: Validate separate USB overlay recovery package
