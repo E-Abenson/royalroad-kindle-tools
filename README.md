@@ -35,7 +35,7 @@ The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Onc
 
 ## Dropbox tools
 
-The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader handles one explicitly supplied test result. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. It does not automatically scan folders or upload files.
+The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader handles one explicitly supplied test result. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. When Dropbox credentials are present, its `Upload to Dropbox` one-file action also appears in KOReader's long-press **Open with…** dialog. This is a one-time action (not a default file association); it uploads the selected file to the configured Dropbox destination and leaves the local file unchanged. The plugin does not automatically scan folders or upload files.
 
 #### One-time Dropbox setup
 
