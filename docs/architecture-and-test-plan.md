@@ -32,25 +32,31 @@ Static inspection of the native `invokeAction` callback shows that it forwards a
 
 There is currently no working same-tab page-text test or chapter exporter in this repository. A new approach must use a KPP-supported browser action, extension hook, or native interface that can be verified from the code before any device-side test is attempted.
 
-## Next test — identify the live WebKit process
+## Latest process-check result — December 3, 2026
 
-The complete native export contains a useful but ambiguous lead in `libReactNative.so`:
+The user ran `KPP-WebKit-Process-Check` on the evening of December 3; the report records generation at 20:42:44 and was uploaded to Dropbox on December 4. It found four relevant processes, all with `libwebkitgtk-1.0.so.0.7.2` mapped:
 
-- `/app/bin/PlugWebView %d %s %d %d`
-- `com.lab126.KPPStaticHTMLView.socket`
-- `KPPStaticHTMLViewUIDecoratorImplGTK`
-- `WebViewUtils` and `getHTMLStringFromSource`
+- `pillowd` — `/usr/bin/pillowd`
+- `webreader` — `/usr/bin/webreader`
+- `mesquite` — `/usr/bin/mesquite`
+- `KPPMainApp` — `/app/bin/KPPMainAppV2`
 
-This may be KPP's embedded static-HTML helper, not the main Royal Road renderer. Do not assume the `PlugWebView` process owns the active browser page.
+No process named `PlugWebView` appeared. Since the same WebKit library is mapped in all four processes, library presence alone does not identify the owner of the open Royal Road page. The report is useful: it rules out the earlier simple interpretation that only KPPMainApp has WebKit mapped, but it does not yet tell us which process owns the visible KPP browser window.
 
-The next test is the read-only `KPP-WebKit-Process-Check.sh` launcher. Run it while a normally accessible Royal Road chapter is open in KPP. It scans process names and `/proc/PID/maps` metadata to report candidate process names, parent PIDs, executable paths, and mapped WebKit/JavaScriptCore library names. It deliberately does not read process command lines, process memory, environment variables, cookies, browser history, URLs, HTML, or page text. It does not send LIPC requests, browser actions, or network requests.
+## Next test — correlate KPP windows with process IDs
 
-Interpretation:
-- If `PlugWebView` is running and has WebKit mapped, it becomes a candidate for further static inspection; this alone does not prove it owns the Royal Road page.
-- If WebKit is mapped only in `KPPMainAppV2`, continue investigating the main KPP process.
-- If another process (such as a WebReader/browser helper) owns WebKit, target that process's executable and mappings instead.
+Update the existing `KPP-WebKit-Process-Check.sh` launcher in place. Do not add another launcher or repeat the Dropbox setup.
 
-The report is saved to `Documents/KPP-WebKit-Process-Check.txt`. Only after identifying the likely page-renderer process should the next native test try to identify a WebKit view and confirm that its host is `royalroad.com`. A DOM text query is a later stage; this process check does not read page text.
+The revised read-only test will:
+
+1. Keep the existing scan of process names, executable paths, parent process identity, and WebKit/JavaScriptCore mappings.
+2. Query the X11 window manager for `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`.
+3. For each managed window, read only `_NET_WM_PID` and `WM_CLASS`, then map the PID back to `/proc/PID/comm`, `/proc/PID/exe`, and whether WebKit is mapped.
+4. Save the result to the same `Documents/KPP-WebKit-Process-Check.txt` path.
+
+The script must not read `WM_NAME`, `_NET_WM_NAME`, command lines, environment variables, process memory, cookies, browser history, URLs, HTML, or page text. It must not send LIPC requests, invoke browser actions, navigate, reload, or make network requests. If `xprop` or the EWMH window properties are unavailable, it records that limitation and stops.
+
+Run the same launcher while a normally accessible Royal Road chapter is open in KPP. A window PID that matches a WebKit-mapped process will identify the top-level window owner; it will not by itself prove that a DOM-reading API exists. Use the result to select the correct executable/library for the next offline static inspection. Do not try guessed LIPC payloads or undocumented Chrome actions.
 
 ## Safety and access limits
 

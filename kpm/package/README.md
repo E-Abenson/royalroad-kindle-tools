@@ -13,11 +13,13 @@ There is currently **no working KPP page-text reader** in this package. The same
 
 The native and Hermes investigations have not found a supported read-only interface for the active page's DOM, HTML, or text. KPP's `getLastOpenPage` returns history metadata. Its `invokeAction` property routes through a `ChromeInvoke` action-dispatch path, but its accepted payload and any page-reading capability remain unverified. No guessed action payloads are sent.
 
-## Next test — identify the live WebKit process
+## Latest test result and next step
 
-Open a normally accessible Royal Road chapter in KPP, then run **KPP-WebKit-Process-Check** from the Kindle library. The report is saved as `Documents/KPP-WebKit-Process-Check.txt`. It lists process names, parent PIDs, executable paths, and the names of mapped WebKit/JavaScriptCore libraries. It does not read command lines, process memory, browser data, URLs, page source, or page text, and it sends no browser or network requests.
+The December 3, 2026 process report found `libwebkitgtk-1.0.so.0.7.2` mapped in four processes: `pillowd`, `webreader`, `mesquite`, and `KPPMainApp`. No `PlugWebView` process appeared. This means that merely finding WebKit loaded is not enough to identify the active Royal Road renderer.
 
-The native library references `PlugWebView` and `KPPStaticHTMLView`, but those strings may describe an embedded static-HTML component rather than the main Royal Road renderer. The test will show whether the helper is running during a chapter view and which process owns the WebKit mappings. A match is only a process-identification result, not proof that it owns the active chapter.
+The next test updates the existing **KPP-WebKit-Process-Check** launcher in place. It will also query the X11 window manager's `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`, then retrieve only each window's `_NET_WM_PID` and `WM_CLASS`. It joins the window PID to the process name, executable, and WebKit mapping. It deliberately does not read window titles, URLs, page content, command lines, environment variables, or process memory. If `xprop` or the window-manager properties are unavailable, it records that and stops.
+
+Run the same launcher while a normally accessible Royal Road chapter is open in KPP. It overwrites the same `Documents/KPP-WebKit-Process-Check.txt` report; no extra Kindle icon or test artifact is added. A window-owner match identifies the top-level KPP window process, not a DOM-reading API. The result will guide the next offline static inspection.
 
 KPM Update All removes retired launchers and generated files listed in deployment-policy.tsv, plus obsolete browser experiments and known package-cache remnants. It preserves KPP-WebKit-Process-Check, unrelated bookmarks, browser data, books, and EPUBs.
 

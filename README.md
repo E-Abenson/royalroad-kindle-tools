@@ -4,7 +4,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 ## Kindle launchers
 
-- **KPP-WebKit-Process-Check** — read-only check of which Kindle processes have WebKit mapped.
+- **KPP-WebKit-Process-Check** — read-only process/WebKit mapping and X11 window-owner metadata check.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
 There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
@@ -23,9 +23,11 @@ The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate o
 
 The native and Hermes investigations have not identified a supported read-only KPP interface that returns the active page's DOM, HTML, or text. The read-only `getLastOpenPage` property returns history metadata, not page content. The write/action-style `invokeAction` property routes through KPP's `ChromeInvoke` action-dispatch path; no documented payload or evidence of JavaScript evaluation or page-text retrieval has been established. No guessed action payloads are sent.
 
-The next concrete test is **KPP-WebKit-Process-Check**. With a normally accessible Royal Road chapter open in KPP, run the launcher from the Kindle library. It records process names, parent PIDs, executable paths, and mapped WebKit/JavaScriptCore library names. It does not read process memory, command lines, URLs, cookies, history, page HTML, or text, and it sends no browser actions or network requests.
+The latest process report (generated on December 3, 2026 at 20:42:44 and uploaded the following morning) found four processes with `libwebkitgtk-1.0.so.0.7.2` mapped: `pillowd`, `webreader`, `mesquite`, and `KPPMainApp`. No process named `PlugWebView` appeared. Because all four processes mapped the same WebKit library, the mapping by itself does not identify which process owns the active Royal Road page.
 
-The native React Native library contains references to a separate `PlugWebView` helper and `KPPStaticHTMLView`. That may be an embedded static-HTML component rather than the Royal Road renderer. The process check will establish whether that helper exists while the chapter is open and which process actually has WebKit mapped. It does not claim to read the chapter yet.
+The next concrete test is an update to the existing **KPP-WebKit-Process-Check** launcher, not a second launcher. It will also query the X11 window manager's `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`, then read only each window's `_NET_WM_PID` and `WM_CLASS`. It correlates those values with the process names, executable paths, and WebKit mappings. It does not record window titles, page URLs, or page content. If the Kindle lacks `xprop` or does not expose these X11 properties, the report will say so rather than trying another undocumented interface.
+
+The native React Native library contains references to a separate `PlugWebView` helper and `KPPStaticHTMLView`. Those strings may describe an embedded static-HTML component rather than the main Royal Road renderer. The window-owner result should tell us which process to target for the next **offline/static inspection**; it will not itself read the chapter or prove that a DOM-reading API exists.
 
 ## USB overlay
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Name: KPP WebKit Process Check
-# Read-only process and memory-map metadata probe for the next KPP browser test.
+# Name: KPP WebKit Process and Window Owner Check
+# Read-only process/mapping and X11 window-ownership metadata probe.
 # It does not inspect process memory or read browser/page data.
 
 DOCS="/mnt/us/documents"
@@ -22,21 +22,22 @@ say() {
   printf '%s\n' "$*" | tee -a "$TEMP"
 }
 
-say "KPP WEBKIT PROCESS CHECK"
+say "KPP WEBKIT PROCESS AND WINDOW OWNER CHECK"
 say "Generated: $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
 say ""
 say "PURPOSE"
-say "Identify which running Kindle process has WebKit/JavaScriptCore libraries mapped."
+say "Identify WebKit-mapped Kindle processes and correlate X11 windows with their owning process IDs."
 say "Run this while a normally accessible Royal Road chapter is open in KPP."
 say ""
 say "PRIVACY AND SAFETY"
-say "- Reads process names, executable symlink targets, parent PIDs, and /proc/PID/maps only."
-say "- Does not read command lines, environment variables, process memory, cookies, browser databases, history, URLs, HTML, or page text."
+say "- Reads process names, executable symlink targets, parent PIDs, /proc/PID/status, and /proc/PID/maps."
+say "- Reads only X11 window IDs, _NET_WM_PID, and WM_CLASS; it does not read window titles or page URLs."
+say "- Does not read command lines, environment variables, process memory, cookies, browser databases, history, HTML, or page text."
 say "- Sends no LIPC requests, browser actions, JavaScript, or network requests."
-say "- Does not modify KPP, navigate, reload, or change any process."
+say "- Does not modify KPP, navigate, reload, or change any process or window."
 say ""
 say "PROCESS RESULTS"
-say "The process list below includes KPP/browser-named processes and any process with WebKit or JavaScriptCore mapped."
+say "The process list includes KPP/browser-named processes and any process with WebKit or JavaScriptCore mapped."
 say ""
 
 CANDIDATE_COUNT=0
@@ -44,8 +45,7 @@ WEBKIT_COUNT=0
 
 for MAPS in /proc/[0-9]*/maps; do
   [ -r "$MAPS" ] || continue
-  PID="${MAPS#/proc/}"
-  PID="${PID%/maps}"
+  PID="$(printf '%s' "$MAPS" | sed 's#^/proc/##; s#/maps$##')"
 
   COMM="$(sed -n '1p' "/proc/$PID/comm" 2>/dev/null | tr -d '\r')"
   [ -n "$COMM" ] || COMM="unknown"
@@ -82,11 +82,16 @@ for MAPS in /proc/[0-9]*/maps; do
   [ -n "$PARENT_PID" ] || PARENT_PID="unknown"
   EXE="$(readlink "/proc/$PID/exe" 2>/dev/null)"
   [ -n "$EXE" ] || EXE="unavailable"
+  PARENT_COMM="$(sed -n '1p' "/proc/$PARENT_PID/comm" 2>/dev/null | tr -d '\r')"
+  [ -n "$PARENT_COMM" ] || PARENT_COMM="unavailable"
+  PARENT_EXE="$(readlink "/proc/$PARENT_PID/exe" 2>/dev/null)"
+  [ -n "$PARENT_EXE" ] || PARENT_EXE="unavailable"
 
   CANDIDATE_COUNT=$((CANDIDATE_COUNT + 1))
   [ -n "$LIBS" ] && WEBKIT_COUNT=$((WEBKIT_COUNT + 1))
 
   say "PROCESS name=$COMM pid=$PID ppid=$PARENT_PID exe=$EXE"
+  say "  PARENT name=$PARENT_COMM pid=$PARENT_PID exe=$PARENT_EXE"
   if [ -n "$LIBS" ]; then
     say "  WEBKIT_LIBRARIES:"
     printf '%s\n' "$LIBS" | while IFS= read -r LIB; do
@@ -106,10 +111,75 @@ say "SUMMARY"
 say "Relevant processes reported: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mapped: $WEBKIT_COUNT"
 say ""
+
+say "X11 WINDOW OWNERSHIP"
+XPROP="$(command -v xprop 2>/dev/null)"
+if [ -z "$XPROP" ]; then
+  say "xprop is not installed; window ownership could not be queried."
+else
+  X_DISPLAY="$DISPLAY"
+  [ -n "$X_DISPLAY" ] || X_DISPLAY=":0"
+  say "X display queried: $X_DISPLAY"
+
+  ROOT_CLIENTS="$("$XPROP" -display "$X_DISPLAY" -root _NET_CLIENT_LIST 2>/dev/null)"
+  ACTIVE_PROP="$("$XPROP" -display "$X_DISPLAY" -root _NET_ACTIVE_WINDOW 2>/dev/null)"
+  ACTIVE_ID="$(printf '%s\n' "$ACTIVE_PROP" | sed -n 's/.*window id # //p' | head -n 1 | tr -d '[:space:]')"
+  CLIENT_LINE="$(printf '%s\n' "$ROOT_CLIENTS" | sed -n 's/^_NET_CLIENT_LIST(WINDOW): window id # //p' | head -n 1)"
+  [ -n "$ACTIVE_ID" ] || ACTIVE_ID="unavailable"
+  say "Active X11 window ID: $ACTIVE_ID"
+
+  if [ -z "$CLIENT_LINE" ]; then
+    say "The window manager did not expose _NET_CLIENT_LIST on this display."
+  else
+    WINDOW_COUNT=0
+    for WINDOW_ID in $(printf '%s\n' "$CLIENT_LINE" | tr ',' ' '); do
+      [ -n "$WINDOW_ID" ] || continue
+      WINDOW_COUNT=$((WINDOW_COUNT + 1))
+      if [ "$WINDOW_COUNT" -gt 80 ]; then
+        say "Window list capped at 80 entries."
+        break
+      fi
+
+      WINDOW_PROPS="$("$XPROP" -display "$X_DISPLAY" -id "$WINDOW_ID" _NET_WM_PID WM_CLASS 2>/dev/null)"
+      WINDOW_PID="$(printf '%s\n' "$WINDOW_PROPS" | sed -n 's/^_NET_WM_PID(CARDINAL) = //p' | head -n 1)"
+      WINDOW_CLASS="$(printf '%s\n' "$WINDOW_PROPS" | sed -n 's/^WM_CLASS(STRING) = //p' | head -n 1)"
+      [ -n "$WINDOW_PID" ] || WINDOW_PID="unavailable"
+      [ -n "$WINDOW_CLASS" ] || WINDOW_CLASS="unavailable"
+
+      WINDOW_COMM="unavailable"
+      WINDOW_EXE="unavailable"
+      WINDOW_WEBKIT="unknown"
+      case "$WINDOW_PID" in
+        ''|*[!0-9]*) ;;
+        *)
+          WINDOW_COMM="$(sed -n '1p' "/proc/$WINDOW_PID/comm" 2>/dev/null | tr -d '\r')"
+          [ -n "$WINDOW_COMM" ] || WINDOW_COMM="unavailable"
+          WINDOW_EXE="$(readlink "/proc/$WINDOW_PID/exe" 2>/dev/null)"
+          [ -n "$WINDOW_EXE" ] || WINDOW_EXE="unavailable"
+          if [ -r "/proc/$WINDOW_PID/maps" ]; then
+            if grep -Eq '[Ww]eb[Kk]it|[Jj]ava[Ss]cript[Cc]ore|libjsc' "/proc/$WINDOW_PID/maps" 2>/dev/null; then
+              WINDOW_WEBKIT="yes"
+            else
+              WINDOW_WEBKIT="no"
+            fi
+          fi
+          ;;
+      esac
+
+      WINDOW_ACTIVE="no"
+      [ "$WINDOW_ID" = "$ACTIVE_ID" ] && WINDOW_ACTIVE="yes"
+      say "WINDOW id=$WINDOW_ID active=$WINDOW_ACTIVE pid=$WINDOW_PID class=$WINDOW_CLASS process=$WINDOW_COMM exe=$WINDOW_EXE webkit_mapped=$WINDOW_WEBKIT"
+    done
+    say "X11 windows inspected: $WINDOW_COUNT"
+  fi
+fi
+
+say ""
 say "INTERPRETATION"
-say "- If PlugWebView has WebKit mapped while the Royal Road chapter is open, it is a candidate renderer to investigate next."
-say "- If only KPPMainAppV2 has WebKit mapped, the next investigation stays inside KPPMainApp."
-say "- A process/library match is not proof that it owns the Royal Road page; it only identifies the next target for static inspection."
+say "- A window PID with WebKit mapped identifies its top-level window owner, not a supported DOM-reading API."
+say "- If the KPP window maps to KPPMainAppV2, continue static inspection of that app's WebKit integration."
+say "- If the KPP window maps to another process, inspect that process and its documented interfaces instead."
+say "- Missing xprop or EWMH properties are recorded as unavailable; no substitute browser action is attempted."
 say ""
 say "Report path: $REPORT"
 
@@ -121,6 +191,6 @@ fi
 trap - EXIT HUP INT TERM
 
 echo ""
-echo "KPP WebKit process check complete."
+echo "KPP WebKit process and window-owner check complete."
 echo "Saved report: $REPORT"
 echo "Relevant processes: $CANDIDATE_COUNT; WebKit-mapped processes: $WEBKIT_COUNT"
