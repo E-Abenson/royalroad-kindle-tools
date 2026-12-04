@@ -122,7 +122,7 @@ jobs:
           grep -Fq 'token_access_type=offline' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'LIPC_SERVICE="com.lab126.kppbrowser"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'LOG="$DOCS/Dropbox-Setup.log"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'for LOG_CANDIDATE in "$DOCS/Dropbox-Setup.log" "/mnt/us/Dropbox-Setup.log" "/tmp/Dropbox-Setup.log"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'lipc-probe -a -v' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'lipc-set-prop "$LIPC_SERVICE" insertBookmark "$BOOKMARK_JSON"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'LIPC insertBookmark command exit=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
