@@ -118,7 +118,7 @@ jobs:
           grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.9"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.10"' kpm/package/scriptlets/KPM-Update-All.sh
           grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
@@ -144,7 +144,7 @@ jobs:
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 9], addon
+          assert addon.get("version") == [1, 0, 10], addon
           assert addon.get("dependencies") == [], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
