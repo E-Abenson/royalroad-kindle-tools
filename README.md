@@ -4,7 +4,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 ## Kindle launchers
 
-- **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection: relevant processes and mapped libraries, X11 window ownership through available query methods, X11 socket clients, tool/Python-module availability, and KPP application file metadata. It uploads one compact report automatically to the configured Dropbox folder.
+- **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection: relevant processes and mapped libraries, X11 window ownership through available query methods, X11 socket clients, tool/Python-module availability, KPP application file metadata, and whether the optional KPP Mods/eink-sdk native-extension prerequisites are already present. It uploads one compact report automatically to the configured Dropbox folder; it does not install KPP Mods or restart KPP.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
 There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
@@ -21,7 +21,7 @@ The previous **KPP-Page-Text-Capture** experiment opened the URL in a separate o
 
 ## Current page-text research status
 
-The native and Hermes investigations have not identified a supported read-only KPP interface that returns the active page's DOM, HTML, or text. The read-only `getLastOpenPage` property returns history metadata, not page content. The write/action-style `invokeAction` property routes through KPP's `ChromeInvoke` action-dispatch path; no documented payload or evidence of JavaScript evaluation or page-text retrieval has been established. No guessed action payloads are sent.
+The native and Hermes investigations have not identified a JavaScript bridge in React Native that returns the active page's DOM, HTML, or text. The read-only `getLastOpenPage` property returns history metadata, not page content. The write/action-style `invokeAction` property routes through KPP's `ChromeInvoke` action-dispatch path; no documented payload or evidence of JavaScript evaluation or page-text retrieval has been established. Further inspection of the Kindle's real WebKit library confirmed exports for `webkit_web_view_execute_script_return_str` and DOM interfaces. This is a promising native route, but it does not yet prove how to identify the correct live WebView instance, safely call the function, or manage its returned string. No guessed action payloads are sent.
 
 The latest process report (generated on December 3, 2026 at 20:42:44 and uploaded the following morning) found four processes with `libwebkitgtk-1.0.so.0.7.2` mapped: `pillowd`, `webreader`, `mesquite`, and `KPPMainApp`. No process named `PlugWebView` appeared. Because all four processes mapped the same WebKit library, the mapping by itself does not identify which process owns the active Royal Road page.
 
@@ -30,6 +30,10 @@ The current **KPP-WebKit-Process-Check** launcher is the consolidated runtime co
 The report is deliberately compact and is uploaded automatically to the configured Dropbox folder. The local report is retained if the upload fails. It never reads command lines, environment variables, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript runtime values, or page text; it sends no LIPC requests or browser actions.
 
 The substantive native and Hermes analysis remains off-device. The existing **128-ELF native export** and **KPPMainApp Hermes bundle** already supplied in the Library are to be reused; there is no reason to export or analyse them again on the Kindle. The full native export ZIP from 24 November is also already present. The consolidated report adds the live runtime facts that the static archives did not contain, but cannot guarantee that a supported page-text API exists.
+
+
+
+The next native test depends on KPP Mods because it provides a documented in-process native-module loader for KPPMainApp. KPP Mods itself requires the eink-sdk/opkg runtime and root installation; it is not included in this repository's current KPM packages. The existing KPP-WebKit-Process-Check run now reports whether those prerequisites are already present. That check is read-only: it does not install KPP Mods, enable a plugin, or restart KPP. If the prerequisites are missing, the report will make that blocker explicit rather than attempting an unsafe bootstrap.
 
 ## USB overlay
 
