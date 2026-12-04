@@ -45,8 +45,35 @@ cleanup_retired_files() {
   # The native exporter, Hermes exporter and USB inspector are retired by the
   # shared deployment policy below. Preserve the WebKit process-check utility,
   # books, EPUBs, unrelated bookmarks, and browser data.
+  # Move the one-time Dropbox configuration importer out of the visible
+  # Documents library. Its runtime log is redirected into private storage too.
+  PRIVATE_DROPBOX="$INTERNAL/dropbox-uploader"
+  if [ -f "$DOCS/Dropbox-Setup.sh" ] && [ ! -L "$DOCS/Dropbox-Setup.sh" ]; then
+    if [ ! -s "$PRIVATE_DROPBOX/Dropbox-Setup.sh" ]; then
+      if [ -L "$INTERNAL" ] || [ -L "$PRIVATE_DROPBOX" ] || ! mkdir -p "$PRIVATE_DROPBOX"; then
+        FAILED=$((FAILED + 1))
+      else
+        TEMP_SETUP="$PRIVATE_DROPBOX/.Dropbox-Setup.sh.move.$"
+        if sed 's#LOG="$DOCS/Dropbox-Setup.log"#LOG="$INTERNAL/dropbox-setup.log"#; s#See Dropbox-Setup.log#See private setup log#' "$DOCS/Dropbox-Setup.sh" > "$TEMP_SETUP" &&
+          chmod 700 "$TEMP_SETUP" &&
+          mv "$TEMP_SETUP" "$PRIVATE_DROPBOX/Dropbox-Setup.sh"; then
+          rm -f "$DOCS/Dropbox-Setup.sh"
+          CLEANED=$((CLEANED + 1))
+        else
+          rm -f "$TEMP_SETUP"
+          FAILED=$((FAILED + 1))
+        fi
+      fi
+    else
+      rm -f "$DOCS/Dropbox-Setup.sh"
+      CLEANED=$((CLEANED + 1))
+    fi
+  elif [ -L "$DOCS/Dropbox-Setup.sh" ]; then
+    remove_file "$DOCS/Dropbox-Setup.sh"
+  fi
+
   remove_names \
-    Dropbox-Setup.sh Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
+    Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
     Dropbox-Test-Upload.log dropbox-test-upload.log Dropbox-Test-Upload.txt dropbox-test-upload.txt \
     dropbox-uploader.txt dropbox-uploader.conf \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
