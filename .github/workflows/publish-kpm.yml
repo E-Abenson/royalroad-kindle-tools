@@ -118,7 +118,11 @@ jobs:
           grep -Fq 'token_access_type=offline' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           ! grep -Fq 'client_secret' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'LIPC_SERVICE="com.lab126.kppbrowser"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'LOG="$DOCS/Dropbox-Setup.log"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'lipc-probe -a -v' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'lipc-set-prop "$LIPC_SERVICE" insertBookmark "$BOOKMARK_JSON"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'LIPC insertBookmark command exit=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'CALLBACK: ' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'BOOKMARK_JSON=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'BOOKMARK_TITLE=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'BOOKMARK_URL=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
@@ -134,7 +138,7 @@ jobs:
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 4], addon
+          assert addon.get("version") == [1, 0, 5], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
           print("Verified separate Dropbox uploader package and core-package dependency.")

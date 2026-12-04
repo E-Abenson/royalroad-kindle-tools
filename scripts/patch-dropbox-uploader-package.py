@@ -64,7 +64,7 @@ if [ "${1:-}" = "upgrade" ]; then
 fi
 
 # Remove only this add-on's visible launchers and private helper files.
-rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh"
+rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh" "$DOCS/Dropbox-Setup.log"
 rm -f "$DOCS/.royalroadtools/dropbox-uploader/Dropbox-Test-Upload.sh" \
       "$DOCS/.royalroadtools/dropbox-uploader/dropbox-test-upload.sh"
 rmdir "$DOCS/.royalroadtools/dropbox-uploader" 2>/dev/null || true
@@ -80,6 +80,6 @@ uninstall_path.chmod(0o755)
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 if manifest.get("id") != "dropbox-test-uploader":
     raise SystemExit("Unexpected Dropbox package ID")
-manifest["version"] = [1, 0, 4]
+manifest["version"] = [1, 0, 5]
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-print("Patched Dropbox add-on 1.0.4: native LIPC bookmark setup; one visible setup launcher; upload helpers are hidden.")
+print("Patched Dropbox add-on 1.0.5: persistent redacted setup diagnostics; native LIPC bookmark request; one visible setup launcher; upload helpers are hidden.")
