@@ -99,7 +99,13 @@ jobs:
             exit 1
           fi
           grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          echo "Validated plugin syntax and shared KPM Dropbox authorization."
+          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          grep -Fq 'dropbox-auto-upload.sh' kpm/dropbox-uploader/install.sh
+          echo "Validated manual Dropbox upload and reusable automatic report uploader."
       - name: Validate separate USB overlay recovery package
         run: |
           set -eu
@@ -136,7 +142,7 @@ jobs:
           grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.10"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.11"' kpm/package/scriptlets/KPM-Update-All.sh
           grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
@@ -164,7 +170,7 @@ jobs:
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 10], addon
+          assert addon.get("version") == [1, 0, 11], addon
           assert addon.get("dependencies") == [], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
@@ -184,6 +190,8 @@ jobs:
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq '"$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
@@ -234,6 +242,7 @@ jobs:
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
@@ -248,6 +257,8 @@ jobs:
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq '"$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/files/rav-zvi-usb-overlay-fix.kpkg
           test ! -e kpm/package/scriptlets/Install-Rabbinic-Screensavers.sh

@@ -6,7 +6,8 @@
 
 DOCS="/mnt/us/documents"
 REPORT="$DOCS/KPP-WebKit-Process-Check.txt"
-TEMP="$REPORT.tmp.$$"
+DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
+TEMP="$REPORT.tmp.$"
 umask 077
 
 mkdir -p "$DOCS" || {
@@ -195,3 +196,22 @@ echo ""
 echo "KPP WebKit process and window-owner check complete."
 echo "Saved report: $REPORT"
 echo "Relevant processes: $CANDIDATE_COUNT; WebKit-mapped processes: $WEBKIT_COUNT"
+
+# Upload a timestamped copy after the local report has been saved atomically.
+# The local report is never removed, including when Dropbox is unavailable.
+UPLOAD_STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null)"
+[ -n "$UPLOAD_STAMP" ] || UPLOAD_STAMP="unknown-$(date '+%s' 2>/dev/null)"
+REMOTE_NAME="KPP-WebKit-Process-Check-$UPLOAD_STAMP.txt"
+
+if [ -x "$DROPBOX_HELPER" ]; then
+  if "$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"; then
+    echo "Dropbox upload: SUCCESS ($REMOTE_NAME)"
+  else
+    echo "WARNING: Dropbox upload failed. Your report remains on the Kindle at $REPORT."
+    exit 2
+  fi
+else
+  echo "WARNING: Dropbox auto-upload helper is not installed. Run KPM-Update-All, then retry."
+  echo "Your report remains on the Kindle at $REPORT."
+  exit 2
+fi

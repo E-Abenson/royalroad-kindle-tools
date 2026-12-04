@@ -4,7 +4,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 ## Kindle launchers
 
-- **KPP-WebKit-Process-Check** — read-only process/WebKit mapping and X11 window-owner metadata check.
+- **KPP-WebKit-Process-Check** — read-only process/WebKit mapping and X11 window-owner metadata check, followed by automatic upload of a timestamped report to the configured Dropbox folder.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
 There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
@@ -35,7 +35,7 @@ The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Onc
 
 ## Dropbox tools
 
-The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader handles one explicitly supplied test result. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. When Dropbox credentials are present, its `Upload to Dropbox` one-file action also appears in KOReader's long-press **Open with…** dialog. This is a one-time action (not a default file association); it uploads the selected file to the configured Dropbox destination and leaves the local file unchanged. The plugin does not automatically scan folders or upload files.
+The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader provides both a manual single-file test uploader and a reusable private automatic-report uploader. KPP diagnostic launchers use that helper to send timestamped reports to the configured Dropbox destination after first saving the local copy. Uploads reuse the saved refresh-token authorization; no repeated sign-in is needed. If upload fails, the local report is retained and the launcher reports the failure. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. When Dropbox credentials are present, its `Upload to Dropbox` one-file action also appears in KOReader's long-press **Open with…** dialog. This is a one-time action (not a default file association); it uploads the selected file to the configured Dropbox destination and leaves the local file unchanged. The plugin does not automatically scan folders or upload files.
 
 #### One-time Dropbox setup
 

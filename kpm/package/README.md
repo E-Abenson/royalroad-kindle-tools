@@ -5,7 +5,7 @@ This package installs two user-facing launchers in Documents: **KPM-Update-All**
 ## Installed launchers
 
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
-- **KPP-WebKit-Process-Check** — read-only check of active processes and WebKit mappings.
+- **KPP-WebKit-Process-Check** — read-only process/WebKit and X11 window-owner check, with automatic Dropbox report upload.
 
 The KPP native bridge exporter, Hermes bundle exporter, and USB screen inspector are retired. Their launchers and known output files are removed from existing installations. The Rav Zvi USB Overlay Fix remains a separate optional KPM package; the core package does not install or reapply it.
 
@@ -19,7 +19,7 @@ The December 3, 2026 process report found `libwebkitgtk-1.0.so.0.7.2` mapped in 
 
 The next test updates the existing **KPP-WebKit-Process-Check** launcher in place. It will also query the X11 window manager's `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`, then retrieve only each window's `_NET_WM_PID` and `WM_CLASS`. It joins the window PID to the process name, executable, and WebKit mapping. It deliberately does not read window titles, URLs, page content, command lines, environment variables, or process memory. If `xprop` or the window-manager properties are unavailable, it records that and stops.
 
-Run the same launcher while a normally accessible Royal Road chapter is open in KPP. It overwrites the same `Documents/KPP-WebKit-Process-Check.txt` report; no extra Kindle icon or test artifact is added. A window-owner match identifies the top-level KPP window process, not a DOM-reading API. The result will guide the next offline static inspection.
+Run the same launcher while a normally accessible Royal Road chapter is open in KPP. It overwrites the same local `Documents/KPP-WebKit-Process-Check.txt` report; no extra Kindle icon or visible upload launcher is added. Once the local report has been saved, the launcher calls the hidden reusable Dropbox helper and uploads a timestamped copy to the folder in the existing private config (currently `/Kindle tests`). Each upload uses Dropbox add/autorename mode, so previous reports are not overwritten. If upload fails or Dropbox is not configured, the report remains on the Kindle and the launcher displays a warning. The helper refreshes the saved authorization automatically; no repeated sign-in is needed. A window-owner match identifies the top-level KPP window process, not a DOM-reading API. The result will guide the next offline static inspection.
 
 KPM Update All removes retired launchers and generated files listed in deployment-policy.tsv, plus obsolete browser experiments and known package-cache remnants. It preserves KPP-WebKit-Process-Check, unrelated bookmarks, browser data, books, and EPUBs.
 
