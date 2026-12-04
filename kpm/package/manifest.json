@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All and the read-only KPP process/WebKit mapping and X11 window-owner check, policy-driven retirement cleanup, private version reporting, ScreenLockPin, and Dropbox KOReader plugin maintenance. The KPP native exporter, Hermes bundle exporter, and USB screen inspector are retired. The Rav Zvi USB Overlay Fix remains a separate optional package and is not installed by the core package.",
+  "description": "KPM Update All and a single consolidated, read-only KPP runtime collection for process, WebKit, X11 window/socket, tool-availability, and application-file metadata. Static analysis remains off-device; native and Hermes exporters are retired. The Rav Zvi USB Overlay Fix remains a separate optional package.",
   "version": [
     1,
     1,

@@ -4,7 +4,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 ## Kindle launchers
 
-- **KPP-WebKit-Process-Check** — read-only process/WebKit mapping and X11 window-owner metadata check, followed by automatic upload of a timestamped report to the configured Dropbox folder.
+- **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection: relevant processes and mapped libraries, X11 window ownership through available query methods, X11 socket clients, tool/Python-module availability, and KPP application file metadata. It uploads one compact report automatically to the configured Dropbox folder.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
 There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
@@ -25,9 +25,11 @@ The native and Hermes investigations have not identified a supported read-only K
 
 The latest process report (generated on December 3, 2026 at 20:42:44 and uploaded the following morning) found four processes with `libwebkitgtk-1.0.so.0.7.2` mapped: `pillowd`, `webreader`, `mesquite`, and `KPPMainApp`. No process named `PlugWebView` appeared. Because all four processes mapped the same WebKit library, the mapping by itself does not identify which process owns the active Royal Road page.
 
-The next concrete test is an update to the existing **KPP-WebKit-Process-Check** launcher, not a second launcher. It will also query the X11 window manager's `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`, then read only each window's `_NET_WM_PID` and `WM_CLASS`. It correlates those values with the process names, executable paths, and WebKit mappings. It does not record window titles, page URLs, or page content. If the Kindle lacks `xprop` or does not expose these X11 properties, the report will say so rather than trying another undocumented interface.
+The current **KPP-WebKit-Process-Check** launcher is the consolidated runtime collection, not one in a sequence of small tests. A single run records the relevant process tree and mapped browser/JavaScript/GTK/X11 libraries; queries active-window ownership using any available read-only method among `xprop`, `xdotool`, Python Xlib, and a Python `ctypes` call to Xlib; correlates selected processes with local X11 Unix sockets; inventories relevant command-line tools and Python modules; and records metadata for a small set of KPP application paths. It does not run disassembly, hashing, compression, recursive filesystem searches, or network discovery on the Kindle.
 
-The native React Native library contains references to a separate `PlugWebView` helper and `KPPStaticHTMLView`. Those strings may describe an embedded static-HTML component rather than the main Royal Road renderer. The window-owner result should tell us which process to target for the next **offline/static inspection**; it will not itself read the chapter or prove that a DOM-reading API exists.
+The report is deliberately compact and is uploaded automatically to the configured Dropbox folder. The local report is retained if the upload fails. It never reads command lines, environment variables, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript runtime values, or page text; it sends no LIPC requests or browser actions.
+
+The substantive native and Hermes analysis remains off-device. The existing **128-ELF native export** and **KPPMainApp Hermes bundle** already supplied in the Library are to be reused; there is no reason to export or analyse them again on the Kindle. The full native export ZIP from 24 November is also already present. The consolidated report adds the live runtime facts that the static archives did not contain, but cannot guarantee that a supported page-text API exists.
 
 ## USB overlay
 
