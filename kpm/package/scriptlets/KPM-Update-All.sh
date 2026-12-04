@@ -216,14 +216,13 @@ else
 fi
 say ""
 
-# Install the Dropbox uploader as a separate KPM package. The package is
-# downloaded to the private tools directory and installed from a local KPKG,
-# so an unavailable repository-index entry cannot break the core upgrade.
+# Install the Dropbox uploader as a separate repository-managed KPM package.
 # Install the Dropbox uploader through its indexed KPM package ID.
 # The KPM repository manifest is authoritative for dependencies. Do not install
 # through file://, which reads a separate embedded-manifest dependency graph.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
+  ADDON_REPO_ID="e-abenson"
   ADDON_FALLBACK_VERSION="1.0.7"
   ADDON_VERSION="$ADDON_FALLBACK_VERSION"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
@@ -234,6 +233,21 @@ install_dropbox_uploader() {
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
     say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
     return 0
+  fi
+
+  # Ensure the repository containing this package is registered in KPM.
+  # KPM install-by-ID resolves packages from its configured repository index.
+  if "$KPM" list-repo 2>&1 | grep -Fq "$ADDON_REPO_ID"; then
+    say "E-Abenson KPM repository is already registered."
+  else
+    say "Registering the E-Abenson KPM repository..."
+    if run_and_show "$KPM" add-repo "$ADDON_INDEX_URL"; then
+      say "E-Abenson KPM repository registered."
+    else
+      RC=$?
+      say "ERROR — could not register the E-Abenson KPM repository (exit code $RC)."
+      return "$RC"
+    fi
   fi
 
   # Resolve the current indexed version because this updater process may still
