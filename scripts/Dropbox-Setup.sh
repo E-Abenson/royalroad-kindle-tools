@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dropbox setup helper v1.0.5.
+# Dropbox setup helper v1.0.6.
 # Persistent diagnostics are written to Documents/Dropbox-Setup.log.
 set -eu
 
@@ -43,14 +43,7 @@ BOOKMARK_URL="http://localhost:18981/"
 PORT="18981"
 SERVER_PID=""
 
-mkdir -p "$DOCS" 2>/dev/null || {
-    printf '%s\n' "Dropbox setup could not access Documents."
-    exit 1
-}
-: > "$LOG" 2>/dev/null || {
-    printf '%s\n' "Dropbox setup could not create Documents/Dropbox-Setup.log."
-    exit 1
-}
+mkdir -p "$DOCS" 2>/dev/null || log "WARNING: Documents directory could not be created; using fallback log location."
 chmod 600 "$LOG" 2>/dev/null || true
 
 screen_message() {
@@ -62,7 +55,7 @@ screen_message() {
 
 say_error() {
     log "ERROR: $1"
-    screen_message "Dropbox setup failed" "See Documents/Dropbox-Setup.log"
+    screen_message "Dropbox setup failed" "See Dropbox-Setup.log"
     printf '%s\n' "Dropbox setup failed: $1" >&2
     exit 1
 }
