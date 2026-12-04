@@ -82,7 +82,7 @@ uninstall_path.chmod(0o755)
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 if manifest.get("id") != "dropbox-test-uploader":
     raise SystemExit("Unexpected Dropbox package ID")
-manifest["version"] = [1, 0, 9]
+manifest["version"] = [1, 0, 10]
 manifest["dependencies"] = []
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-print("Patched Dropbox Test Uploader 1.0.9: PC-side PKCE authorization, one-use LAN text-file transfer, Kindle-side import only.")
+print("Patched Dropbox Test Uploader 1.0.10: PC-side PKCE authorization, one-use LAN text-file transfer, Kindle-side import only.")
