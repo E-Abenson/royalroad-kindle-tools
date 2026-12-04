@@ -35,21 +35,24 @@ The substantive native and Hermes analysis remains off-device. The existing **12
 
 The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Once installed, the main Royal Road Kindle Tools package does not bundle, stage, reinstall, or reapply it during updates. Existing USB overlay files and system changes are left untouched.
 
-## Dropbox tools
+## Dropbox
 
-The repository contains two separate Dropbox tools. The KPM Dropbox Test Uploader provides both a manual single-file test uploader and a reusable private automatic-report uploader. KPP diagnostic launchers use that helper to send timestamped reports to the configured Dropbox destination after first saving the local copy. Uploads reuse the saved refresh-token authorization; no repeated sign-in is needed. If upload fails, the local report is retained and the launcher reports the failure. **Dropbox for KOReader** is a different plugin: browse Kindle storage, select one or more files manually, confirm the upload, and send them to your configured Dropbox folder. When Dropbox credentials are present, its `Upload to Dropbox` one-file action also appears in KOReader's long-press **Open with…** dialog. This is a one-time action (not a default file association); it uploads the selected file to the configured Dropbox destination and leaves the local file unchanged. The plugin does not automatically scan folders or upload files.
+Dropbox has two active upload paths, and neither requires a visible Dropbox launcher in the Kindle Documents library:
 
-#### One-time Dropbox setup
+- **Automatic KPP reports:** `KPP-WebKit-Process-Check` saves its local report first, then calls the private helper at `Documents/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. Uploads use the saved refresh-token authorization and add a timestamped copy to the configured Dropbox folder. If upload fails, the local report remains on the Kindle.
+- **Manual KOReader uploads:** the separate **Dropbox for KOReader** plugin lets you browse Kindle storage, select files, confirm the upload, and send them to Dropbox. It also provides the one-file `Upload to Dropbox` action in KOReader's long-press **Open with…** menu. This is manual and does not scan folders or upload automatically.
+
+Both paths use the same private credential file, `Documents/.royalroadtools/dropbox-uploader.conf`. The KPM support package keeps the automatic uploader and one-time configuration importer under the hidden `.royalroadtools/dropbox-uploader/` folder. **KPM Update All moves the old setup importer there and removes the visible Dropbox setup/test launchers, setup log, and loose transfer files.** It preserves the shared credential file and the KOReader plugin.
+
+#### One-time Dropbox authorization
 
 Dropbox sign-in is performed on the **Windows PC**, not on the Kindle. Download `Dropbox-PC-Setup.zip` from the latest GitHub release, extract it, and double-click `Dropbox-PC-Authorize.cmd`.
 
 On the first run, the PC helper opens Dropbox in your normal Windows browser. Sign in and approve access there, then copy the one-time authorization code Dropbox displays and paste it into the PowerShell window. The helper exchanges the code using PKCE and requests offline access. It stores the refresh token in the current Windows user's LocalAppData folder with user-only Windows permissions. Later runs reuse that saved authorization and do not ask you to sign in again.
 
-The helper then starts a temporary, one-use download page on the PC. On the Kindle, open the printed local URL in the Browser, enter the six-digit PIN shown in PowerShell, and download `dropbox-uploader.txt` into Documents. The PC serves it as a plain-text attachment and uses a URL path ending in `.txt`. Some Kindle browser versions appear to validate the URL extension rather than honor the attachment filename, so both are set to `.txt`. The page closes after one successful download or five minutes. The PC and Kindle must be on the same private Wi-Fi network. This temporary file transfer uses local HTTP, so use it only on a trusted private network, never public Wi-Fi. If Windows Firewall asks, allow PowerShell on private networks only.
+The helper starts a temporary, one-use download page on the PC. On the Kindle, open the printed local URL in the Browser, enter the six-digit PIN shown in PowerShell, and download `dropbox-uploader.txt`. The PC and Kindle must be on the same private Wi-Fi network. This temporary transfer uses local HTTP, so use it only on a trusted private network, never public Wi-Fi. If Windows Firewall asks, allow PowerShell on private networks only.
 
-Finally, run `Documents/Dropbox-Setup.sh` on the Kindle. It imports the downloaded file into `Documents/.royalroadtools/dropbox-uploader.conf`, secures the file, and deletes the visible downloaded copy. The Kindle performs no Dropbox sign-in, OAuth callback, local web-server setup, or token exchange.
-
-Both Dropbox tools use the same private credential file. The KOReader plugin preserves the KPM destination line and stores its own destination preference separately in KOReader settings.
+The one-time importer is retained privately at `Documents/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh`; it stores the credentials securely and removes the downloaded transfer file after a successful import. No repeated sign-in is needed while the saved refresh token remains valid.
 
 ## Optional Batch Preparation
 
