@@ -72,6 +72,14 @@ cleanup_retired_files() {
     remove_file "$DOCS/Dropbox-Setup.sh"
   fi
 
+  # These single-file test helpers are obsolete now that uploads are handled
+  # automatically for KPP reports or manually by the KOReader plugin.
+  # Keep only the configuration importer and the automatic KPP uploader.
+  remove_file "$PRIVATE_DROPBOX/Dropbox-Test-Upload.sh"
+  remove_file "$PRIVATE_DROPBOX/dropbox-test-upload.sh"
+  remove_file "$PRIVATE_DROPBOX/Dropbox-Test-Upload.log"
+  remove_file "$PRIVATE_DROPBOX/dropbox-test-upload.log"
+
   remove_names \
     Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
     Dropbox-Test-Upload.log dropbox-test-upload.log Dropbox-Test-Upload.txt dropbox-test-upload.txt \
