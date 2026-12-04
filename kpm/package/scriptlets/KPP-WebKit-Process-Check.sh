@@ -413,9 +413,6 @@ PYX11
     say "Python ctypes X11 query: unavailable or failed"
   fi
 else
-  say "Python ctypes X11 query: skipped (no Python interpreter)"
-fi
-else
   say "Python X11 queries: skipped (no Python interpreter)"
 fi
 
