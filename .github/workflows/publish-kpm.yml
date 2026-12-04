@@ -131,7 +131,7 @@ jobs:
           ! grep -Fq 'client_secret' scripts/Dropbox-PC-Authorize.ps1
           ! grep -Fq 'redirect_uri' scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'dropbox-uploader.txt' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'Content-Type: text/plain; charset=utf-8' scripts/Dropbox-PC-Authorize.ps1
+          grep -Fq -- "-ContentType 'text/plain; charset=utf-8'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'filename="dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
