@@ -54,7 +54,7 @@ cleanup_retired_files() {
         FAILED=$((FAILED + 1))
       else
         TEMP_SETUP="$PRIVATE_DROPBOX/.Dropbox-Setup.sh.move.$"
-        if sed 's#LOG="$DOCS/Dropbox-Setup.log"#LOG="$INTERNAL/dropbox-setup.log"#; s#See Dropbox-Setup.log#See private setup log#' "$DOCS/Dropbox-Setup.sh" > "$TEMP_SETUP" &&
+        if sed 's#LOG="$DOCS/Dropbox-Setup.log"#LOG="$INTERNAL/dropbox-setup.log"#; s#See Dropbox-Setup.log#See private setup log#; s#cannot create Documents/Dropbox-Setup.log.#cannot create its private setup log.#' "$DOCS/Dropbox-Setup.sh" > "$TEMP_SETUP" &&
           chmod 700 "$TEMP_SETUP" &&
           mv "$TEMP_SETUP" "$PRIVATE_DROPBOX/Dropbox-Setup.sh"; then
           rm -f "$DOCS/Dropbox-Setup.sh"
