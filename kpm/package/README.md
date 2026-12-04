@@ -1,6 +1,6 @@
 # Royal Road Kindle Tools — KPM package
 
-This package installs two user-facing launchers in Documents: **KPM-Update-All** for maintenance and **KPP-WebKit-Process-Check** for the next read-only browser investigation. It also maintains a private version-report helper, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
+This package installs two user-facing launchers in Documents: **KPM-Update-All** for maintenance and **KPP-WebKit-Process-Check** for the next read-only browser investigation. It also maintains a private version-report helper, the private Dropbox automatic-upload support, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
 
 ## Installed launchers
 
@@ -33,11 +33,13 @@ Only a brief cleanup count is added to the ordinary `KPM-Update-All.log`.
 
 The Rav Zvi USB Overlay Fix is maintained as a separate KPM package. It is not bundled or staged by this package, and routine Royal Road Kindle Tools upgrades do not reinstall or reapply it. Any already-installed USB overlay remains untouched.
 
-## Dropbox plugin for KOReader
+## Dropbox support and KOReader plugin
 
-This package also installs the separate **Dropbox for KOReader** extension at `/mnt/us/koreader/plugins/dropbox.koplugin`. In KOReader, open **Tools → Dropbox → Browse and upload files**. Navigate Kindle storage, select one or more files, then choose **Upload selected**. Uploads require confirmation, show progress, and leave local originals untouched.
+The read-only KPP process-check launcher saves its report locally and then calls the private uploader at `Documents/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. The separate KPM support package maintains this helper and the one-time configuration importer under the hidden `.royalroadtools/dropbox-uploader/` directory.
 
-The manual file browser is independent of the KPM test-uploader workflow. Both use the same private three-line credential file, `Documents/.royalroadtools/dropbox-uploader.conf`: Dropbox App Key, offline refresh token, and KPM destination. The plugin preserves the third line and stores its own destination preference separately in KOReader settings.
+KPM Update All migrates an older `Dropbox-Setup.sh` into that private directory and removes the visible Dropbox setup/test scripts, setup log, and loose transfer files. It preserves `Documents/.royalroadtools/dropbox-uploader.conf`, which is shared by the automatic uploader and KOReader plugin. There is no Dropbox setup or test launcher in Documents.
+
+The manual **Dropbox for KOReader** extension is installed at `/mnt/us/koreader/plugins/dropbox.koplugin`. Open **Tools → More tools → Dropbox → Browse and upload files** to select files and upload them with confirmation. The plugin also supplies the one-file **Upload to Dropbox** action in KOReader's long-press **Open with…** menu. It leaves local originals untouched and does not scan folders or upload files automatically.
 
 ## Optional Batch Preparation
 

@@ -7,17 +7,18 @@ DOCS="/mnt/us/documents"
 INTERNAL="$DOCS/.royalroadtools"
 CONF="$INTERNAL/dropbox-uploader.conf"
 EXPECTED_APP_KEY="qvov9nlzw9d19u9"
-LOG="$DOCS/Dropbox-Setup.log"
+LOG="$INTERNAL/dropbox-setup.log"
 SOURCE=""
 TEMP_CONF=""
 
 umask 077
-mkdir -p "$DOCS" || {
-    printf '%s\n' "Dropbox setup failed: cannot access Documents."
+mkdir -p "$DOCS" "$INTERNAL" || {
+    printf '%s\n' "Dropbox setup failed: cannot access private Kindle storage."
     exit 1
 }
+chmod 700 "$INTERNAL" 2>/dev/null || true
 : > "$LOG" || {
-    printf '%s\n' "Dropbox setup failed: cannot create Documents/Dropbox-Setup.log."
+    printf '%s\n' "Dropbox setup failed: cannot create its private setup log."
     exit 1
 }
 chmod 600 "$LOG" 2>/dev/null || true
@@ -35,7 +36,7 @@ screen_message() {
 
 fail() {
     log "ERROR: $1"
-    screen_message "Dropbox setup failed" "See Dropbox-Setup.log"
+    screen_message "Dropbox setup failed" "See private setup log"
     printf '%s\n' "Dropbox setup failed: $1" >&2
     exit 1
 }
@@ -117,5 +118,5 @@ log "PC-generated Dropbox configuration imported and secured; token value omitte
 screen_message "Dropbox configured" "Ready for file uploads"
 printf '%s\n' "Dropbox configuration imported successfully."
 printf '%s\n' "The refresh token is stored privately in Documents/.royalroadtools/."
-printf '%s\n' "You can now use Dropbox Test Upload. No Dropbox login is needed on the Kindle."
+printf '%s\n' "Dropbox is ready for automatic KPP report uploads and manual KOReader uploads. No Dropbox login is needed on the Kindle."
 exit 0

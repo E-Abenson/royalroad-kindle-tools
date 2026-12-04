@@ -45,7 +45,37 @@ cleanup_retired_files() {
   # The native exporter, Hermes exporter and USB inspector are retired by the
   # shared deployment policy below. Preserve the WebKit process-check utility,
   # books, EPUBs, unrelated bookmarks, and browser data.
+  # Move the one-time Dropbox configuration importer out of the visible
+  # Documents library. Its runtime log is redirected into private storage too.
+  PRIVATE_DROPBOX="$INTERNAL/dropbox-uploader"
+  if [ -f "$DOCS/Dropbox-Setup.sh" ] && [ ! -L "$DOCS/Dropbox-Setup.sh" ]; then
+    if [ ! -s "$PRIVATE_DROPBOX/Dropbox-Setup.sh" ]; then
+      if [ -L "$INTERNAL" ] || [ -L "$PRIVATE_DROPBOX" ] || ! mkdir -p "$PRIVATE_DROPBOX"; then
+        FAILED=$((FAILED + 1))
+      else
+        TEMP_SETUP="$PRIVATE_DROPBOX/.Dropbox-Setup.sh.move.tmp"
+        if sed 's#LOG="$DOCS/Dropbox-Setup.log"#LOG="$INTERNAL/dropbox-setup.log"#; s#See Dropbox-Setup.log#See private setup log#; s#cannot create Documents/Dropbox-Setup.log.#cannot create its private setup log.#' "$DOCS/Dropbox-Setup.sh" > "$TEMP_SETUP" &&
+          chmod 700 "$TEMP_SETUP" &&
+          mv "$TEMP_SETUP" "$PRIVATE_DROPBOX/Dropbox-Setup.sh"; then
+          rm -f "$DOCS/Dropbox-Setup.sh"
+          CLEANED=$((CLEANED + 1))
+        else
+          rm -f "$TEMP_SETUP"
+          FAILED=$((FAILED + 1))
+        fi
+      fi
+    else
+      rm -f "$DOCS/Dropbox-Setup.sh"
+      CLEANED=$((CLEANED + 1))
+    fi
+  elif [ -L "$DOCS/Dropbox-Setup.sh" ]; then
+    remove_file "$DOCS/Dropbox-Setup.sh"
+  fi
+
   remove_names \
+    Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
+    Dropbox-Test-Upload.log dropbox-test-upload.log Dropbox-Test-Upload.txt dropbox-test-upload.txt \
+    dropbox-uploader.txt dropbox-uploader.conf \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \
     RR-KPP-Bundle-Scan.sh RR-KPP-Bundle-Scan.log RR-KPP-Bundle-Scan-upload-url.txt \
@@ -65,7 +95,7 @@ cleanup_retired_files() {
 
   # Generated test/status patterns only; no recursive sweep of Documents.
   remove_patterns \
-    RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
+    RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt Dropbox-Test-Upload* dropbox-test-upload* .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
     .KindleBatchPrepareFix-status.* .RR-JS-Smoke-Test-upload-*.txt .RR-JS-Smoke-Test-response-*.txt \
     .RR-JS-Smoke-Test-headers-*.txt .RR-KPP-Bundle-Scan-upload-*.txt .RR-KPP-Bundle-Scan-response-*.txt \
     .RR-KPP-Bundle-Scan-headers-*.txt .RR-KPP-Interface-Inspector-* .KPM-Update-All-status.* \
@@ -231,7 +261,7 @@ install_dropbox_uploader() {
   ADDON_INDEX_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/manifest.json"
 
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
-    say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
+    say "Dropbox Private Upload Support is not enabled in deployment-policy.tsv; skipping."
     return 0
   fi
 
@@ -288,19 +318,19 @@ install_dropbox_uploader() {
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
     CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
     if [ "$CURRENT_VERSION" = "$ADDON_VERSION" ]; then
-      say "Dropbox Test Uploader $ADDON_VERSION is already installed through KPM."
+      say "Dropbox Private Upload Support $ADDON_VERSION is already installed through KPM."
       return 0
     fi
   fi
 
-  say "Installing Dropbox Test Uploader $ADDON_VERSION from the configured KPM repository..."
+  say "Installing Dropbox Private Upload Support $ADDON_VERSION from the configured KPM repository..."
   say "Using the repository package ID '$ADDON_ID'; detailed KPM dependency diagnostics follow."
   if run_and_show "$KPM" -d -y install "$ADDON_ID"; then
     say "SUCCESS — Dropbox Test Uploader $ADDON_VERSION installed through KPM."
     return 0
   else
     RC=$?
-    say "ERROR — Dropbox Test Uploader installation failed (exit code $RC); see dependency diagnostics above."
+    say "ERROR — Private Dropbox Upload Support installation failed (exit code $RC); see dependency diagnostics above."
     return "$RC"
   fi
 }
@@ -308,8 +338,8 @@ say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
   say ""
-  say "Checking the separate Dropbox Test Uploader package..."
-  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but Dropbox Test Uploader was not installed; see the error above."; fi
+  say "Checking the private Dropbox upload support package..."
+  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but private Dropbox upload support was not installed; see the error above."; fi
   say ""
   say "Running cleanup from the newly installed package version..."
   if [ -x "$DOCS/KPM-Update-All.sh" ]; then

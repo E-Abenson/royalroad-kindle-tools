@@ -8,6 +8,15 @@ install-launcher|KPP-WebKit-Process-Check.sh
 install-private-helper|RoyalRoadTools-Version-Info.sh
 install-plugin|dropbox.koplugin
 install-plugin|screenlockpin.koplugin
+retire-launcher|Dropbox-Test-Upload.sh
+retire-launcher|dropbox-test-upload.sh
+retire-output|Dropbox-Setup.log
+retire-output|Dropbox-Test-Upload.log
+retire-output|dropbox-test-upload.log
+retire-output|Dropbox-Test-Upload.txt
+retire-output|dropbox-test-upload.txt
+retire-output|dropbox-uploader.txt
+retire-output|dropbox-uploader.conf
 retire-launcher|Install-Rav-Zvi-Overlay-Fix.sh
 retire-launcher|Install-Rav-Zvi-USB-Overlay-Fix.sh
 retire-launcher|Rav-Zvi-USB-Overlay-Fix-Install.sh
