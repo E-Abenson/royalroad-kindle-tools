@@ -199,7 +199,6 @@ for MAPS in /proc/[0-9]*/maps; do
 done
 say "Relevant processes reported: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mapped: $WEBKIT_COUNT"
-say "KPP Mods native-probe prerequisite: $NATIVE_PROBE_PREREQUISITE"
 say ""
 
 report_pid() {
@@ -524,35 +523,52 @@ if command -v initctl >/dev/null 2>&1; then
 fi
 say "KPPMODS_UPSTART_STATUS=$KPPMODS_INIT_STATUS"
 
-if [ "$KPPMOD_CLI" != "unavailable" ]; then
-  HEALTH_OUTPUT="$(quick "$KPPMOD_CLI" --request health </dev/null 2>&1)"
+KPPMODS_HEALTH_STATE="unavailable"
+if [ "$KPPMOD_CLI" != "unavailable" ] && [ -s "$SDK_ENV" ]; then
+  HEALTH_OUTPUT="$(quick /bin/sh -c '. "$1"; shift; exec "$@"' sh "$SDK_ENV" "$KPPMOD_CLI" --request health </dev/null 2>&1)"
+  HEALTH_RC=$?
+  if [ "$HEALTH_RC" -eq 0 ]; then
+    KPPMODS_HEALTH_STATE="ok"
+  else
+    KPPMODS_HEALTH_STATE="failed"
+  fi
   if [ -n "$HEALTH_OUTPUT" ]; then
     printf '%s\n' "$HEALTH_OUTPUT" | sed -n '1,6p' | while IFS= read -r LINE; do
       say "KPPMODS_HEALTH $LINE"
     done
   else
-    say "KPPMODS_HEALTH no response"
+    say "KPPMODS_HEALTH no response (exit=$HEALTH_RC)"
   fi
-else
+elif [ "$KPPMOD_CLI" = "unavailable" ]; then
   say "KPPMODS_HEALTH skipped (kppmod command unavailable)"
+else
+  say "KPPMODS_HEALTH skipped (eink-sdk environment file unavailable)"
 fi
+say "KPPMODS_HEALTH_STATE=$KPPMODS_HEALTH_STATE"
 
 NATIVE_PROBE_PREREQUISITE="missing"
 if [ "$SDK_ROOT_STATE" = "present" ] &&
    [ "$SDK_ENV_STATE" = "present" ] &&
    [ "$KPPMODS_LIB_STATE" = "present" ] &&
    [ "$KPPMOD_CLI" != "unavailable" ]; then
-  NATIVE_PROBE_PREREQUISITE="ready"
+  NATIVE_PROBE_PREREQUISITE="installed"
+  if [ "$KPPMODS_RUNTIME_STATE" = "present" ] &&
+     [ "$KPPMODS_HEALTH_STATE" = "ok" ]; then
+    NATIVE_PROBE_PREREQUISITE="ready"
+  fi
 fi
 say "NATIVE_PROBE_PREREQUISITE=$NATIVE_PROBE_PREREQUISITE"
 if [ "$NATIVE_PROBE_PREREQUISITE" = "ready" ]; then
-  say "Interpretation: KPP Mods files are present; the next test can be packaged as a disabled-by-default native extension."
+  say "Interpretation: KPP Mods is responding; the next test can be packaged as a disabled-by-default native extension."
+elif [ "$NATIVE_PROBE_PREREQUISITE" = "installed" ]; then
+  say "Interpretation: KPP Mods files are installed but its runtime is not responding; no native plugin was loaded or installed."
 else
   say "Interpretation: KPP Mods/eink-sdk prerequisites are incomplete; no native plugin was loaded or installed."
 fi
 say ""
 
 say "11. SUMMARY AND INTERPRETATION"
+say "KPP Mods native-probe prerequisite: $NATIVE_PROBE_PREREQUISITE"
 say "Relevant processes: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mappings: $WEBKIT_COUNT"
 if [ -n "$BEST_OWNER_PID" ]; then
