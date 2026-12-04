@@ -219,18 +219,25 @@ say ""
 # Install the Dropbox uploader as a separate KPM package. The package is
 # downloaded to the private tools directory and installed from a local KPKG,
 # so an unavailable repository-index entry cannot break the core upgrade.
+# Install the Dropbox uploader through its indexed KPM package ID.
+# The KPM repository manifest is authoritative for dependencies. Do not install
+# through file://, which reads a separate embedded-manifest dependency graph.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
-  ADDON_FALLBACK_VERSION="1.0.6"
+  ADDON_FALLBACK_VERSION="1.0.7"
   ADDON_VERSION="$ADDON_FALLBACK_VERSION"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
-  ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
-  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.6_kindlehf.kpkg"
   ADDON_INDEX="$INTERNAL/.dropbox-uploader-repository-index.json"
   ADDON_INDEX_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/manifest.json"
 
-  # Resolve version from the live index because this updater process may be older than the core package it just installed.
+  if ! policy_has "catalogue-package" "$ADDON_ID"; then
+    say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
+    return 0
+  fi
+
+  # Resolve the current indexed version because this updater process may still
+  # be the pre-upgrade script after the core package has been upgraded.
   rm -f "$ADDON_INDEX"
   if curl -fLsS --connect-timeout 10 --max-time 30 "$ADDON_INDEX_URL" -o "$ADDON_INDEX"; then
     REMOTE_ADDON_URL="$(awk '
@@ -246,27 +253,22 @@ install_dropbox_uploader() {
     ' "$ADDON_INDEX")"
     case "$REMOTE_ADDON_URL" in
       https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/*/dropbox-test-uploader_*_kindlehf.kpkg)
-        ADDON_URL="$REMOTE_ADDON_URL"
-        ADDON_VERSION="$(printf '%s\n' "$ADDON_URL" | awk -F 'dropbox-test-uploader_|_kindlehf' '{print $2}')"
+        ADDON_VERSION="$(printf '%s\\n' "$REMOTE_ADDON_URL" | awk -F 'dropbox-test-uploader_|_kindlehf' '{print $2}')"
         if [ -z "$ADDON_VERSION" ]; then
-          ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_${ADDON_FALLBACK_VERSION}_kindlehf.kpkg"
           ADDON_VERSION="$ADDON_FALLBACK_VERSION"
-          say "WARNING: Could not parse add-on version from index; using fallback $ADDON_VERSION."
+          say "WARNING: Could not parse the indexed Dropbox version; using fallback $ADDON_VERSION."
         else
-          say "Dropbox add-on version resolved from live repository index: $ADDON_VERSION."
+          say "Dropbox add-on version resolved from the current KPM repository index: $ADDON_VERSION."
         fi
         ;;
-      *) say "WARNING: Could not resolve Dropbox add-on from index; using fallback $ADDON_FALLBACK_VERSION." ;;
+      *)
+        say "WARNING: Could not resolve the Dropbox artifact URL from the repository index; using fallback $ADDON_VERSION."
+        ;;
     esac
   else
-    say "WARNING: Could not refresh Dropbox repository index; using fallback $ADDON_FALLBACK_VERSION."
+    say "WARNING: Could not refresh the Dropbox repository index; using fallback $ADDON_VERSION."
   fi
   rm -f "$ADDON_INDEX"
-
-  if ! policy_has "catalogue-package" "$ADDON_ID"; then
-    say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
-    return 0
-  fi
 
   if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
     CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
@@ -276,45 +278,17 @@ install_dropbox_uploader() {
     fi
   fi
 
-  if ! command -v curl >/dev/null 2>&1 || ! command -v gzip >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
-    say "ERROR: curl, gzip, and tar are required to install Dropbox Test Uploader."
-    return 1
-  fi
-
-  ADDON_TEMP="$ADDON_CACHE.tmp.$$"
-  rm -f "$ADDON_TEMP"
-  say "Downloading Dropbox Test Uploader $ADDON_VERSION..."
-  if ! curl -fLsS --connect-timeout 15 --max-time 180 "$ADDON_URL" -o "$ADDON_TEMP"; then
-    rm -f "$ADDON_TEMP"
-    say "ERROR: Dropbox Test Uploader download failed."
-    return 1
-  fi
-  if ! gzip -t "$ADDON_TEMP" 2>/dev/null ||
-     ! tar -tzf "$ADDON_TEMP" 2>/dev/null | grep -qx 'manifest.json' ||
-     ! tar -xOzf "$ADDON_TEMP" manifest.json 2>/dev/null | grep -Fq '"id": "dropbox-test-uploader"'; then
-    rm -f "$ADDON_TEMP"
-    say "ERROR: Downloaded Dropbox package failed archive or package-ID validation."
-    return 1
-  fi
-  if ! mv -f "$ADDON_TEMP" "$ADDON_CACHE"; then
-    rm -f "$ADDON_TEMP"
-    say "ERROR: Could not stage Dropbox package in the private tools directory."
-    return 1
-  fi
-
-  say "Installing Dropbox Test Uploader through KPM as a separate package..."
-  if run_and_show "$KPM" -y install "file://$ADDON_CACHE"; then
-    rm -f "$ADDON_CACHE"
+  say "Installing Dropbox Test Uploader $ADDON_VERSION from the configured KPM repository..."
+  say "Using the repository package ID '$ADDON_ID'; detailed KPM dependency diagnostics follow."
+  if run_and_show "$KPM" -d -y install "$ADDON_ID"; then
     say "SUCCESS — Dropbox Test Uploader $ADDON_VERSION installed through KPM."
     return 0
   else
     RC=$?
-    rm -f "$ADDON_CACHE"
-    say "ERROR — Dropbox Test Uploader installation failed (exit code $RC)."
+    say "ERROR — Dropbox Test Uploader installation failed (exit code $RC); see dependency diagnostics above."
     return "$RC"
   fi
 }
-
 say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
