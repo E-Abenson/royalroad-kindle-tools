@@ -46,7 +46,7 @@ quick() {
 say "KPP CONSOLIDATED RUNTIME DIAGNOSTIC"
 say "Collector: KPP-CONSOLIDATED-COLLECTION-V1"
 say "Generated: $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
-say "Purpose: one compact runtime snapshot for offline analysis of the KPP browser process and its possible page-rendering host."
+say "Purpose: one compact runtime snapshot for offline analysis of the KPP browser process, including a read-only check for KPP Mods native-extension prerequisites."
 say ""
 say "COLLECTION METHOD"
 say "- Reads selected /proc process metadata and library mapping paths, X11 window metadata, local X11 socket ownership, tool availability, and metadata for a short list of KPP application files."
@@ -57,7 +57,7 @@ say ""
 say "PRIVACY BOUNDARY"
 say "- Does not read /proc/PID/cmdline, /proc/PID/environ, /proc/PID/mem, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript values, or page text."
 say "- Does not send LIPC requests, browser actions, JavaScript, keyboard/mouse input, or network requests."
-say "- Does not change KPP, navigate, reload, or modify installed application files."
+say "- Does not install or enable KPP Mods, change KPP configuration, restart processes, navigate, or modify installed application files."
 say "- The report contains process IDs, process names, executable paths, selected library paths, window IDs/classes, local X11 socket metadata, and software/tool availability only."
 say ""
 
@@ -199,6 +199,7 @@ for MAPS in /proc/[0-9]*/maps; do
 done
 say "Relevant processes reported: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mapped: $WEBKIT_COUNT"
+say "KPP Mods native-probe prerequisite: $NATIVE_PROBE_PREREQUISITE"
 say ""
 
 report_pid() {
@@ -480,7 +481,78 @@ else
 fi
 say ""
 
-say "10. SUMMARY AND INTERPRETATION"
+say "10. NATIVE WEBVIEW PROBE PREREQUISITES"
+say "This read-only check determines whether KPP Mods can host the next native WebView probe."
+say "It does not install or enable packages, change KPP configuration, or restart any Kindle process."
+SDK_ROOT="/mnt/us/.eink-sdk"
+SDK_ENV="/var/local/kindle-opkg/env"
+SDK_ROOT_STATE="absent"
+SDK_ENV_STATE="absent"
+KPPMODS_LIB_STATE="absent"
+KPPMODS_CONFIG_STATE="absent"
+KPPMODS_RUNTIME_STATE="absent"
+[ -d "$SDK_ROOT" ] && SDK_ROOT_STATE="present"
+[ -s "$SDK_ENV" ] && SDK_ENV_STATE="present"
+[ -d "$SDK_ROOT/usr/lib/kppmods" ] && KPPMODS_LIB_STATE="present"
+[ -d "$SDK_ROOT/var/lib/kppmods" ] && KPPMODS_CONFIG_STATE="present"
+[ -d /var/run/kppmods ] && KPPMODS_RUNTIME_STATE="present"
+say "EINK_SDK_ROOT=$SDK_ROOT_STATE ($SDK_ROOT)"
+say "EINK_SDK_ENV_FILE=$SDK_ENV_STATE ($SDK_ENV)"
+say "KPPMODS_LIBRARY_TREE=$KPPMODS_LIB_STATE"
+say "KPPMODS_CONFIG_TREE=$KPPMODS_CONFIG_STATE"
+say "KPPMODS_RUNTIME_DIRECTORY=$KPPMODS_RUNTIME_STATE"
+
+KPPMOD_CLI="$(command -v kppmod 2>/dev/null)"
+if [ -z "$KPPMOD_CLI" ]; then
+  for CANDIDATE in /var/run/eink-sdk/usr/bin/kppmod /mnt/us/.eink-sdk/usr/bin/kppmod; do
+    if [ -x "$CANDIDATE" ]; then KPPMOD_CLI="$CANDIDATE"; break; fi
+  done
+fi
+KPPMODS_START=""
+for CANDIDATE in "$(command -v kppmods-start 2>/dev/null)" /var/run/eink-sdk/usr/bin/kppmods-start /mnt/us/.eink-sdk/usr/bin/kppmods-start; do
+  if [ -n "$CANDIDATE" ] && [ -x "$CANDIDATE" ]; then KPPMODS_START="$CANDIDATE"; break; fi
+done
+[ -n "$KPPMOD_CLI" ] || KPPMOD_CLI="unavailable"
+[ -n "$KPPMODS_START" ] || KPPMODS_START="unavailable"
+say "KPPMOD_CLI=$KPPMOD_CLI"
+say "KPPMODS_START_COMMAND=$KPPMODS_START"
+
+KPPMODS_INIT_STATUS="unavailable"
+if command -v initctl >/dev/null 2>&1; then
+  INIT_STATUS="$(quick initctl status kppmods 2>&1)"
+  [ -n "$INIT_STATUS" ] && KPPMODS_INIT_STATUS="$(printf '%s' "$INIT_STATUS" | tr '\n' ' ' | sed 's/[[:space:]][[:space:]]*/ /g')"
+fi
+say "KPPMODS_UPSTART_STATUS=$KPPMODS_INIT_STATUS"
+
+if [ "$KPPMOD_CLI" != "unavailable" ]; then
+  HEALTH_OUTPUT="$(quick "$KPPMOD_CLI" --request health </dev/null 2>&1)"
+  if [ -n "$HEALTH_OUTPUT" ]; then
+    printf '%s\n' "$HEALTH_OUTPUT" | sed -n '1,6p' | while IFS= read -r LINE; do
+      say "KPPMODS_HEALTH $LINE"
+    done
+  else
+    say "KPPMODS_HEALTH no response"
+  fi
+else
+  say "KPPMODS_HEALTH skipped (kppmod command unavailable)"
+fi
+
+NATIVE_PROBE_PREREQUISITE="missing"
+if [ "$SDK_ROOT_STATE" = "present" ] &&
+   [ "$SDK_ENV_STATE" = "present" ] &&
+   [ "$KPPMODS_LIB_STATE" = "present" ] &&
+   [ "$KPPMOD_CLI" != "unavailable" ]; then
+  NATIVE_PROBE_PREREQUISITE="ready"
+fi
+say "NATIVE_PROBE_PREREQUISITE=$NATIVE_PROBE_PREREQUISITE"
+if [ "$NATIVE_PROBE_PREREQUISITE" = "ready" ]; then
+  say "Interpretation: KPP Mods files are present; the next test can be packaged as a disabled-by-default native extension."
+else
+  say "Interpretation: KPP Mods/eink-sdk prerequisites are incomplete; no native plugin was loaded or installed."
+fi
+say ""
+
+say "11. SUMMARY AND INTERPRETATION"
 say "Relevant processes: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mappings: $WEBKIT_COUNT"
 if [ -n "$BEST_OWNER_PID" ]; then
