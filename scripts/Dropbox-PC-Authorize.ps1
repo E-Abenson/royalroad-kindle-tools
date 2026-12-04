@@ -388,7 +388,7 @@ try {
     if ($transferCompleted) {
         Write-Host ''
         Write-Host 'PC authorization and local transfer are complete.' -ForegroundColor Green
-        Write-Host 'Now run Documents/Dropbox-Setup.sh on the Kindle to import the downloaded file.'
+        Write-Host 'Now run the private importer at Documents/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh to import the downloaded file.'
     }
 }
 catch {
