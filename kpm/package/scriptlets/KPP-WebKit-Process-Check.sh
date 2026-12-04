@@ -231,6 +231,10 @@ say "6. X11 WINDOW MANAGER PROPERTIES"
 say "Only window IDs, active-window state, _NET_WM_PID, and WM_CLASS are read. Window titles are never requested."
 X_DISPLAY="$DISPLAY"
 [ -n "$X_DISPLAY" ] || X_DISPLAY=":0"
+if [ -z "$DISPLAY" ]; then
+  DISPLAY="$X_DISPLAY"
+  export DISPLAY
+fi
 XPROP="$(command -v xprop 2>/dev/null)"
 ACTIVE_WINDOW_ID="unavailable"
 BEST_OWNER_PID=""
