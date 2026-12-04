@@ -31,8 +31,6 @@ The report is deliberately compact and is uploaded automatically to the configur
 
 The substantive native and Hermes analysis remains off-device. The existing **128-ELF native export** and **KPPMainApp Hermes bundle** already supplied in the Library are to be reused; there is no reason to export or analyse them again on the Kindle. The full native export ZIP from 24 November is also already present. The consolidated report adds the live runtime facts that the static archives did not contain, but cannot guarantee that a supported page-text API exists.
 
-
-
 The next native test depends on KPP Mods because it provides a documented in-process native-module loader for KPPMainApp. KPP Mods itself requires the eink-sdk/opkg runtime and root installation; it is not included in this repository's current KPM packages. The existing KPP-WebKit-Process-Check run now reports whether those prerequisites are already present. That check is read-only: it does not install KPP Mods, enable a plugin, or restart KPP. If the prerequisites are missing, the report will make that blocker explicit rather than attempting an unsafe bootstrap.
 
 ## USB overlay
