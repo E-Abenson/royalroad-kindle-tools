@@ -3,7 +3,7 @@
 # Persistent diagnostics are written to Documents/Dropbox-Setup.log.
 set -eu
 
-SCRIPT_VERSION="1.0.6"
+SCRIPT_VERSION="1.0.8"
 DOCS="/mnt/us/documents"
 LOG=""
 
@@ -33,7 +33,8 @@ CONF="$INTERNAL/dropbox-uploader.conf"
 AUTH_STATE="$INTERNAL/.dropbox-oauth-state"
 AUTH_RESULT="$INTERNAL/.dropbox-oauth-result"
 WEBROOT="$INTERNAL/.dropbox-oauth-web"
-HTTPD_LOG="$INTERNAL/.dropbox-httpd-startup.log"
+LISTENER_LOG="$INTERNAL/.dropbox-netcat-startup.log"
+CURL_OUTPUT="$INTERNAL/.dropbox-local-curl-output"
 CURL_ERROR="$INTERNAL/.dropbox-local-curl-error"
 PROBE_TMP="$INTERNAL/.dropbox-lipc-probe"
 LIPC_READ_TMP="$INTERNAL/.dropbox-lipc-read"
@@ -76,7 +77,7 @@ cleanup() {
             log "Local HTTP server pid=$SERVER_PID was already stopped"
         fi
     fi
-    rm -f "$AUTH_STATE" "$AUTH_RESULT" "$HTTPD_LOG" "$CURL_ERROR" "$PROBE_TMP" "$LIPC_READ_TMP"
+    rm -f "$AUTH_STATE" "$AUTH_RESULT" "$LISTENER_LOG" "$CURL_ERROR" "$CURL_OUTPUT" "$PROBE_TMP" "$LIPC_READ_TMP"
     rm -rf "$WEBROOT"
     log "Temporary OAuth state and web files removed; diagnostic log retained at $LOG"
     return "$EXIT_CODE"
@@ -106,7 +107,7 @@ log "LIPC service target: $LIPC_SERVICE property=insertBookmark"
 mkdir -p "$INTERNAL" || say_error "Could not create the private setup folder."
 chmod 700 "$INTERNAL" 2>/dev/null || true
 
-for CMD in curl openssl busybox lipc-set-prop; do
+for CMD in curl openssl lipc-set-prop; do
     if command -v "$CMD" >/dev/null 2>&1; then
         log "Required command present: $CMD ($(command -v "$CMD"))"
     else
@@ -170,11 +171,115 @@ a{display:block;padding:1em;margin:1.5em 0;background:#1769aa;color:white;text-a
 EOF_HTML
 [ -s "$WEBROOT/index.html" ] || say_error "The local authorization page was not created."
 chmod 600 "$WEBROOT/index.html" || say_error "Could not set authorization page permissions."
+log "Authorization page # The Kindle firmware's BusyBox build does not include its httpd applet.
+# Use the system netcat listener instead; -e runs this small HTTP request
+# handler for each browser connection. The listener binds to loopback when
+# the installed netcat supports -s, and is stopped by the EXIT trap.
+NC_MODE=""
+NC_PATH=""
+NC_HELP=""
+
+if command -v nc >/dev/null 2>&1; then
+    NC_MODE="external"
+    NC_PATH="$(command -v nc)"
+    NC_HELP="$("$NC_PATH" -h 2>&1 || true)"
+fi
+
+case "$NC_HELP" in
+    *"-e PROG"*|*"-e CMD"*|*"-e COMMAND"*|*"-e <prog>"*) ;;
+    *)
+        if command -v busybox >/dev/null 2>&1; then
+            BUSYBOX_HELP="$(busybox nc --help 2>&1 || true)"
+            case "$BUSYBOX_HELP" in
+                *"-e PROG"*|*"-e CMD"*|*"-e COMMAND"*|*"-e <prog>"*)
+                    NC_MODE="busybox"
+                    NC_PATH="$(command -v busybox)"
+                    NC_HELP="$BUSYBOX_HELP"
+                    ;;
+            esac
+        fi
+        ;;
+esac
+
+[ -n "$NC_MODE" ] || say_error "The Kindle has no netcat listener with -e support; BusyBox httpd is not available either."
+case "$NC_HELP" in
+    *"-l"*) ;;
+    *) say_error "The available netcat command does not support listen mode (-l)." ;;
+esac
+case "$NC_HELP" in
+    *"-p"*) ;;
+    *) say_error "The available netcat command does not support a listening port (-p)." ;;
+esac
+
+NC_HAS_KEEP="no"
+NC_HAS_SOURCE="no"
+case "$NC_HELP" in *"-k"*) NC_HAS_KEEP="yes" ;; esac
+case "$NC_HELP" in *"-s"*) NC_HAS_SOURCE="yes" ;; esac
+
+run_nc() {
+    if [ "$NC_MODE" = "busybox" ]; then
+        "$NC_PATH" nc "$@"
+    else
+        "$NC_PATH" "$@"
+    fi
+}
+
+log "Netcat listener selected: mode=$NC_MODE executable=$NC_PATH keep_listening=$NC_HAS_KEEP loopback_bind=$NC_HAS_SOURCE."
+if [ "$NC_HAS_SOURCE" = "no" ]; then
+    log "WARNING: this netcat build has no -s source-address option; the short-lived callback listener may bind to all interfaces."
+fi
+
+log "Generating OAuth PKCE values (values intentionally omitted from log)."
+STATE="$(openssl rand -hex 16)" || say_error "Could not generate authorization state."
+VERIFIER="$(openssl rand -hex 32)" || say_error "Could not generate PKCE verifier."
+CHALLENGE="$(printf '%s' "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\r\n')"
+[ -n "$CHALLENGE" ] || say_error "Could not generate PKCE challenge."
+printf '%s\n%s\n' "$STATE" "$VERIFIER" > "$AUTH_STATE" || say_error "Could not save private authorization state."
+chmod 600 "$AUTH_STATE" || say_error "Could not secure private authorization state."
+log "OAuth state and PKCE verifier created and stored with private permissions."
+
+REDIRECT_URI="http://localhost:18981/cgi-bin/callback.cgi"
+REDIRECT_ENCODED="http%3A%2F%2Flocalhost%3A18981%2Fcgi-bin%2Fcallback.cgi"
+APP_KEY="qvov9nlzw9d19u9"
+AUTH_URL="https://www.dropbox.com/oauth2/authorize?client_id=$APP_KEY&response_type=code&redirect_uri=$REDIRECT_ENCODED&token_access_type=offline&code_challenge=$CHALLENGE&code_challenge_method=S256&scope=files.content.write&state=$STATE"
+
+log "Preparing temporary local authorization page."
+rm -rf "$WEBROOT"
+mkdir -p "$WEBROOT/cgi-bin" || say_error "Could not create the temporary authorization page folder."
+chmod 700 "$WEBROOT" "$WEBROOT/cgi-bin" 2>/dev/null || true
+
+cat > "$WEBROOT/index.html" <<EOF_HTML
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect Dropbox</title>
+<style>
+body{font-family:sans-serif;margin:2em;line-height:1.5;color:#222}
+main{max-width:34em;margin:auto}
+a{display:block;padding:1em;margin:1.5em 0;background:#1769aa;color:white;text-align:center;text-decoration:none;font-weight:bold;border-radius:8px}
+.note{font-size:.9em;color:#555}
+</style>
+</head>
+<body>
+<main>
+<h2>Connect your Dropbox</h2>
+<p>Tap the button below and sign in to Dropbox. Approve the requested upload permission to finish setup.</p>
+<a href="$AUTH_URL">AUTHORIZE DROPBOX</a>
+<p class="note">This setup uses secure PKCE authorization. An App Secret is not needed. The refresh token will be stored privately on this Kindle.</p>
+<p class="note">Setup only connects your account. It does not select, scan, or upload any files.</p>
+</main>
+</body>
+</html>
+EOF_HTML
+[ -s "$WEBROOT/index.html" ] || say_error "The local authorization page was not created."
+chmod 600 "$WEBROOT/index.html" || say_error "Could not set authorization page permissions."
 log "Authorization page created; OAuth URL and PKCE values are not written to the log."
 
-cat > "$WEBROOT/cgi-bin/callback.cgi" <<'CGI'
+cat > "$WEBROOT/cgi-bin/callback.cgi" <<'CALLBACK_HANDLER'
 #!/bin/sh
-printf 'Content-Type: text/html; charset=utf-8\r\n\r\n'
+set -u
 
 APP_KEY="__APP_KEY__"
 REDIRECT_URI="__REDIRECT_URI__"
@@ -182,18 +287,78 @@ CONF="__CONF__"
 AUTH_STATE="__AUTH_STATE__"
 AUTH_RESULT="__AUTH_RESULT__"
 LOG_FILE="__LOG_FILE__"
+INDEX_FILE="__INDEX_FILE__"
+INTERNAL="__INTERNAL__"
 
 callback_log() {
     NOW="$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || printf 'time-unknown')"
     printf '[%s] CALLBACK: %s\n' "$NOW" "$*" >> "$LOG_FILE" 2>/dev/null || true
 }
 
+send_file() {
+    FILE="$1"
+    STATUS="$2"
+    CONTENT_TYPE="$3"
+    [ -s "$FILE" ] || return 1
+    LENGTH="$(wc -c < "$FILE" | tr -d '[:space:]')"
+    printf 'HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %s\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n' "$STATUS" "$CONTENT_TYPE" "$LENGTH"
+    cat "$FILE"
+}
+
+send_message_page() {
+    STATUS="$1"
+    TITLE="$2"
+    MESSAGE="$3"
+    PAGE_FILE="$INTERNAL/.dropbox-http-response-$$.html"
+    printf '<!doctype html>\n<html><head><meta charset="utf-8"><title>%s</title></head><body><h2>%s</h2><p>%s</p></body></html>\n' "$TITLE" "$TITLE" "$MESSAGE" > "$PAGE_FILE" || return 1
+    send_file "$PAGE_FILE" "$STATUS" "text/html; charset=utf-8"
+    RC="$?"
+    rm -f "$PAGE_FILE"
+    return "$RC"
+}
+
 page_error() {
     callback_log "FAILED: $1"
-    printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><title>Dropbox setup</title></head><body><h2>Dropbox was not connected</h2><p>Authorization could not be completed. Close this page and run Dropbox-Setup.sh again. See Dropbox-Setup.log for diagnostics.</p></body></html>'
-    printf '%s\n' "failed" > "$AUTH_RESULT"
+    printf '%s\n' "failed" > "$AUTH_RESULT" 2>/dev/null || true
+    send_message_page "400 Bad Request" "Dropbox was not connected" "Authorization could not be completed. Close this page and run Dropbox-Setup.sh again. See Dropbox-Setup.log for diagnostics."
     exit 0
 }
+
+# Netcat does not provide CGI environment variables. Parse the HTTP request
+# line directly, and never write its query string to the diagnostic log.
+REQUEST_LINE=""
+IFS= read -r REQUEST_LINE || exit 0
+REQUEST_METHOD="$(printf '%s\n' "$REQUEST_LINE" | awk '{print $1}')"
+REQUEST_TARGET="$(printf '%s\n' "$REQUEST_LINE" | awk '{print $2}')"
+while IFS= read -r HEADER_LINE; do
+    HEADER_LINE="$(printf '%s' "$HEADER_LINE" | tr -d '\r')"
+    [ -z "$HEADER_LINE" ] && break
+done
+
+REQUEST_PATH="${REQUEST_TARGET%%\?*}"
+QUERY_STRING=""
+case "$REQUEST_TARGET" in
+    *\?*) QUERY_STRING="${REQUEST_TARGET#*\?}" ;;
+esac
+
+if [ "$REQUEST_METHOD" != "GET" ]; then
+    send_message_page "405 Method Not Allowed" "Method not supported" "Please return to the Dropbox setup bookmark."
+    exit 0
+fi
+
+case "$REQUEST_PATH" in
+    "/")
+        callback_log "Authorization page requested."
+        send_file "$INDEX_FILE" "200 OK" "text/html; charset=utf-8"
+        exit 0
+        ;;
+    "/cgi-bin/callback.cgi")
+        ;;
+    *)
+        send_message_page "404 Not Found" "Page not found" "Return to the Dropbox setup bookmark."
+        exit 0
+        ;;
+esac
 
 get_param() {
     printf '%s\n' "$QUERY_STRING" | tr '&' '\n' | awk -F= -v wanted="$1" '$1 == wanted { sub(/^[^=]*=/, ""); print; exit }'
@@ -238,7 +403,7 @@ if TOKEN_JSON="$(curl -fsS --connect-timeout 15 --max-time 60 \
     --data-urlencode "client_id=$APP_KEY" 2>"$TOKEN_ERROR")"; then
     TOKEN_RC=0
 else
-    TOKEN_RC=$?
+    TOKEN_RC="$?"
     TOKEN_JSON=""
 fi
 if [ -s "$TOKEN_ERROR" ]; then
@@ -282,9 +447,9 @@ if ! printf '%s\n' "complete" > "$AUTH_RESULT"; then
     page_error "Could not notify the setup helper that authorization completed."
 fi
 callback_log "Setup helper notified that authorization completed."
-printf '%s\n' '<!doctype html><html><head><meta charset="utf-8"><title>Dropbox connected</title></head><body><h2>Dropbox connected successfully</h2><p>Your authorization is saved privately on this Kindle. You can close this browser page.</p></body></html>'
+send_message_page "200 OK" "Dropbox connected successfully" "Your authorization is saved privately on this Kindle. You can close this browser page."
 exit 0
-CGI
+CALLBACK_HANDLER
 
 sed \
     -e "s|__APP_KEY__|$APP_KEY|g" \
@@ -293,32 +458,68 @@ sed \
     -e "s|__AUTH_STATE__|$AUTH_STATE|g" \
     -e "s|__AUTH_RESULT__|$AUTH_RESULT|g" \
     -e "s|__LOG_FILE__|$LOG|g" \
+    -e "s|__INDEX_FILE__|$WEBROOT/index.html|g" \
+    -e "s|__INTERNAL__|$INTERNAL|g" \
     "$WEBROOT/cgi-bin/callback.cgi" > "$WEBROOT/cgi-bin/callback.cgi.tmp" || say_error "Could not prepare the OAuth callback handler."
 mv -f "$WEBROOT/cgi-bin/callback.cgi.tmp" "$WEBROOT/cgi-bin/callback.cgi" || say_error "Could not install the OAuth callback handler."
 chmod 700 "$WEBROOT/cgi-bin/callback.cgi" || say_error "Could not set callback permissions."
-log "OAuth callback handler prepared; it logs callback stages but never token/code values."
+log "Raw HTTP callback handler prepared; it parses localhost requests without BusyBox httpd and never logs OAuth codes or token values."
 
-log "Starting local HTTP server on 127.0.0.1:$PORT."
-busybox httpd -f -p "127.0.0.1:$PORT" -h "$WEBROOT" > "$HTTPD_LOG" 2>&1 &
-SERVER_PID="$!"
+log "Starting local Dropbox authorization listener on 127.0.0.1:$PORT."
+if [ "$NC_HAS_KEEP" = "yes" ]; then
+    if [ "$NC_HAS_SOURCE" = "yes" ]; then
+        run_nc -lk -s 127.0.0.1 -p "$PORT" -e "$WEBROOT/cgi-bin/callback.cgi" > "$LISTENER_LOG" 2>&1 &
+    else
+        run_nc -lk -p "$PORT" -e "$WEBROOT/cgi-bin/callback.cgi" > "$LISTENER_LOG" 2>&1 &
+    fi
+    SERVER_PID="$!"
+else
+    (
+        NC_CHILD=""
+        trap 'if [ -n "$NC_CHILD" ]; then kill "$NC_CHILD" 2>/dev/null || true; wait "$NC_CHILD" 2>/dev/null || true; fi; exit 0' HUP INT TERM
+        while :; do
+            if [ "$NC_HAS_SOURCE" = "yes" ]; then
+                run_nc -l -s 127.0.0.1 -p "$PORT" -e "$WEBROOT/cgi-bin/callback.cgi" &
+            else
+                run_nc -l -p "$PORT" -e "$WEBROOT/cgi-bin/callback.cgi" &
+            fi
+            NC_CHILD="$!"
+            if wait "$NC_CHILD"; then
+                NC_RC=0
+            else
+                NC_RC="$?"
+            fi
+            NC_CHILD=""
+            [ "$NC_RC" -eq 0 ] || sleep 1
+        done
+    ) > "$LISTENER_LOG" 2>&1 &
+    SERVER_PID="$!"
+fi
 sleep 1
 if ! kill -0 "$SERVER_PID" >/dev/null 2>&1; then
-    log "ERROR: local HTTP server process did not stay running; pid=$SERVER_PID"
-    if [ -s "$HTTPD_LOG" ]; then
-        while IFS= read -r LINE; do log "HTTPD: $LINE"; done < "$HTTPD_LOG"
+    log "ERROR: netcat listener process did not stay running; pid=$SERVER_PID"
+    if [ -s "$LISTENER_LOG" ]; then
+        while IFS= read -r LINE; do log "NETCAT: $LINE"; done < "$LISTENER_LOG"
     fi
-    say_error "Could not start the local Dropbox authorization page."
+    say_error "Could not start the local Dropbox authorization listener."
 fi
-log "Local HTTP server process is alive; pid=$SERVER_PID."
-if curl -fsS --connect-timeout 3 "$BOOKMARK_URL" -o /dev/null 2>"$CURL_ERROR"; then
-    log "Local HTTP page check succeeded for $BOOKMARK_URL."
+log "Local netcat listener process is alive; pid=$SERVER_PID."
+if curl -fsS --noproxy '*' --connect-timeout 3 --max-time 5 "$BOOKMARK_URL" -o "$CURL_OUTPUT" 2>"$CURL_ERROR" && grep -Fq "Connect your Dropbox" "$CURL_OUTPUT"; then
+    log "Local HTTP page check succeeded; returned the expected authorization page."
+    rm -f "$CURL_OUTPUT" "$CURL_ERROR"
 else
-    CURL_RC=$?
+    CURL_RC="$?"
     log "ERROR: local HTTP page check failed; curl_exit=$CURL_RC."
     if [ -s "$CURL_ERROR" ]; then
         while IFS= read -r LINE; do log "LOCAL HTTP CHECK: $LINE"; done < "$CURL_ERROR"
     fi
+    if [ -s "$LISTENER_LOG" ]; then
+        while IFS= read -r LINE; do log "NETCAT: $LINE"; done < "$LISTENER_LOG"
+    fi
     say_error "Could not start the local Dropbox authorization page."
+fi
+
+rror "Could not start the local Dropbox authorization page."
 fi
 
 log "Checking whether the Kindle Browser LIPC service is registered."
