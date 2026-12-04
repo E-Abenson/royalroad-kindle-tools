@@ -80,6 +80,6 @@ uninstall_path.chmod(0o755)
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 if manifest.get("id") != "dropbox-test-uploader":
     raise SystemExit("Unexpected Dropbox package ID")
-manifest["version"] = [1, 0, 5]
+manifest["version"] = [1, 0, 6]
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-print("Patched Dropbox add-on 1.0.5: persistent redacted setup diagnostics; native LIPC bookmark request; one visible setup launcher; upload helpers are hidden.")
+print("Patched Dropbox add-on 1.0.6: startup-safe persistent diagnostics; native LIPC bookmark request; one visible setup launcher; upload helpers are hidden.")

@@ -3,9 +3,31 @@
 # Persistent diagnostics are written to Documents/Dropbox-Setup.log.
 set -eu
 
-SCRIPT_VERSION="1.0.5"
+SCRIPT_VERSION="1.0.6"
 DOCS="/mnt/us/documents"
-LOG="$DOCS/Dropbox-Setup.log"
+LOG=""
+
+# Open the log before doing any setup work; use one fallback path if needed.
+for LOG_CANDIDATE in "$DOCS/Dropbox-Setup.log" "/mnt/us/Dropbox-Setup.log" "/tmp/Dropbox-Setup.log"; do
+    if (umask 077; : > "$LOG_CANDIDATE") 2>/dev/null; then
+        LOG="$LOG_CANDIDATE"
+        break
+    fi
+done
+if [ -z "$LOG" ]; then
+    printf '%s\n' "Dropbox setup could not create a diagnostic log in Documents, /mnt/us, or /tmp."
+    exit 1
+fi
+log() {
+    LOG_NOW="$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || printf 'time-unknown')"
+    printf '[%s] %s\n' "$LOG_NOW" "$*" >> "$LOG" 2>/dev/null || true
+}
+log "============================================================"
+log "Dropbox setup diagnostics starting; helper_version=$SCRIPT_VERSION"
+log "Launcher path: $0"
+log "Device time: $(date 2>/dev/null || printf 'unavailable')"
+log "Diagnostic log path: $LOG"
+
 INTERNAL="$DOCS/.royalroadtools"
 CONF="$INTERNAL/dropbox-uploader.conf"
 AUTH_STATE="$INTERNAL/.dropbox-oauth-state"
@@ -30,11 +52,6 @@ mkdir -p "$DOCS" 2>/dev/null || {
     exit 1
 }
 chmod 600 "$LOG" 2>/dev/null || true
-
-log() {
-    LOG_NOW="$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || printf 'time-unknown')"
-    printf '[%s] %s\n' "$LOG_NOW" "$*" >> "$LOG" 2>/dev/null || true
-}
 
 screen_message() {
     if command -v eips >/dev/null 2>&1; then
@@ -77,7 +94,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 log "============================================================"
-log "Dropbox setup diagnostics started; helper_version=$SCRIPT_VERSION"
+log "Dropbox setup initialization complete."
 log "Device time: $(date 2>/dev/null || printf 'unavailable')"
 if [ -r /etc/prettyversion.txt ]; then
     DEVICE_VERSION="$(cat /etc/prettyversion.txt 2>/dev/null | tr '\r\n' '  ')"
@@ -394,7 +411,7 @@ fi
 screen_message "Dropbox bookmark request sent" "See Dropbox-Setup.log if missing"
 printf '%s\n' "Bookmark request sent to Kindle Browser: $BOOKMARK_TITLE ($BOOKMARK_URL)"
 printf '%s\n' "The helper cannot confirm that the bookmark appeared in the Browser UI."
-printf '%s\n' "Diagnostics are saved at Documents/Dropbox-Setup.log."
+printf '%s\n' "Diagnostics are saved at $LOG."
 printf '%s\n' "Open Web Browser > Bookmarks and look for '$BOOKMARK_TITLE'."
 printf '%s\n' "Setup will wait up to 10 minutes for Dropbox authorization."
 

@@ -221,11 +221,47 @@ say ""
 # so an unavailable repository-index entry cannot break the core upgrade.
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
-  ADDON_VERSION="1.0.4"
+  ADDON_FALLBACK_VERSION="1.0.6"
+  ADDON_VERSION="$ADDON_FALLBACK_VERSION"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
   ADDON_CACHE="$INTERNAL/$ADDON_ID.kpkg"
-  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.4_kindlehf.kpkg"
+  ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_1.0.6_kindlehf.kpkg"
+  ADDON_INDEX="$INTERNAL/.dropbox-uploader-repository-index.json"
+  ADDON_INDEX_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/manifest.json"
+
+  # Resolve version from the live index because this updater process may be older than the core package it just installed.
+  rm -f "$ADDON_INDEX"
+  if curl -fLsS --connect-timeout 10 --max-time 30 "$ADDON_INDEX_URL" -o "$ADDON_INDEX"; then
+    REMOTE_ADDON_URL="$(awk '
+      /"dropbox-test-uploader"[[:space:]]*:/ { in_addon=1; next }
+      in_addon && /"rav-zvi-usb-overlay-fix"[[:space:]]*:/ { exit }
+      in_addon && /"url"[[:space:]]*:/ && /dropbox-test-uploader_[0-9][0-9.]*_kindlehf[.]kpkg/ {
+        line=$0
+        sub(/^[[:space:]]*"url"[[:space:]]*:[[:space:]]*"/, "", line)
+        sub(/".*$/, "", line)
+        print line
+        exit
+      }
+    ' "$ADDON_INDEX")"
+    case "$REMOTE_ADDON_URL" in
+      https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/*/dropbox-test-uploader_*_kindlehf.kpkg)
+        ADDON_URL="$REMOTE_ADDON_URL"
+        ADDON_VERSION="$(printf '%s\n' "$ADDON_URL" | awk -F 'dropbox-test-uploader_|_kindlehf' '{print $2}')"
+        if [ -z "$ADDON_VERSION" ]; then
+          ADDON_URL="https://github.com/E-Abenson/royalroad-kindle-tools/releases/latest/download/dropbox-test-uploader_${ADDON_FALLBACK_VERSION}_kindlehf.kpkg"
+          ADDON_VERSION="$ADDON_FALLBACK_VERSION"
+          say "WARNING: Could not parse add-on version from index; using fallback $ADDON_VERSION."
+        else
+          say "Dropbox add-on version resolved from live repository index: $ADDON_VERSION."
+        fi
+        ;;
+      *) say "WARNING: Could not resolve Dropbox add-on from index; using fallback $ADDON_FALLBACK_VERSION." ;;
+    esac
+  else
+    say "WARNING: Could not refresh Dropbox repository index; using fallback $ADDON_FALLBACK_VERSION."
+  fi
+  rm -f "$ADDON_INDEX"
 
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
     say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
