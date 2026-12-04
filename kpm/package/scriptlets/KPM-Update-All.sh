@@ -53,7 +53,7 @@ cleanup_retired_files() {
       if [ -L "$INTERNAL" ] || [ -L "$PRIVATE_DROPBOX" ] || ! mkdir -p "$PRIVATE_DROPBOX"; then
         FAILED=$((FAILED + 1))
       else
-        TEMP_SETUP="$PRIVATE_DROPBOX/.Dropbox-Setup.sh.move.$"
+        TEMP_SETUP="$PRIVATE_DROPBOX/.Dropbox-Setup.sh.move.tmp"
         if sed 's#LOG="$DOCS/Dropbox-Setup.log"#LOG="$INTERNAL/dropbox-setup.log"#; s#See Dropbox-Setup.log#See private setup log#; s#cannot create Documents/Dropbox-Setup.log.#cannot create its private setup log.#' "$DOCS/Dropbox-Setup.sh" > "$TEMP_SETUP" &&
           chmod 700 "$TEMP_SETUP" &&
           mv "$TEMP_SETUP" "$PRIVATE_DROPBOX/Dropbox-Setup.sh"; then
@@ -323,14 +323,14 @@ install_dropbox_uploader() {
     fi
   fi
 
-  say "Installing Dropbox Test Uploader $ADDON_VERSION from the configured KPM repository..."
+  say "Installing Dropbox Private Upload Support $ADDON_VERSION from the configured KPM repository..."
   say "Using the repository package ID '$ADDON_ID'; detailed KPM dependency diagnostics follow."
   if run_and_show "$KPM" -d -y install "$ADDON_ID"; then
     say "SUCCESS — Dropbox Test Uploader $ADDON_VERSION installed through KPM."
     return 0
   else
     RC=$?
-    say "ERROR — Dropbox Test Uploader installation failed (exit code $RC); see dependency diagnostics above."
+    say "ERROR — Private Dropbox Upload Support installation failed (exit code $RC); see dependency diagnostics above."
     return "$RC"
   fi
 }
