@@ -46,6 +46,9 @@ cleanup_retired_files() {
   # shared deployment policy below. Preserve the WebKit process-check utility,
   # books, EPUBs, unrelated bookmarks, and browser data.
   remove_names \
+    Dropbox-Setup.sh Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
+    Dropbox-Test-Upload.log dropbox-test-upload.log Dropbox-Test-Upload.txt dropbox-test-upload.txt \
+    dropbox-uploader.txt dropbox-uploader.conf \
     RR-JS-Smoke-Test.sh RR-JS-Smoke-Test.log RR-JS-Smoke-Test-upload-url.txt \
     RR-LIPC-Metadata-Check.sh RR-LIPC-Metadata-Check.log RR-Upload-Diagnostic.sh RR-Upload-Diagnostic.log \
     RR-KPP-Bundle-Scan.sh RR-KPP-Bundle-Scan.log RR-KPP-Bundle-Scan-upload-url.txt \
@@ -65,7 +68,7 @@ cleanup_retired_files() {
 
   # Generated test/status patterns only; no recursive sweep of Documents.
   remove_patterns \
-    RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
+    RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt Dropbox-Test-Upload* dropbox-test-upload* .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
     .KindleBatchPrepareFix-status.* .RR-JS-Smoke-Test-upload-*.txt .RR-JS-Smoke-Test-response-*.txt \
     .RR-JS-Smoke-Test-headers-*.txt .RR-KPP-Bundle-Scan-upload-*.txt .RR-KPP-Bundle-Scan-response-*.txt \
     .RR-KPP-Bundle-Scan-headers-*.txt .RR-KPP-Interface-Inspector-* .KPM-Update-All-status.* \
@@ -223,7 +226,7 @@ say ""
 install_dropbox_uploader() {
   ADDON_ID="dropbox-test-uploader"
   ADDON_REPO_ID="e-abenson"
-  ADDON_FALLBACK_VERSION="1.0.11"
+  ADDON_FALLBACK_VERSION="1.0.12"
   ADDON_VERSION="$ADDON_FALLBACK_VERSION"
   ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
   ADDON_MANIFEST="$ADDON_DIR/manifest.json"
@@ -231,7 +234,7 @@ install_dropbox_uploader() {
   ADDON_INDEX_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/manifest.json"
 
   if ! policy_has "catalogue-package" "$ADDON_ID"; then
-    say "Dropbox Test Uploader is not enabled in deployment-policy.tsv; skipping."
+    say "Dropbox Private Upload Support is not enabled in deployment-policy.tsv; skipping."
     return 0
   fi
 
