@@ -65,7 +65,7 @@ jobs:
 
           def git_blob(path, expected):
               data = path.read_bytes()
-              actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
               assert actual == expected, (path.name, actual, expected)
               return data
 
@@ -76,8 +76,8 @@ jobs:
           text = packages.decode("utf-8")
 
           def stanza(name):
-              for block in text.split("\\n\\n"):
-                  if block.startswith("Package: " + name + "\\n"):
+              for block in text.split("\n\n"):
+                  if block.startswith("Package: " + name + "\n"):
                       return dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
               raise AssertionError("Missing package stanza: " + name)
 
