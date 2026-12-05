@@ -1,11 +1,14 @@
 # Royal Road Kindle Tools — KPM package
 
-This package installs two user-facing launchers in Documents: **KPM-Update-All** for maintenance and **KPP-WebKit-Process-Check** for the next read-only browser investigation. It also maintains a private version-report helper, the private Dropbox automatic-upload support, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
+This package installs the maintenance and diagnostic launchers in Documents, plus a one-time **Install-KPP-Mods** setup launcher until the upstream SDK and KPP Mods packages are installed. It also maintains a private version-report helper, the private Dropbox automatic-upload support, the KPM-managed ScreenLockPin plugin, and the separate manual Dropbox KOReader file-browser plugin.
 
 ## Installed launchers
 
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
 - **KPP-WebKit-Process-Check** — read-only process/WebKit and X11 window-owner check, with automatic Dropbox report upload.
+- **Install-KPP-Mods** — one-time, explicit setup of the upstream eInk SDK/opkg base and upstream `kppmods` package. It removes its own Documents icon after success and is not re-created by later KPM updates.
+
+The setup launcher downloads and runs the official eInk SDK bootstrap, then installs `kppmods` from the upstream KindleHF package feed. It writes a private log at `Documents/.royalroadtools/kppmods-setup.log`. It does **not** activate KPP Mods. The upstream package adds its own **KPP Mods** scriptlet; tapping that scriptlet is a separate action because activation restarts KPP and clears navigation history. Save any open Kindle activity before choosing to activate it. The existing KPP Mods installation is not removed by uninstalling Royal Road Kindle Tools.
 
 The KPP native bridge exporter, Hermes bundle exporter, and USB screen inspector are retired. Their launchers and known output files are removed from existing installations. The Rav Zvi USB Overlay Fix remains a separate optional KPM package; the core package does not install or reapply it.
 
