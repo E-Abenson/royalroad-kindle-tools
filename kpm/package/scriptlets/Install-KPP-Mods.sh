@@ -9,7 +9,7 @@ INTERNAL="$DOCS/.royalroadtools"
 LOG="$INTERNAL/kppmods-setup.log"
 SDK_ROOT=/mnt/us/.eink-sdk
 SDK_ENV="$SDK_ROOT/control/env"
-INSTALLER_URL=https://katadelos.github.io/eink-opkg-beta/install.sh
+INSTALLER_URL=https://raw.githubusercontent.com/katadelos/eink-opkg-beta/e52f40d2e27587bba1ae8efce15e8c54025759a7/install.sh
 SELF="$DOCS/Install-KPP-Mods.sh"
 MARKER="$INTERNAL/kppmods-setup-complete"
 
