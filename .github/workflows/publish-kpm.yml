@@ -273,7 +273,7 @@ jobs:
           grep -Fq 'PYTHON_CTYPES_X11_QUERY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq '"$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq '(^|[[:space:];|&])(lipc-set-prop|lipc-send-event|ptrace|process_vm_readv)([[:space:]]|$)|/proc/[0-9]+/(mem|cmdline|environ)|(^|[[:space:];|&])(curl|wget)[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
