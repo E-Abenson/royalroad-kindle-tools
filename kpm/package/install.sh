@@ -17,7 +17,14 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
 say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
-  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$$"
+  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$(date +%s)"
+  # The KPP Mods installer is one-shot: after success it removes its Documents icon.
+  # Keep it from being re-created by later KPM Update All runs.
+  if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
+    rm -f "$DEST"
+    say "KPP Mods setup already completed; not reinstalling its one-time launcher."
+    return 0
+  fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     say "Already current; leaving unchanged: $(basename "$DEST")"
     return 0
@@ -333,7 +340,7 @@ while IFS='|' read -r ACTION ITEM; do
 done < "$POLICY"
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
-say "Deployment policy applied: KPM Update All and KPP WebKit Process Check are the only Documents launchers."
+say "Deployment policy applied: maintenance, diagnostic, and one-time KPP Mods setup launchers are managed."
 say "The native exporter, Hermes exporter and USB screen inspector are retired and removed."
 say "The existing Rav Zvi USB overlay remains separate and is not installed or reapplied by the core package."
 
@@ -365,7 +372,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: KPM Update All and KPP WebKit Process Check."
+say "Manual launchers installed: KPM Update All, KPP WebKit Process Check, and the one-time KPP Mods setup launcher (until setup succeeds)."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."

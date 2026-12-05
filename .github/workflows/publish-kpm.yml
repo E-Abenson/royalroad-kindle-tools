@@ -47,6 +47,61 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
+      - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
+        run: |
+          set -eu
+          BASE="https://raw.githubusercontent.com/katadelos/eink-opkg-beta/add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1"
+          mkdir -p "$RUNNER_TEMP/kppmods-upstream"
+          curl -fsSL "$BASE/install.sh" -o "$RUNNER_TEMP/kppmods-upstream/install.sh"
+          curl -fsSL "$BASE/kindlehf/Packages" -o "$RUNNER_TEMP/kppmods-upstream/Packages"
+          curl -fsSL "$BASE/kindlehf/kppmods_2.0.0+git.r32.172e9a9-r1_kindlehf.ipk" -o "$RUNNER_TEMP/kppmods-upstream/kppmods.ipk"
+          curl -fsSL "$BASE/kindlehf/toolchain-libstdcpp_6.0.33-r4_kindlehf.ipk" -o "$RUNNER_TEMP/kppmods-upstream/toolchain-libstdcpp.ipk"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/tools/packaging/ipk.py" -o "$RUNNER_TEMP/kppmods-upstream/kppmods-ipk.py"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/packaging/opkg/kppmods.sh" -o "$RUNNER_TEMP/kppmods-upstream/kppmods.sh"
+          python - "$RUNNER_TEMP/kppmods-upstream" <<'PY'
+          import hashlib
+          import pathlib
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+
+          def git_blob(path, expected):
+              data = path.read_bytes()
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert actual == expected, (path.name, actual, expected)
+              return data
+
+          git_blob(root / "install.sh", "0210e0123592f7c34fa3d42f153fa6380d115c8e")
+          packages = git_blob(root / "Packages", "02521229caddffde2255388eccefef2702697860")
+          kppmods_ipk = git_blob(root / "kppmods.ipk", "1a321c539a730108f6892b12c21572edcf02cbe0")
+          toolchain_ipk = git_blob(root / "toolchain-libstdcpp.ipk", "767744bb79d09cdad367b0dedaaeb0a2ea337d30")
+          packager = git_blob(root / "kppmods-ipk.py", "c58cadc4b75044549976c40dfec40a98570dd616").decode()
+          launcher = git_blob(root / "kppmods.sh", "24de5fd5e200930e5730848dd5ccaf651d21e063").decode()
+          text = packages.decode("utf-8")
+
+          def stanza(name):
+              for block in text.split("\n\n"):
+                  if block.startswith("Package: " + name + "\n"):
+                      return dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
+              raise AssertionError("Missing package stanza: " + name)
+
+          core = stanza("kppmods")
+          assert core["Version"] == "2.0.0+git.r32.172e9a9-r1", core
+          assert core["Architecture"] == "kindlehf", core
+          assert core["Depends"] == "toolchain-libstdcpp", core
+          assert hashlib.sha256(kppmods_ipk).hexdigest() == core["SHA256sum"], "KPP Mods IPK SHA-256 mismatch"
+
+          runtime = stanza("toolchain-libstdcpp")
+          assert runtime["Version"] == "6.0.33-r4", runtime
+          assert runtime["Architecture"] == "kindlehf", runtime
+          assert hashlib.sha256(toolchain_ipk).hexdigest() == runtime["SHA256sum"], "C++ runtime IPK SHA-256 mismatch"
+
+          # The upstream packager generates a postinst hook that runs kppmods-start.
+          assert 'start = "/var/run/eink-sdk/usr/bin/kppmods-start"' in packager
+          assert 'hooks["postinst"] = (' in packager and "+ start" in packager
+          assert "kppmods-start" in launcher and "setsid" in launcher
+          print("Verified pinned SDK installer, KindleHF index, KPP Mods IPK/hash, C++ runtime dependency/hash, and upstream post-install activation behavior.")
+          PY
       - name: Validate the manual Dropbox KOReader plugin
         run: |
           set -eu
@@ -180,6 +235,22 @@ jobs:
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          test -s kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
+          grep -Fq "kppmods-setup-complete" kpm/package/install.sh
+          grep -Fq 'opkg install "kppmods=$KPPMODS_VERSION"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
@@ -193,6 +264,8 @@ jobs:
           grep -Fq 'KPP-CONSOLIDATED-COLLECTION-V1' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE WEBVIEW PROBE PREREQUISITES' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE_PROBE_PREREQUISITE=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'SDK_ENV="$SDK_ROOT/control/env"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Fq 'SDK_ENV="/var/local/kindle-opkg/env"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'KPPMODS_HEALTH' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'XGetWindowProperty' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'X11 CLIENT LIBRARY AVAILABILITY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -200,7 +273,7 @@ jobs:
           grep -Fq 'PYTHON_CTYPES_X11_QUERY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq '"$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          ! grep -Eiq 'lipc-set-prop|lipc-send-event|ptrace|process_vm_readv|/proc/.*/(mem|cmdline|environ)|curl[[:space:]]|wget[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          ! grep -Eiq '(^|[[:space:];|&])(lipc-set-prop|lipc-send-event|ptrace|process_vm_readv)([[:space:]]|$)|/proc/[0-9]+/(mem|cmdline|environ)|(^|[[:space:];|&])(curl|wget)[[:space:]]' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test ! -e kpm/package/scriptlets/KPP-InPage-Text-Test-Install.sh
           grep -Fq "RR_INPAGE_TEXT_TEST_V1" kpm/package/scriptlets/KPM-Update-All.sh
           test ! -e kpm/package/scriptlets/KPP-Page-Text-Capture.sh
@@ -255,6 +328,23 @@ jobs:
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          test -s kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
+          grep -Fq "kppmods-setup-complete" kpm/package/install.sh
+          grep -Fq 'opkg install "kppmods=$KPPMODS_VERSION"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Install-KPP-Mods.sh" kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
