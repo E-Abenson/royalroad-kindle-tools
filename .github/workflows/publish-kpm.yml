@@ -92,7 +92,33 @@ jobs:
           assert runtime["Version"] == "6.0.33-r4", runtime
           assert runtime["Architecture"] == "kindlehf", runtime
           assert hashlib.sha256(toolchain_ipk).hexdigest() == runtime["SHA256sum"], "C++ runtime IPK SHA-256 mismatch"
-          print("Verified pinned eInk SDK installer Git object, KindleHF package index, KPP Mods IPK, and C++ runtime dependency.")
+          import io
+          import tarfile
+
+          raw = kppmods_ipk
+          assert raw.startswith(b"!<arch>\\n"), "Unexpected IPK container"
+          offset = 8
+          ar = {}
+          while offset + 60 <= len(raw):
+              header = raw[offset:offset + 60]
+              name = header[:16].decode("ascii").strip().rstrip("/")
+              size = int(header[48:58].decode("ascii").strip())
+              start = offset + 60
+              ar[name] = raw[start:start + size]
+              offset = start + size + (size % 2)
+          assert "control.tar.gz" in ar and "data.tar.gz" in ar, sorted(ar)
+          with tarfile.open(fileobj=io.BytesIO(ar["control.tar.gz"]), mode="r:gz") as archive:
+              hooks = [m for m in archive.getmembers() if pathlib.PurePosixPath(m.name).name in {"preinst", "postinst", "prerm", "postrm"}]
+              for member in hooks:
+                  body = archive.extractfile(member).read().decode("utf-8", errors="replace")
+                  assert "kppmods-start" not in body, member.name
+          with tarfile.open(fileobj=io.BytesIO(ar["data.tar.gz"]), mode="r:gz") as archive:
+              launchers = [m for m in archive.getmembers() if pathlib.PurePosixPath(m.name).name == "kppmods.sh"]
+              assert len(launchers) == 1, [m.name for m in launchers]
+              launcher = archive.extractfile(launchers[0]).read().decode("utf-8", errors="replace")
+              assert "kppmods-start" in launcher and "setsid" in launcher
+          print("Verified the upstream package ships a separate activation launcher and does not start it from package hooks.")
+          print("Verified pinned eInk SDK installer, KindleHF index, KPP Mods IPK, and C++ runtime dependency.")
           PY
       - name: Validate the manual Dropbox KOReader plugin
         run: |
