@@ -49,6 +49,8 @@ say "Starting controlled KPP Mods setup."
 # Preflight: root, mounted userstore, native ABI and required stock tools.
 [ "$(id -u)" = 0 ] || fail "This launcher must run with Kindle root privileges."
 [ -d "$DOCS" ] || fail "Kindle Documents is not mounted."
+[ -r /etc/prettyversion.txt ] || fail "Cannot verify the Kindle firmware version."
+grep -Fq "Kindle 5.18.1.1.1" /etc/prettyversion.txt || fail "This installer is limited to the reviewed firmware 5.18.1.1.1; refusing to install on a different firmware."
 [ -r /proc/mounts ] || fail "Cannot verify the mounted Kindle userstore."
 MOUNT_COUNT="$(awk '$2 == "/mnt/us" {n++} END {print n+0}' /proc/mounts)"
 [ "$MOUNT_COUNT" = 1 ] || fail "Expected exactly one mounted Kindle userstore at /mnt/us."
@@ -119,6 +121,8 @@ if [ ! -s "$SDK_MARKER" ]; then
   [ -x "$SDK_ROOT/usr/bin/opkg" ] || fail "The SDK opkg command is not executable."
   grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
     fail "The SDK package feed is not pinned to the reviewed upstream snapshot; leaving its configuration untouched."
+  . "$SDK_ENV"
+  command -v opkg >/dev/null 2>&1 || fail "The SDK environment does not expose opkg."
 
   {
     printf 'sdk_ready_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
