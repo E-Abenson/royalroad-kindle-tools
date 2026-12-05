@@ -102,7 +102,7 @@ jobs:
           assert "kppmods-start" in launcher and "setsid" in launcher
           print("Verified pinned SDK installer, KindleHF index, KPP Mods IPK/hash, C++ runtime dependency/hash, and upstream post-install activation behavior.")
           PY
-                - name: Validate the manual Dropbox KOReader plugin
+      - name: Validate the manual Dropbox KOReader plugin
         run: |
           set -eu
           test -s kpm/package/files/dropbox.koplugin.tar.gz
