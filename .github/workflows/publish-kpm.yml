@@ -261,6 +261,13 @@ jobs:
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          test -s kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
+          grep -Fq "kppmods-setup-complete" kpm/package/install.sh
+          grep -Fq "opkg install kppmods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "activation=not-run" kpm/package/scriptlets/Install-KPP-Mods.sh
+          ! grep -Fq "kppmods-start" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Install-KPP-Mods.sh" kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
