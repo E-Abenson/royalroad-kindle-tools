@@ -137,7 +137,7 @@ if [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$KPPMODS_VERSION" ]
 fi
 if [ -n "$INSTALLED_VERSION" ]; then
   [ -x "$SDK_ROOT/usr/bin/kppmod" ] || fail "KPP Mods is recorded as installed but its CLI is missing; no overwrite was attempted."
-  [ -s "$DOCS/kppmods.sh" ] || fail "KPP Mods is recorded as installed but its activation scriptlet is missing; no overwrite was attempted."
+  [ -x "$DOCS/kppmods.sh" ] || fail "KPP Mods is recorded as installed but its activation scriptlet is missing or not executable; no overwrite was attempted."
   say "The reviewed KPP Mods version is already installed; no package changes are needed."
 else
   say "Refreshing the immutable upstream KindleHF package index."
@@ -149,7 +149,7 @@ else
 fi
 
 [ -x "$SDK_ROOT/usr/bin/kppmod" ] || fail "The KPP Mods CLI is missing."
-[ -s "$DOCS/kppmods.sh" ] || fail "The separate KPP Mods activation scriptlet is missing."
+[ -x "$DOCS/kppmods.sh" ] || fail "The separate KPP Mods activation scriptlet is missing or not executable."
 [ ! -L "$DOCS/kppmods.sh" ] || fail "The KPP Mods activation scriptlet is unexpectedly a symbolic link."
 
 {
