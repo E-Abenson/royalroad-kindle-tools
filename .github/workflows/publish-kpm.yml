@@ -244,9 +244,11 @@ jobs:
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "activation=not-run" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs KPP Mods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
-          ! grep -Fq "kppmods-start" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
@@ -333,9 +335,11 @@ jobs:
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "activation=not-run" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs KPP Mods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
-          ! grep -Fq "kppmods-start" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Install-KPP-Mods.sh" kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
