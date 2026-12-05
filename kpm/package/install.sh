@@ -17,7 +17,14 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
 say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
-  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$$"
+  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$"
+  # The KPP Mods installer is one-shot: after success it removes its Documents icon.
+  # Keep it from being re-created by later KPM Update All runs.
+  if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ]; then
+    rm -f "$DEST"
+    say "KPP Mods setup already completed; not reinstalling its one-time launcher."
+    return 0
+  fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     say "Already current; leaving unchanged: $(basename "$DEST")"
     return 0
