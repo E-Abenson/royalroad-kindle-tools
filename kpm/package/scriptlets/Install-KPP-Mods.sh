@@ -84,7 +84,13 @@ SDK_READY=1
 for REQUIRED in "$SDK_ENV" "$SDK_ROOT/control/activate" "$SDK_ROOT/control/run" "$SDK_ROOT/usr/bin/opkg" "$OPKG_CONF"; do
   [ -s "$REQUIRED" ] || SDK_READY=0
 done
-[ ! -x "$SDK_ROOT/usr/bin/opkg" ] && SDK_READY=0
+if [ ! -x "$SDK_ROOT/usr/bin/opkg" ]; then SDK_READY=0; fi
+
+# A stale marker must not block repair if the SDK files were later removed.
+if [ -s "$SDK_MARKER" ] && [ "$SDK_READY" -eq 0 ]; then
+  say "The SDK-ready marker exists but required SDK files are missing; clearing the stale marker and repeating stage 1."
+  rm -f "$SDK_MARKER" || fail "Could not clear the stale SDK-ready marker."
+fi
 
 if [ "$SDK_READY" -eq 0 ]; then
   [ "$USERSTORE_FREE" -ge 163840 ] || fail "At least 160 MiB free is required on userstore for the SDK archive, temporary IPKs and installed files; found $((USERSTORE_FREE / 1024)) MiB."
