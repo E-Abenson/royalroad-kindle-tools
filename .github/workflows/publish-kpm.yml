@@ -183,8 +183,14 @@ jobs:
           test -s kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
           grep -Fq "kppmods-setup-complete" kpm/package/install.sh
-          grep -Fq "opkg install kppmods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg install \"kppmods=$KPPMODS_VERSION\"" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "activation=not-run" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
           ! grep -Fq "kppmods-start" kpm/package/scriptlets/Install-KPP-Mods.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
