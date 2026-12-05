@@ -245,7 +245,7 @@ jobs:
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "next tap installs KPP Mods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -336,7 +336,7 @@ jobs:
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "next tap installs KPP Mods" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
