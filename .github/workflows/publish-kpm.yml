@@ -242,6 +242,8 @@ jobs:
           grep -Fq "add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -333,6 +335,8 @@ jobs:
           grep -Fq "add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
