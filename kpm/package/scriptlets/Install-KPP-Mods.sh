@@ -141,6 +141,12 @@ fi
 
 # Stage 2/2: only reached on a separate, deliberate launch after the SDK-ready
 # marker exists. Upstream kppmods postinst runs kppmods-start and restarts KPP.
+for REQUIRED in "$SDK_ENV" "$SDK_ROOT/control/activate" "$SDK_ROOT/control/run" "$SDK_ROOT/usr/bin/opkg" "$OPKG_CONF"; do
+  [ -s "$REQUIRED" ] || fail "The SDK-ready marker exists but a required SDK file is missing: $REQUIRED."
+done
+[ -x "$SDK_ROOT/usr/bin/opkg" ] || fail "The SDK opkg command is not executable."
+grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
+  fail "The SDK package feed no longer matches the reviewed snapshot; refusing installation."
 . "$SDK_ENV"
 command -v opkg >/dev/null 2>&1 || fail "opkg is not available after loading the SDK environment."
 grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
