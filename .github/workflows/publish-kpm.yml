@@ -40,10 +40,7 @@ jobs:
       - name: Validate every shell script
         run: |
           set -eu
-          mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
-          python scripts/patch-dropbox-uploader-package.py
-          find install kpm/package kpm/dropbox-uploader scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
+          find install kpm/package scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
           done
@@ -153,19 +150,17 @@ jobs:
             echo "Dropbox KOReader network/UI modules must not load during KOReader startup."
             exit 1
           fi
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'mv -f "$TEMP_SETUP" "$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq 'mv -f "$TEMP_AUTO" "$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
-          echo "Validated private automatic uploader and no-visible-launcher install policy."
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/package/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'LOG="$INTERNAL/dropbox-setup.log"' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh
+          echo "Validated core-owned private Dropbox helpers and KOReader manual upload."
       - name: Validate separate USB overlay recovery package
         run: |
           set -eu
@@ -191,21 +186,13 @@ jobs:
       - name: Verify active launchers and retired components
         run: |
           set -eu
-          test -s kpm/dropbox-uploader/manifest.json
-          test -s kpm/dropbox-uploader/install.sh
-          test -s kpm/dropbox-uploader/uninstall.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s scripts/Dropbox-PC-Authorize.ps1
-          test -s scripts/Dropbox-PC-Authorize.cmd
-          grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.12"' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
-          ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
-          ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'helper_version=1.1.0' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/package/files/Dropbox-Setup.sh
+          ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'dropbox-uploader.txt' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/package/files/Dropbox-Setup.sh
           grep -Fq "token_access_type = 'offline'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq "code_challenge_method = 'S256'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'code_verifier=' scripts/Dropbox-PC-Authorize.ps1
@@ -214,29 +201,19 @@ jobs:
           grep -Fq 'Dropbox-PC-Authorize.ps1' scripts/Dropbox-PC-Authorize.cmd
           ! grep -Fq 'client_secret' scripts/Dropbox-PC-Authorize.ps1
           ! grep -Fq 'redirect_uri' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'dropbox-uploader.txt' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'action="/dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq "dropbox-uploader.txt')" scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq -- "-ContentType 'text/plain; charset=utf-8'" scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'filename="dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq '"$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq '"$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'app://com.lab126.browser?view=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'KPM" -y uninstall "$LEGACY_ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'restore_private_dropbox_helpers()' kpm/package/scriptlets/KPM-Update-All.sh
+          ! grep -Fq 'install_dropbox_uploader()' kpm/package/scriptlets/KPM-Update-All.sh
+          ! grep -Fq 'catalogue-package|dropbox-test-uploader' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           python - <<'PY'
           import json
-          addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
-          assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 12], addon
-          assert addon.get("dependencies") == [], addon
-          assert addon.get("manifest_version") == 2, addon
+          repo = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
           assert not core.get("dependencies"), core
-          assert addon.get("name") == "Dropbox Private Upload Support", addon
-          print("Verified private Dropbox support package and core-package dependency.")
+          assert "dropbox-test-uploader" not in repo.get("packages", {}), repo
+          print("Verified Dropbox support is bundled in the core package; legacy add-on is no longer indexed.")
           PY
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
