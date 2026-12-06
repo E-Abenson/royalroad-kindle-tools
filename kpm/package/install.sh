@@ -330,7 +330,7 @@ install_private_x11_helper() {
   SOURCE="files/kpp-x11-active-window"
   DEST_DIR="$INTERNAL_DIR/bin"
   DEST="$DEST_DIR/kpp-x11-active-window"
-  TEMP="$DEST.new.$"
+  TEMP="$DEST.new.$(date +%s)"
 
   [ -s "$SOURCE" ] || { say "ERROR: ARMHF X11 helper source is missing: $SOURCE"; return 1; }
   [ ! -L "$INTERNAL_DIR" ] || { say "ERROR: Refusing to install the X11 helper through a symbolic link."; return 1; }
