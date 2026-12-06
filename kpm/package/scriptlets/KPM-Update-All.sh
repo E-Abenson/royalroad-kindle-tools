@@ -209,9 +209,10 @@ retire_legacy_dropbox_addon() {
     fi
     say "SUCCESS — retired Dropbox KPM package removed."
     return 0
+  else
+    RC=$?
   fi
 
-  RC=$?
   if [ ! -d "$LEGACY_ADDON_DIR" ]; then
     say "The retired Dropbox package folder is gone; treating the uninstall as complete."
     return 0
