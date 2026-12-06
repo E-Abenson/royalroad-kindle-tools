@@ -58,7 +58,9 @@ say ""
 say "PRIVACY BOUNDARY"
 say "- Does not read /proc/PID/cmdline, /proc/PID/environ, /proc/PID/mem, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript values, or page text."
 say "- Reads only the KPP Mods setup marker files and the last 80 lines of this project's private setup log; the log contains installer status/errors, not browser data or Dropbox credentials."
-say "- The bundled native helper reads only _NET_ACTIVE_WINDOW (or input focus as fallback), _NET_WM_PID, and WM_CLASS. It never requests window titles or any browser/page property.\n- Does not send LIPC requests, browser actions, JavaScript, keyboard/mouse input, or network requests."
+say "- The bundled native helper reads only _NET_ACTIVE_WINDOW (or input focus as fallback), _NET_WM_PID, and WM_CLASS. It never requests window titles or any browser/page property.\n- Does not write LIPC properties, send LIPC events, or invoke browser actions. The only LIPC-backed call is the read-only KPP Mods health query in section 10.
+- Does not send JavaScript or keyboard/mouse input, and does not perform HTTP requests or network discovery while collecting the report.
+- After the report has been atomically saved, the launcher separately invokes the configured authenticated Dropbox uploader; this is the only network activity."
 say "- Does not install or enable KPP Mods, change KPP configuration, restart processes, navigate, or modify installed application files."
 say "- The report contains process IDs, process names, executable paths, selected library paths, window IDs/classes, local X11 socket metadata, and software/tool availability only."
 say ""
