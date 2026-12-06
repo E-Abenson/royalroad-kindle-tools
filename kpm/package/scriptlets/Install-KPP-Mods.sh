@@ -37,21 +37,51 @@ chmod 600 "$LOG"
 exec >>"$LOG" 2>&1
 
 say() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo now)" "$*"; }
-notify() {
+screen_status() {
+  STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
+  say "SCREEN: $STATUS_TEXT"
   if command -v eips >/dev/null 2>&1; then
-    eips 1 1 "$1"
+    eips 1 1 "$STATUS_TEXT" >/dev/null 2>&1 || true
   fi
 }
+notify() { screen_status "$1"; }
 fail() {
   say "ERROR: $*"
   notify "KPP Mods setup stopped; see private log"
   exit 1
 }
 cleanup() {
+  [ -z "${TMP_BOOTSTRAP_STATUS:-}" ] || rm -f "$TMP_BOOTSTRAP_STATUS"
+  [ -z "${TMP_PATCHED:-}" ] || rm -f "$TMP_PATCHED"
   [ -z "${TMP_INSTALLER:-}" ] || rm -f "$TMP_INSTALLER"
   if [ "$LOCK_OWNED" -eq 1 ]; then
     rmdir "$LOCK" 2>/dev/null || true
   fi
+}
+run_bootstrap_with_progress() {
+  TMP_BOOTSTRAP_STATUS="/tmp/royalroad-kppmods-bootstrap-status.$"
+  rm -f "$TMP_BOOTSTRAP_STATUS"
+  (
+    if /bin/sh "$TMP_PATCHED" "$UPSTREAM_BASE"; then
+      printf '0\n' > "$TMP_BOOTSTRAP_STATUS"
+    else
+      RESULT=$?
+      printf '%s\n' "$RESULT" > "$TMP_BOOTSTRAP_STATUS"
+    fi
+  ) &
+  BOOTSTRAP_PID=$!
+  ELAPSED=0
+  while [ ! -s "$TMP_BOOTSTRAP_STATUS" ]; do
+    sleep 10
+    [ -s "$TMP_BOOTSTRAP_STATUS" ] && break
+    ELAPSED=$((ELAPSED + 10))
+    screen_status "SDK setup running ${ELAPSED}s"
+  done
+  wait "$BOOTSTRAP_PID" 2>/dev/null || true
+  BOOTSTRAP_RESULT="$(cat "$TMP_BOOTSTRAP_STATUS" 2>/dev/null || :)"
+  rm -f "$TMP_BOOTSTRAP_STATUS"
+  TMP_BOOTSTRAP_STATUS=
+  [ "$BOOTSTRAP_RESULT" = 0 ]
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -62,6 +92,7 @@ if [ "$WORKER_MODE" -eq 1 ]; then
 fi
 
 say "Starting controlled KPP Mods setup."
+screen_status "Checking Kindle"
 
 # Preflight: root, mounted userstore, native ABI and required stock tools.
 [ "$(id -u)" = 0 ] || fail "This launcher must run with Kindle root privileges."
@@ -82,6 +113,7 @@ FLAGS="$(hexdump -s 37 -n 1 -e '1/1 "%u"' /bin/sh 2>/dev/null || :)"
 case "$FLAGS" in ''|*[!0-9]*) fail "Could not read the Kindle ARM ABI flags." ;; esac
 [ "$((FLAGS & 4))" -ne 0 ] || fail "This is not an ARM hard-float Kindle; refusing to install KindleHF packages."
 say "Device ABI preflight passed: ARM hard-float (kindlehf)."
+screen_status "Checking storage"
 
 # Never mutate userstore during an SDK USB handover.
 if [ -f /var/run/eink-sdk-userstore.lock ]; then
@@ -128,7 +160,9 @@ fi
 if [ ! -s "$SDK_MARKER" ]; then
   if [ "$SDK_READY" -eq 0 ]; then
     say "Stage 1/2: downloading and running the pinned eInk SDK/opkg bootstrap."
-    TMP_INSTALLER="/tmp/royalroad-eink-opkg-install.$$"
+    screen_status "Downloading SDK installer"
+    TMP_INSTALLER="/tmp/royalroad-eink-opkg-install.$"
+    TMP_PATCHED="${TMP_INSTALLER}.patched"
     /usr/bin/curl -fL --connect-timeout 20 --max-time 90 "$INSTALLER_URL" -o "$TMP_INSTALLER" ||
       fail "Could not download the pinned upstream eInk SDK installer."
     [ -s "$TMP_INSTALLER" ] || fail "The downloaded SDK installer is empty."
@@ -138,15 +172,24 @@ if [ ! -s "$SDK_MARKER" ]; then
       fail "The downloaded installer failed its source sanity check."
     grep -Fq 'Unsupported native ABI' "$TMP_INSTALLER" ||
       fail "The downloaded installer does not contain the expected ARM ABI guard."
-    /bin/sh "$TMP_INSTALLER" "$UPSTREAM_BASE" ||
+    [ "$(grep -Fc -- '--max-time 180 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' "$TMP_INSTALLER")" = 1 ] ||
+      fail "The pinned upstream SDK download command did not match the reviewed line; refusing to patch it."
+    sed 's/--max-time 180 /--max-time 600 /' "$TMP_INSTALLER" > "$TMP_PATCHED" ||
+      fail "Could not prepare the SDK download timeout adjustment."
+    grep -Fq -- '--max-time 600 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' "$TMP_PATCHED" ||
+      fail "Could not verify the 600-second SDK download timeout adjustment."
+    screen_status "Installing SDK"
+    run_bootstrap_with_progress ||
       fail "The official eInk SDK bootstrap failed. It can be rerun; see the private log."
-    rm -f "$TMP_INSTALLER"
+    rm -f "$TMP_INSTALLER" "$TMP_PATCHED"
     TMP_INSTALLER=
+    TMP_PATCHED=
     BOOTSTRAP_RAN=1
   else
     say "Stage 1/2: the eInk SDK already exists; checking its layout and feed."
   fi
 
+  screen_status "Verifying SDK files"
   for REQUIRED in "$SDK_ENV" "$SDK_ROOT/control/activate" "$SDK_ROOT/control/run" "$SDK_ROOT/usr/bin/opkg" "$OPKG_CONF"; do
     [ -s "$REQUIRED" ] || fail "The SDK bootstrap did not create the required file: $REQUIRED."
   done
@@ -173,9 +216,10 @@ if [ ! -s "$SDK_MARKER" ]; then
     printf 'next_stage_restarts_kpp=yes\n'
   } > "$SDK_MARKER"
   chmod 600 "$SDK_MARKER"
+  screen_status "SDK ready"
   say "Stage 1/2 complete: eInk SDK/opkg is ready. KPP Mods has NOT been installed."
   say "The next tap installs the upstream KPP Mods package. Its post-install hook starts KPP Mods and restarts KPP, clearing browser navigation history."
-  notify "SDK ready. Next tap installs KPP Mods and restarts KPP."
+  notify "SDK ready. Next tap installs KPP Mods."
   exit 0
 fi
 
@@ -193,7 +237,7 @@ if [ "$WORKER_MODE" -eq 0 ]; then
   say "Starting the second stage in a detached session so the KPP restart cannot terminate the installer."
   setsid /bin/sh -c 'sleep 2; exec /bin/sh "$1" --worker' sh "$SELF" </dev/null >/dev/null 2>&1 &
   say "Detached installation worker launched. It will update this private log."
-  notify "KPP Mods setup running; see private log for status."
+  notify "KPP Mods setup running - see log."
   # The child inherits ownership of the lock and releases it on exit.
   trap - EXIT HUP INT TERM
   exit 0
