@@ -4,6 +4,14 @@
 set -eu
 umask 077
 
+WORKER_MODE=0
+if [ "${1:-}" = "--worker" ]; then
+  WORKER_MODE=1
+elif [ "$#" -ne 0 ]; then
+  echo "This launcher does not accept user arguments." >&2
+  exit 2
+fi
+
 DOCS=/mnt/us/documents
 INTERNAL="$DOCS/.royalroadtools"
 LOG="$INTERNAL/kppmods-setup.log"
@@ -68,11 +76,18 @@ say "Device ABI preflight passed: ARM hard-float (kindlehf)."
 
 # Never mutate userstore during an SDK USB handover.
 if [ -f /var/run/eink-sdk-userstore.lock ]; then
+  command -v flock >/dev/null 2>&1 || fail "The SDK userstore lock exists but flock is unavailable; safely eject and retry."
+  exec 9</var/run/eink-sdk-userstore.lock
+  flock -s 9 || fail "Could not acquire the read lock for the Kindle userstore."
   [ -r /var/run/kppmods/userstore ] || fail "A userstore handover lock exists but its state cannot be read; safely eject and retry."
   PHASE="$(cat /var/run/kppmods/userstore 2>/dev/null || :)"
   [ "$PHASE" = local ] || fail "Userstore is not in the local state (state: ${PHASE:-unknown}); safely eject and retry."
 fi
-mkdir "$LOCK" 2>/dev/null || fail "Another KPP Mods setup is already running."
+if [ "$WORKER_MODE" -eq 0 ]; then
+  mkdir "$LOCK" 2>/dev/null || fail "Another KPP Mods setup is already running."
+else
+  [ -d "$LOCK" ] || fail "The detached KPP Mods worker lost its setup lock; run the launcher again."
+fi
 
 available_kb() {
   df -Pk "$1" 2>/dev/null | awk 'NR > 1 && $4 ~ /^[0-9]+$/ {n=$4} END {if (n ~ /^[0-9]+$/) print n; else exit 1}'
@@ -127,6 +142,8 @@ if [ ! -s "$SDK_MARKER" ]; then
   [ -x "$SDK_ROOT/usr/bin/opkg" ] || fail "The SDK opkg command is not executable."
   grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
     fail "The SDK package feed is not pinned to the reviewed upstream snapshot; leaving its configuration untouched."
+  say "Activating the eInk SDK command links for the current boot."
+  /bin/sh "$SDK_ROOT/control/activate" || fail "The eInk SDK could not be activated for this boot."
   . "$SDK_ENV"
   command -v opkg >/dev/null 2>&1 || fail "The SDK environment does not expose opkg."
 
@@ -153,6 +170,23 @@ done
 [ -x "$SDK_ROOT/usr/bin/opkg" ] || fail "The SDK opkg command is not executable."
 grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
   fail "The SDK package feed no longer matches the reviewed snapshot; refusing installation."
+
+if [ "$WORKER_MODE" -eq 0 ]; then
+  command -v setsid >/dev/null 2>&1 || fail "setsid is required to keep the installer alive while the upstream package restarts KPP."
+  say "Starting the second stage in a detached session so the KPP restart cannot terminate the installer."
+  setsid /bin/sh -c 'sleep 2; exec /bin/sh "$1" --worker' sh "$SELF" </dev/null >/dev/null 2>&1 &
+  WORKER_PID=$!
+  sleep 1
+  kill -0 "$WORKER_PID" 2>/dev/null || fail "The detached KPP Mods installation worker did not start."
+  say "Detached installation worker started (pid $WORKER_PID). It will update this private log."
+  notify "KPP Mods install started. KPP WILL RESTART."
+  # The child inherits ownership of the lock and releases it on exit.
+  trap - EXIT HUP INT TERM
+  exit 0
+fi
+
+say "Detached worker reactivating the SDK for the current boot."
+/bin/sh "$SDK_ROOT/control/activate" || fail "The eInk SDK could not be activated for the KPP Mods installation."
 . "$SDK_ENV"
 command -v opkg >/dev/null 2>&1 || fail "opkg is not available after loading the SDK environment."
 grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
