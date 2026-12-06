@@ -374,8 +374,9 @@ done < "$POLICY"
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
 # Remove the old visible Dropbox setup/test launcher files. The importer and
 # automatic uploader now live only under the private .royalroadtools directory.
-rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/Dropbox-Setup.log" \
-  "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh" \
+rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/dropbox-setup.sh" \
+  "$DOCS/Dropbox-Auto-Upload.sh" "$DOCS/dropbox-auto-upload.sh" \
+  "$DOCS/Dropbox-Setup.log" "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh" \
   "$DOCS/Dropbox-Test-Upload.log" "$DOCS/dropbox-test-upload.log"
 if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
   rm -f "$DOCS/dropbox-uploader.txt" "$DOCS/dropbox-uploader.conf" \
