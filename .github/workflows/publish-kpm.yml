@@ -312,16 +312,9 @@ jobs:
       - name: Validate package inputs
         run: |
           set -eu
-          mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
-          python scripts/patch-dropbox-uploader-package.py
-          test -s kpm/dropbox-uploader/manifest.json
-          test -s kpm/dropbox-uploader/install.sh
-          test -s kpm/dropbox-uploader/uninstall.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
@@ -421,11 +414,8 @@ jobs:
               f.write("\n")
           PY
           mkdir -p dist
-          DROPBOX_VERSION="$(python -c 'import json; print(".".join(map(str, json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))["version"])))')"
           python kpm-helper.py package pack kpm/package dist/
-          python kpm-helper.py package pack kpm/dropbox-uploader dist/
           PACKAGE="dist/royalroad-kindle-tools_${VERSION}_kindlehf.kpkg"
-          DROPBOX_PACKAGE="dist/dropbox-test-uploader_${DROPBOX_VERSION}_kindlehf.kpkg"
           PC_SETUP_ZIP="dist/Dropbox-PC-Setup.zip"
           python - <<'PY'
           from zipfile import ZipFile, ZIP_DEFLATED
@@ -434,7 +424,6 @@ jobs:
               archive.write("scripts/Dropbox-PC-Authorize.ps1", "Dropbox-PC-Authorize.ps1")
           PY
           test -s "$PACKAGE"
-          test -s "$DROPBOX_PACKAGE"
           test -s "$PC_SETUP_ZIP"
           python - <<'PY'
           from zipfile import ZipFile
@@ -443,14 +432,7 @@ jobs:
               assert names == {"Dropbox-PC-Authorize.cmd", "Dropbox-PC-Authorize.ps1"}, names
           PY
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
-          tar -tzf "$DROPBOX_PACKAGE" > dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'manifest.json' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'install.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'uninstall.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/Dropbox-Setup.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/dropbox-auto-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          ! grep -Eq 'Dropbox-Test-Upload|dropbox-test-upload' dist/DROPBOX-PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
@@ -480,10 +462,8 @@ jobs:
             echo "A retired project screensaver asset or Windows-only helper was included in the KPM package."
             exit 1
           fi
-          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" | tee dist/SHA256SUMS
+          sha256sum "$PACKAGE" "$PC_SETUP_ZIP" | tee dist/SHA256SUMS
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
-          echo "DROPBOX_PACKAGE=$DROPBOX_PACKAGE" >> "$GITHUB_ENV"
-          echo "DROPBOX_VERSION=$DROPBOX_VERSION" >> "$GITHUB_ENV"
           echo "PC_SETUP_ZIP=$PC_SETUP_ZIP" >> "$GITHUB_ENV"
       - name: Upload the KPM package candidate
         uses: actions/upload-artifact@v4
@@ -491,7 +471,6 @@ jobs:
           name: Royal-Road-Kindle-Tools-KPM-Package
           path: |
             ${{ env.PACKAGE }}
-            ${{ env.DROPBOX_PACKAGE }}
             ${{ env.PC_SETUP_ZIP }}
             dist/SHA256SUMS
           retention-days: 7
@@ -502,7 +481,7 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
             --notes "Royal Road Kindle Tools package, private Dropbox upload support, and the Windows PC authorization helper. Automatic KPP reports use a hidden uploader, manual file uploads use the KOReader plugin, and no Dropbox setup/test launcher is installed in Documents. Dropbox OAuth is completed once in the normal PC browser with PKCE. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
@@ -511,8 +490,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
           PACKAGE: ${{ env.PACKAGE }}
-          DROPBOX_PACKAGE: ${{ env.DROPBOX_PACKAGE }}
-          DROPBOX_VERSION: ${{ env.DROPBOX_VERSION }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
