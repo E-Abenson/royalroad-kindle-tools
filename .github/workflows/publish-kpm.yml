@@ -275,7 +275,7 @@ jobs:
           grep -Fq '"_NET_ACTIVE_WINDOW"' scripts/native/kpp_x11_active_window.c
           grep -Fq '"_NET_WM_PID"' scripts/native/kpp_x11_active_window.c
           grep -Fq '"WM_CLASS"' scripts/native/kpp_x11_active_window.c
-          ! grep -Eq 'XFetchName[[:space:]]*\(|XGetWMName[[:space:]]*\\(|XGetTextProperty[[:space:]]*\\(' scripts/native/kpp_x11_active_window.c
+          ! grep -Eq 'XFetchName[[:space:]]*\(|XGetWMName[[:space:]]*\(|XGetTextProperty[[:space:]]*\(' scripts/native/kpp_x11_active_window.c
           grep -Fq 'NATIVE WEBVIEW PROBE PREREQUISITES' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE_PROBE_PREREQUISITE=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'SDK_ENV="$SDK_ROOT/control/env"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -511,6 +511,10 @@ jobs:
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
+          tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
+          test -s "$RUNNER_TEMP/kpp-x11-active-window"
+          arm-linux-gnueabihf-readelf -h "$RUNNER_TEMP/kpp-x11-active-window" | grep -Fq 'hard-float ABI'
           grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
