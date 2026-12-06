@@ -1,12 +1,13 @@
 # Single source of truth for KPM deployment, retirement, and optional packages.
 # Format: action|item
 catalogue-package|royalroad-kindle-tools
-catalogue-package|dropbox-test-uploader
 optional-kpm-package|rav-zvi-usb-overlay-fix
 install-launcher|KPM-Update-All.sh
 install-launcher|KPP-WebKit-Process-Check.sh
 install-launcher|Install-KPP-Mods.sh
 install-private-helper|RoyalRoadTools-Version-Info.sh
+install-private-dropbox-helper|Dropbox-Setup.sh
+install-private-dropbox-helper|dropbox-auto-upload.sh
 install-plugin|dropbox.koplugin
 install-plugin|screenlockpin.koplugin
 retire-launcher|Dropbox-Test-Upload.sh
