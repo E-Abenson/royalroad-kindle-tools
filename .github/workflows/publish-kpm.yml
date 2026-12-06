@@ -433,6 +433,8 @@ jobs:
           PY
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
@@ -483,7 +485,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package, private Dropbox upload support, and the Windows PC authorization helper. Automatic KPP reports use a hidden uploader, manual file uploads use the KOReader plugin, and no Dropbox setup/test launcher is installed in Documents. Dropbox OAuth is completed once in the normal PC browser with PKCE. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. The legacy Dropbox KPM add-on is no longer indexed and is uninstalled by KPM Update All. No Dropbox setup/test scripts are installed in Documents. The existing shared credentials are preserved. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -499,19 +501,17 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           version = [int(x) for x in os.environ["VERSION"].split(".")]
           filename = os.path.basename(os.environ["PACKAGE"])
-          dropbox_filename = os.path.basename(os.environ["DROPBOX_PACKAGE"])
-          dropbox_version = [int(x) for x in os.environ["DROPBOX_VERSION"].split(".")]
           tag = os.environ["TAG"]
           manifest = {
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, a separate Dropbox uploader, and an optional standalone Rav Zvi USB overlay recovery package.",
+              "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, private automatic Dropbox report uploads, and an optional standalone Rav Zvi USB overlay recovery package.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM Update All and the read-only KPP WebKit process-check launcher. The native exporter, Hermes bundle exporter, and USB screen inspector are retired. Policy-driven cleanup removes their old launchers and outputs while preserving the separate optional Rav Zvi USB Overlay Fix, ScreenLockPin, Dropbox KOReader support, and user data.",
+                      "description": "KPM Update All, the read-only KPP WebKit process-check launcher with private automatic Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
@@ -519,17 +519,6 @@ jobs:
                           "supported_platforms": ["kindlehf"]
                       }]
                   },
-                  "dropbox-test-uploader": {
-                      "name": "Dropbox Private Upload Support",
-                      "author": "E-Abenson",
-                      "description": "Private configuration-import and automatic KPP report-upload helpers. Manual file uploads are provided by the separate KOReader plugin; no Dropbox scripts or test launcher are installed in Documents.",
-                      "artifacts": [{
-                          "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
-                          "version": dropbox_version,
-                          "dependencies": [],
-                          "supported_platforms": ["kindlehf"]
-                      }]
-                  }
               }
           }
           previous_index = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
