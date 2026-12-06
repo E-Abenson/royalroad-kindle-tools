@@ -54,9 +54,9 @@ The Rav Zvi USB Overlay Fix is maintained as a separate KPM package. It is not b
 
 ## Dropbox support and KOReader plugin
 
-The read-only KPP process-check launcher saves its report locally and then calls the private uploader at `Documents/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. The separate KPM support package maintains this helper and the one-time configuration importer under the hidden `.royalroadtools/dropbox-uploader/` directory.
+The read-only KPP process-check launcher saves its report locally and then calls the private uploader at `Documents/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. The core Royal Road Kindle Tools package installs this helper and the one-time configuration importer under the hidden `.royalroadtools/dropbox-uploader/` directory. The separate legacy Dropbox KPM add-on is retired.
 
-KPM Update All migrates an older `Dropbox-Setup.sh` into that private directory and removes the visible Dropbox setup/test scripts, setup log, and loose transfer files. It preserves `Documents/.royalroadtools/dropbox-uploader.conf`, which is shared by the automatic uploader and KOReader plugin. There is no Dropbox setup or test launcher in Documents.
+KPM Update All uninstalls the old `dropbox-test-uploader` KPM package, removes its visible setup/test scripts and private test helpers, then restores the two required private helpers from the core package. It preserves `Documents/.royalroadtools/dropbox-uploader.conf`, which is shared by the automatic uploader and KOReader plugin. No Dropbox setup or test launcher is installed in Documents.
 
 The manual **Dropbox for KOReader** extension is installed at `/mnt/us/koreader/plugins/dropbox.koplugin`. Open **Tools → More tools → Dropbox → Browse and upload files** to select files and upload them with confirmation. The plugin also supplies the one-file **Upload to Dropbox** action in KOReader's long-press **Open with…** menu. It leaves local originals untouched and does not scan folders or upload files automatically.
 
