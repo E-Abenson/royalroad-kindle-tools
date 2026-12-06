@@ -4,7 +4,7 @@ if [ "$1" = "upgrade" ]; then exit 0; fi
 
 
 # Remove only the Dropbox KOReader plugin installed and marked by this package.
-# Preserve the shared Dropbox authorization file for the separate KPM uploader.
+# Preserve the shared Dropbox authorization file; automatic upload support is owned by the core package.
 DROPBOX_PLUGIN_DIR="/mnt/us/koreader/plugins/dropbox.koplugin"
 DROPBOX_PLUGIN_MARKER="$DROPBOX_PLUGIN_DIR/.royalroad-kpm-managed"
 if [ -f "$DROPBOX_PLUGIN_MARKER" ] &&
@@ -45,6 +45,9 @@ rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh"
   "$DOCS/.royalroadtools/bytecode-export.sh" \
   "$DOCS/.royalroadtools/inspector-upload.sh" \
   "$DOCS/.royalroadtools/kpp-page-capture" \
+  "$DOCS/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh" \
+  "$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh" \
+  "$DOCS/.royalroadtools/dropbox-uploader/dropbox-setup.log" \
   "$DOCS/.royalroadtools/KPPBrowser.db.before-inpage-test" \
   "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
 
