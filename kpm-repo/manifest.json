@@ -2,12 +2,12 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, a separate Dropbox uploader, and an optional standalone Rav Zvi USB overlay recovery package.",
+  "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, private automatic Dropbox report uploads, and an optional standalone Rav Zvi USB overlay recovery package.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "KPM Update All and the read-only KPP WebKit process-check launcher. The native exporter, Hermes bundle exporter, and USB screen inspector are retired. Policy-driven cleanup removes their old launchers and outputs while preserving the separate optional Rav Zvi USB Overlay Fix, ScreenLockPin, Dropbox KOReader support, and user data.",
+      "description": "KPM Update All, the read-only KPP WebKit process-check launcher, private Dropbox report-upload helpers, and the managed KOReader Dropbox plugin. Old Dropbox test/setup add-on launchers are retired and the separate add-on is no longer distributed.",
       "artifacts": [
         {
           "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.176/royalroad-kindle-tools_1.1.176_kindlehf.kpkg",
@@ -15,25 +15,6 @@
             1,
             1,
             176
-          ],
-          "dependencies": [],
-          "supported_platforms": [
-            "kindlehf"
-          ]
-        }
-      ]
-    },
-    "dropbox-test-uploader": {
-      "name": "Dropbox Private Upload Support",
-      "author": "E-Abenson",
-      "description": "Private configuration-import and automatic KPP report-upload helpers. Manual file uploads are provided by the separate KOReader plugin; no Dropbox scripts or test launcher are installed in Documents.",
-      "artifacts": [
-        {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.176/dropbox-test-uploader_1.0.12_kindlehf.kpkg",
-          "version": [
-            1,
-            0,
-            12
           ],
           "dependencies": [],
           "supported_platforms": [
