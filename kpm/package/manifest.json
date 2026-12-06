@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All and a single consolidated, read-only KPP runtime collection for process, WebKit, X11 window/socket, tool-availability, and application-file metadata. Static analysis remains off-device; native and Hermes exporters are retired. The Rav Zvi USB Overlay Fix remains a separate optional package.",
+  "description": "KPM Update All, read-only KPP WebKit process checks with private automatic Dropbox report uploads, and managed KOReader maintenance. The Dropbox KOReader plugin provides manual file uploads; legacy Dropbox test/setup launchers are retired.",
   "version": [
     1,
     1,

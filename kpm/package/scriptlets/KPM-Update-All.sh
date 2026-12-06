@@ -192,15 +192,88 @@ cleanup_retired_files() {
   [ "$FAILED" -eq 0 ]
 }
 
+retire_legacy_dropbox_addon() {
+  LEGACY_ADDON_ID="dropbox-test-uploader"
+  LEGACY_ADDON_DIR="/mnt/us/kmc/kpm/packages/$LEGACY_ADDON_ID"
+
+  if [ ! -d "$LEGACY_ADDON_DIR" ]; then
+    say "Legacy Dropbox Test Uploader package is not installed."
+    return 0
+  fi
+
+  say "Uninstalling the retired Dropbox Test Uploader KPM package..."
+  if run_and_show "$KPM" -y uninstall "$LEGACY_ADDON_ID"; then
+    if [ -d "$LEGACY_ADDON_DIR" ]; then
+      say "ERROR — KPM reported success but the legacy Dropbox package folder remains."
+      return 1
+    fi
+    say "SUCCESS — retired Dropbox KPM package removed."
+    return 0
+  else
+    RC=$?
+  fi
+
+  if [ ! -d "$LEGACY_ADDON_DIR" ]; then
+    say "The retired Dropbox package folder is gone; treating the uninstall as complete."
+    return 0
+  fi
+  say "ERROR — could not uninstall the retired Dropbox package (exit code $RC)."
+  return "$RC"
+}
+
+restore_private_dropbox_helpers() {
+  SOURCE_DIR="$PACKAGE_DIR/files"
+  PRIVATE_DIR="$INTERNAL/dropbox-uploader"
+  mkdir -p "$PRIVATE_DIR" || { say "ERROR — could not create private Dropbox helper directory."; return 1; }
+  [ ! -L "$INTERNAL" ] && [ ! -L "$PRIVATE_DIR" ] || {
+    say "ERROR — refusing to restore Dropbox helpers through a symbolic link."
+    return 1
+  }
+  chmod 700 "$INTERNAL" "$PRIVATE_DIR" 2>/dev/null || true
+
+  for ITEM in Dropbox-Setup.sh dropbox-auto-upload.sh; do
+    SOURCE="$SOURCE_DIR/$ITEM"
+    DEST="$PRIVATE_DIR/$ITEM"
+    TEMP="$DEST.new.$(date +%s)"
+    if [ ! -s "$SOURCE" ]; then
+      say "ERROR — core package is missing private Dropbox helper: $SOURCE"
+      return 1
+    fi
+    if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
+      chmod 700 "$DEST" 2>/dev/null || true
+      continue
+    fi
+    rm -f "$TEMP"
+    if ! cp "$SOURCE" "$TEMP" || ! chmod 700 "$TEMP" || ! mv -f "$TEMP" "$DEST"; then
+      rm -f "$TEMP"
+      say "ERROR — could not restore private Dropbox helper: $ITEM"
+      return 1
+    fi
+    say "Restored private Dropbox helper: $ITEM"
+  done
+
+  # Remove obsolete single-file test launchers from the old add-on, but retain
+  # the shared private configuration consumed by the KOReader plugin.
+  rm -f "$PRIVATE_DIR/Dropbox-Test-Upload.sh" "$PRIVATE_DIR/dropbox-test-upload.sh" \
+    "$PRIVATE_DIR/Dropbox-Test-Upload.log" "$PRIVATE_DIR/dropbox-test-upload.log"
+  return 0
+}
+
 # Install-hook handoff: the regular updater calls this exact same cleanup code
 # after package files have been installed, without restarting the KPM upgrade.
 if [ "${1:-}" = "--cleanup-only" ]; then
-  say "Running the post-install retired-artifact cleanup pass..."
-  if cleanup_retired_files; then
-    say "SUCCESS — retired artifacts are absent or removed."
+  say "Running the post-install Dropbox retirement and artifact cleanup pass..."
+  retire_legacy_dropbox_addon
+  RETIRE_STATUS=$?
+  cleanup_retired_files
+  CLEANUP_STATUS=$?
+  restore_private_dropbox_helpers
+  RESTORE_STATUS=$?
+  if [ "$RETIRE_STATUS" -eq 0 ] && [ "$CLEANUP_STATUS" -eq 0 ] && [ "$RESTORE_STATUS" -eq 0 ]; then
+    say "SUCCESS — old Dropbox package removed, private upload support restored, and retired files cleaned."
     exit 0
   fi
-  say "WARNING — some retired artifacts could not be removed or verified."
+  say "WARNING — Dropbox retirement, helper restoration, or artifact cleanup reported unresolved items."
   exit 1
 fi
 
@@ -254,100 +327,11 @@ else
 fi
 say ""
 
-# Install the Dropbox uploader as a separate repository-managed KPM package.
-# Install the Dropbox uploader through its indexed KPM package ID.
-# The KPM repository manifest is authoritative for dependencies. Do not install
-# through file://, which reads a separate embedded-manifest dependency graph.
-install_dropbox_uploader() {
-  ADDON_ID="dropbox-test-uploader"
-  ADDON_REPO_ID="e-abenson"
-  ADDON_FALLBACK_VERSION="1.0.12"
-  ADDON_VERSION="$ADDON_FALLBACK_VERSION"
-  ADDON_DIR="/mnt/us/kmc/kpm/packages/$ADDON_ID"
-  ADDON_MANIFEST="$ADDON_DIR/manifest.json"
-  ADDON_INDEX="$INTERNAL/.dropbox-uploader-repository-index.json"
-  ADDON_INDEX_URL="https://raw.githubusercontent.com/E-Abenson/royalroad-kindle-tools/main/kpm-repo/manifest.json"
-
-  if ! policy_has "catalogue-package" "$ADDON_ID"; then
-    say "Dropbox Private Upload Support is not enabled in deployment-policy.tsv; skipping."
-    return 0
-  fi
-
-  # Ensure the repository containing this package is registered in KPM.
-  # KPM install-by-ID resolves packages from its configured repository index.
-  if "$KPM" list-repo 2>&1 | grep -Fq "$ADDON_REPO_ID"; then
-    say "E-Abenson KPM repository is already registered."
-  else
-    say "Registering the E-Abenson KPM repository..."
-    if run_and_show "$KPM" add-repo "$ADDON_INDEX_URL"; then
-      say "E-Abenson KPM repository registered."
-    else
-      RC=$?
-      say "ERROR — could not register the E-Abenson KPM repository (exit code $RC)."
-      return "$RC"
-    fi
-  fi
-
-  # Resolve the current indexed version because this updater process may still
-  # be the pre-upgrade script after the core package has been upgraded.
-  rm -f "$ADDON_INDEX"
-  if curl -fLsS --connect-timeout 10 --max-time 30 "$ADDON_INDEX_URL" -o "$ADDON_INDEX"; then
-    REMOTE_ADDON_URL="$(awk '
-      /"dropbox-test-uploader"[[:space:]]*:/ { in_addon=1; next }
-      in_addon && /"rav-zvi-usb-overlay-fix"[[:space:]]*:/ { exit }
-      in_addon && /"url"[[:space:]]*:/ && /dropbox-test-uploader_[0-9][0-9.]*_kindlehf[.]kpkg/ {
-        line=$0
-        sub(/^[[:space:]]*"url"[[:space:]]*:[[:space:]]*"/, "", line)
-        sub(/".*$/, "", line)
-        print line
-        exit
-      }
-    ' "$ADDON_INDEX")"
-    case "$REMOTE_ADDON_URL" in
-      https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/*/dropbox-test-uploader_*_kindlehf.kpkg)
-        ADDON_VERSION="${REMOTE_ADDON_URL##*dropbox-test-uploader_}"
-        ADDON_VERSION="${ADDON_VERSION%_kindlehf.kpkg}"
-        if [ -z "$ADDON_VERSION" ]; then
-          ADDON_VERSION="$ADDON_FALLBACK_VERSION"
-          say "WARNING: Could not parse the indexed Dropbox version; using fallback $ADDON_VERSION."
-        else
-          say "Dropbox add-on version resolved from the current KPM repository index: $ADDON_VERSION."
-        fi
-        ;;
-      *)
-        say "WARNING: Could not resolve the Dropbox artifact URL from the repository index; using fallback $ADDON_VERSION."
-        ;;
-    esac
-  else
-    say "WARNING: Could not refresh the Dropbox repository index; using fallback $ADDON_VERSION."
-  fi
-  rm -f "$ADDON_INDEX"
-
-  if [ -s "$ADDON_MANIFEST" ] && grep -Fq '"id": "dropbox-test-uploader"' "$ADDON_MANIFEST"; then
-    CURRENT_VERSION="$(sed -n '/"version"[[:space:]]*:/,/]/p' "$ADDON_MANIFEST" | awk '/^[[:space:]]*[0-9]/ { line=$0; gsub(/[^0-9]/, "", line); if (count++) version=version "." line; else version=line } END { print version }')"
-    if [ "$CURRENT_VERSION" = "$ADDON_VERSION" ]; then
-      say "Dropbox Private Upload Support $ADDON_VERSION is already installed through KPM."
-      return 0
-    fi
-  fi
-
-  say "Installing Dropbox Private Upload Support $ADDON_VERSION from the configured KPM repository..."
-  say "Using the repository package ID '$ADDON_ID'; detailed KPM dependency diagnostics follow."
-  if run_and_show "$KPM" -d -y install "$ADDON_ID"; then
-    say "SUCCESS — Dropbox Test Uploader $ADDON_VERSION installed through KPM."
-    return 0
-  else
-    RC=$?
-    say "ERROR — Private Dropbox Upload Support installation failed (exit code $RC); see dependency diagnostics above."
-    return "$RC"
-  fi
-}
 say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
   say ""
-  say "Checking the private Dropbox upload support package..."
-  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but private Dropbox upload support was not installed; see the error above."; fi
+  say "The legacy Dropbox add-on is retired; the core package now owns the private upload helpers."
   say ""
   say "Running cleanup from the newly installed package version..."
   if [ -x "$DOCS/KPM-Update-All.sh" ]; then
@@ -356,10 +340,18 @@ if run_and_show "$KPM" -y upgrade; then
     else
       say "WARNING — the newly installed cleanup pass reported unresolved items."
     fi
-  elif cleanup_retired_files; then
-    say "SUCCESS — retired artifacts are absent or removed."
   else
-    say "WARNING — unresolved retired artifacts will be checked again next time."
+    retire_legacy_dropbox_addon
+    RETIRE_STATUS=$?
+    cleanup_retired_files
+    CLEANUP_STATUS=$?
+    restore_private_dropbox_helpers
+    RESTORE_STATUS=$?
+    if [ "$RETIRE_STATUS" -eq 0 ] && [ "$CLEANUP_STATUS" -eq 0 ] && [ "$RESTORE_STATUS" -eq 0 ]; then
+      say "SUCCESS — legacy Dropbox package removed and private helpers restored."
+    else
+      say "WARNING — unresolved Dropbox retirement or cleanup items will be checked again next time."
+    fi
   fi
   say ""
   say "Regenerating the Kindle software version report..."

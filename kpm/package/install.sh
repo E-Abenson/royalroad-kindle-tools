@@ -45,7 +45,7 @@ install_scriptlet() {
 
 
 # Install the independent manual Dropbox file browser for KOReader.
-# It shares the exact three-line OAuth credential file with the separate KPM add-on.
+# It shares the same private three-line credential file with the bundled automatic KPP uploader.
 install_dropbox_koreader_plugin() {
   SOURCE_ARCHIVE="files/dropbox.koplugin.tar.gz"
   KO_ROOT="/mnt/us/koreader"
@@ -297,6 +297,35 @@ install_screenlockpin_plugin() {
 }
 
 
+install_private_dropbox_helper() {
+  ITEM="$1"
+  SOURCE="files/$ITEM"
+  DEST_DIR="$INTERNAL_DIR/dropbox-uploader"
+  DEST="$DEST_DIR/$ITEM"
+  TEMP="$DEST.new.$(date +%s)"
+
+  case "$ITEM" in
+    Dropbox-Setup.sh|dropbox-auto-upload.sh) ;;
+    *) say "ERROR: Unsafe private Dropbox helper name: $ITEM"; return 1 ;;
+  esac
+  [ -s "$SOURCE" ] || { say "ERROR: Private Dropbox helper source is missing: $SOURCE"; return 1; }
+  [ ! -L "$INTERNAL_DIR" ] || { say "ERROR: Refusing to install Dropbox helpers through a symbolic link."; return 1; }
+  mkdir -p "$DEST_DIR" || return 1
+  [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a Dropbox helper directory symlink."; return 1; }
+  chmod 700 "$INTERNAL_DIR" "$DEST_DIR" 2>/dev/null || true
+
+  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
+    chmod 700 "$DEST" 2>/dev/null || true
+    say "Private Dropbox helper is already current: $ITEM"
+    return 0
+  fi
+  rm -f "$TEMP"
+  cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
+  chmod 700 "$TEMP" || { rm -f "$TEMP"; return 1; }
+  mv -f "$TEMP" "$DEST" || { rm -f "$TEMP"; return 1; }
+  say "Installed private Dropbox helper: $ITEM"
+}
+
 policy_has() {
   awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
 }
@@ -320,6 +349,9 @@ while IFS='|' read -r ACTION ITEM; do
       [ "$ITEM" = "RoyalRoadTools-Version-Info.sh" ] && [ -s "scriptlets/$ITEM" ] || { say "ERROR: Invalid private helper in deployment policy: $ITEM"; exit 1; }
       install_scriptlet "scriptlets/$ITEM" "$INTERNAL_DIR/version-info.sh"
       ;;
+    install-private-dropbox-helper)
+      install_private_dropbox_helper "$ITEM" || exit 1
+      ;;
     install-plugin)
       case "$ITEM" in
         dropbox.koplugin) INSTALL_DROPBOX_PLUGIN=1 ;;
@@ -340,6 +372,17 @@ while IFS='|' read -r ACTION ITEM; do
 done < "$POLICY"
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
+# Remove the old visible Dropbox setup/test launcher files. The importer and
+# automatic uploader now live only under the private .royalroadtools directory.
+rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/Dropbox-Setup.log" \
+  "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh" \
+  "$DOCS/Dropbox-Test-Upload.log" "$DOCS/dropbox-test-upload.log"
+if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
+  rm -f "$DOCS/dropbox-uploader.txt" "$DOCS/dropbox-uploader.conf" \
+    "$DOCS/Downloads/dropbox-uploader.txt" "$DOCS/Downloads/dropbox-uploader.conf" \
+    "/mnt/us/downloads/dropbox-uploader.txt" "/mnt/us/downloads/dropbox-uploader.conf" \
+    "/mnt/us/Downloads/dropbox-uploader.txt" "/mnt/us/Downloads/dropbox-uploader.conf"
+fi
 say "Deployment policy applied: maintenance, diagnostic, and one-time KPP Mods setup launchers are managed."
 say "The native exporter, Hermes exporter and USB screen inspector are retired and removed."
 say "The existing Rav Zvi USB overlay remains separate and is not installed or reapplied by the core package."
