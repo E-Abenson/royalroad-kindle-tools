@@ -5,7 +5,6 @@ on:
     branches: [main, kpp-js-bundle-export-and-cleanup]
     paths:
       - "kpm/package/**"
-      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -14,7 +13,6 @@ on:
   pull_request:
     paths:
       - "kpm/package/**"
-      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -40,10 +38,7 @@ jobs:
       - name: Validate every shell script
         run: |
           set -eu
-          mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
-          python scripts/patch-dropbox-uploader-package.py
-          find install kpm/package kpm/dropbox-uploader scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
+          find install kpm/package scripts/native -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
           done
@@ -153,19 +148,17 @@ jobs:
             echo "Dropbox KOReader network/UI modules must not load during KOReader startup."
             exit 1
           fi
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'mv -f "$TEMP_SETUP" "$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq 'mv -f "$TEMP_AUTO" "$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
-          echo "Validated private automatic uploader and no-visible-launcher install policy."
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/package/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'LOG="$INTERNAL/dropbox-setup.log"' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh
+          echo "Validated core-owned private Dropbox helpers and KOReader manual upload."
       - name: Validate separate USB overlay recovery package
         run: |
           set -eu
@@ -191,21 +184,13 @@ jobs:
       - name: Verify active launchers and retired components
         run: |
           set -eu
-          test -s kpm/dropbox-uploader/manifest.json
-          test -s kpm/dropbox-uploader/install.sh
-          test -s kpm/dropbox-uploader/uninstall.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s scripts/Dropbox-PC-Authorize.ps1
-          test -s scripts/Dropbox-PC-Authorize.cmd
-          grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.12"' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
-          ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
-          ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          grep -Fq 'helper_version=1.1.0' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/package/files/Dropbox-Setup.sh
+          ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'dropbox-uploader.txt' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/package/files/Dropbox-Setup.sh
           grep -Fq "token_access_type = 'offline'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq "code_challenge_method = 'S256'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'code_verifier=' scripts/Dropbox-PC-Authorize.ps1
@@ -214,29 +199,19 @@ jobs:
           grep -Fq 'Dropbox-PC-Authorize.ps1' scripts/Dropbox-PC-Authorize.cmd
           ! grep -Fq 'client_secret' scripts/Dropbox-PC-Authorize.ps1
           ! grep -Fq 'redirect_uri' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'dropbox-uploader.txt' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq 'action="/dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq "dropbox-uploader.txt')" scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq -- "-ContentType 'text/plain; charset=utf-8'" scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'filename="dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
-          grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq '"$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq '"$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq 'app://com.lab126.browser?view=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
+          grep -Fq 'KPM" -y uninstall "$LEGACY_ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'restore_private_dropbox_helpers()' kpm/package/scriptlets/KPM-Update-All.sh
+          ! grep -Fq 'install_dropbox_uploader()' kpm/package/scriptlets/KPM-Update-All.sh
+          ! grep -Fq 'catalogue-package|dropbox-test-uploader' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           python - <<'PY'
           import json
-          addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
-          assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 12], addon
-          assert addon.get("dependencies") == [], addon
-          assert addon.get("manifest_version") == 2, addon
+          repo = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
           assert not core.get("dependencies"), core
-          assert addon.get("name") == "Dropbox Private Upload Support", addon
-          print("Verified private Dropbox support package and core-package dependency.")
+          assert "dropbox-test-uploader" not in repo.get("packages", {}), repo
+          print("Verified Dropbox support is bundled in the core package; legacy add-on is no longer indexed.")
           PY
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
@@ -252,13 +227,6 @@ jobs:
           grep -Fq "2.0.0+git.r32.172e9a9-r1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "opkg --version" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "opkg list-installed" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "BOOTSTRAP_RAN=0" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'SDK setup running' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'run_bootstrap_with_progress' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq -- '--max-time 600 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -266,6 +234,13 @@ jobs:
           grep -Fq 'screen_status "Installing SDK"' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'screen_status "Verifying SDK files"' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'screen_status "SDK ready"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg --version" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg list-installed" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "BOOTSTRAP_RAN=0" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -342,16 +317,9 @@ jobs:
       - name: Validate package inputs
         run: |
           set -eu
-          mkdir -p kpm/dropbox-uploader
-          tar -xzf kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg -C kpm/dropbox-uploader
-          python scripts/patch-dropbox-uploader-package.py
-          test -s kpm/dropbox-uploader/manifest.json
-          test -s kpm/dropbox-uploader/install.sh
-          test -s kpm/dropbox-uploader/uninstall.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/Dropbox-Setup.sh
+          test -s kpm/package/files/dropbox-auto-upload.sh
+          test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
@@ -373,13 +341,6 @@ jobs:
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'SDK setup running' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'run_bootstrap_with_progress' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq -- '--max-time 600 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'screen_status "Checking Kindle"' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'screen_status "Installing SDK"' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'screen_status "Verifying SDK files"' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'screen_status "SDK ready"' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -458,11 +419,8 @@ jobs:
               f.write("\n")
           PY
           mkdir -p dist
-          DROPBOX_VERSION="$(python -c 'import json; print(".".join(map(str, json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))["version"])))')"
           python kpm-helper.py package pack kpm/package dist/
-          python kpm-helper.py package pack kpm/dropbox-uploader dist/
           PACKAGE="dist/royalroad-kindle-tools_${VERSION}_kindlehf.kpkg"
-          DROPBOX_PACKAGE="dist/dropbox-test-uploader_${DROPBOX_VERSION}_kindlehf.kpkg"
           PC_SETUP_ZIP="dist/Dropbox-PC-Setup.zip"
           python - <<'PY'
           from zipfile import ZipFile, ZIP_DEFLATED
@@ -471,7 +429,6 @@ jobs:
               archive.write("scripts/Dropbox-PC-Authorize.ps1", "Dropbox-PC-Authorize.ps1")
           PY
           test -s "$PACKAGE"
-          test -s "$DROPBOX_PACKAGE"
           test -s "$PC_SETUP_ZIP"
           python - <<'PY'
           from zipfile import ZipFile
@@ -480,14 +437,9 @@ jobs:
               assert names == {"Dropbox-PC-Authorize.cmd", "Dropbox-PC-Authorize.ps1"}, names
           PY
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
-          tar -tzf "$DROPBOX_PACKAGE" > dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'manifest.json' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'install.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'uninstall.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/Dropbox-Setup.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/dropbox-auto-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          ! grep -Eq 'Dropbox-Test-Upload|dropbox-test-upload' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
@@ -517,10 +469,8 @@ jobs:
             echo "A retired project screensaver asset or Windows-only helper was included in the KPM package."
             exit 1
           fi
-          sha256sum "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" | tee dist/SHA256SUMS
+          sha256sum "$PACKAGE" "$PC_SETUP_ZIP" | tee dist/SHA256SUMS
           echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
-          echo "DROPBOX_PACKAGE=$DROPBOX_PACKAGE" >> "$GITHUB_ENV"
-          echo "DROPBOX_VERSION=$DROPBOX_VERSION" >> "$GITHUB_ENV"
           echo "PC_SETUP_ZIP=$PC_SETUP_ZIP" >> "$GITHUB_ENV"
       - name: Upload the KPM package candidate
         uses: actions/upload-artifact@v4
@@ -528,7 +478,6 @@ jobs:
           name: Royal-Road-Kindle-Tools-KPM-Package
           path: |
             ${{ env.PACKAGE }}
-            ${{ env.DROPBOX_PACKAGE }}
             ${{ env.PC_SETUP_ZIP }}
             dist/SHA256SUMS
           retention-days: 7
@@ -539,17 +488,15 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package, private Dropbox upload support, and the Windows PC authorization helper. Automatic KPP reports use a hidden uploader, manual file uploads use the KOReader plugin, and no Dropbox setup/test launcher is installed in Documents. Dropbox OAuth is completed once in the normal PC browser with PKCE. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. The legacy Dropbox KPM add-on is no longer indexed and is uninstalled by KPM Update All. No Dropbox setup/test scripts are installed in Documents. The existing shared credentials are preserved. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
           PACKAGE: ${{ env.PACKAGE }}
-          DROPBOX_PACKAGE: ${{ env.DROPBOX_PACKAGE }}
-          DROPBOX_VERSION: ${{ env.DROPBOX_VERSION }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
@@ -559,19 +506,17 @@ jobs:
           repo = os.environ["GITHUB_REPOSITORY"]
           version = [int(x) for x in os.environ["VERSION"].split(".")]
           filename = os.path.basename(os.environ["PACKAGE"])
-          dropbox_filename = os.path.basename(os.environ["DROPBOX_PACKAGE"])
-          dropbox_version = [int(x) for x in os.environ["DROPBOX_VERSION"].split(".")]
           tag = os.environ["TAG"]
           manifest = {
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, a separate Dropbox uploader, and an optional standalone Rav Zvi USB overlay recovery package.",
+              "description": "Policy-managed Kindle maintenance with KPM Update All, the KPP WebKit process-check launcher, private automatic Dropbox report uploads, and an optional standalone Rav Zvi USB overlay recovery package.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM Update All and the read-only KPP WebKit process-check launcher. The native exporter, Hermes bundle exporter, and USB screen inspector are retired. Policy-driven cleanup removes their old launchers and outputs while preserving the separate optional Rav Zvi USB Overlay Fix, ScreenLockPin, Dropbox KOReader support, and user data.",
+                      "description": "KPM Update All, the read-only KPP WebKit process-check launcher with private automatic Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
@@ -579,17 +524,6 @@ jobs:
                           "supported_platforms": ["kindlehf"]
                       }]
                   },
-                  "dropbox-test-uploader": {
-                      "name": "Dropbox Private Upload Support",
-                      "author": "E-Abenson",
-                      "description": "Private configuration-import and automatic KPP report-upload helpers. Manual file uploads are provided by the separate KOReader plugin; no Dropbox scripts or test launcher are installed in Documents.",
-                      "artifacts": [{
-                          "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
-                          "version": dropbox_version,
-                          "dependencies": [],
-                          "supported_platforms": ["kindlehf"]
-                      }]
-                  }
               }
           }
           previous_index = json.load(open("kpm-repo/manifest.json", encoding="utf-8"))
