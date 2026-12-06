@@ -154,7 +154,7 @@ jobs:
           grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/package/files/dropbox-auto-upload.sh
           grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/package/files/dropbox-auto-upload.sh
           test -s kpm/package/files/Dropbox-Setup.sh
-          grep -Fq 'LOG="$INTERNAL/dropbox-setup.log"' kpm/package/files/Dropbox-Setup.sh
+          grep -Fq 'LOG="$HELPER_DIR/dropbox-setup.log"' kpm/package/files/Dropbox-Setup.sh
           grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh

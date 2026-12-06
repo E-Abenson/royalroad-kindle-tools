@@ -13,6 +13,10 @@ SOURCE=""
 TEMP_CONF=""
 
 umask 077
+[ ! -L "/mnt/us/.royalroadtools" ] && [ ! -L "$HELPER_DIR" ] || {
+    printf '%s\n' "Dropbox setup failed: refusing to use a symbolic-link helper directory."
+    exit 1
+}
 mkdir -p "$DOCS" "$INTERNAL" "$HELPER_DIR" || {
     printf '%s\n' "Dropbox setup failed: cannot access private Kindle storage."
     exit 1
@@ -92,7 +96,7 @@ if [ -z "$SOURCE" ]; then
         printf '%s\n' "Private configuration: Documents/.royalroadtools/dropbox-uploader.conf"
         exit 0
     fi
-    fail "No dropbox-uploader.txt was found. Run Dropbox-PC-Authorize.cmd on your Windows PC, download the text file to Kindle Documents, then run Documents/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh again."
+    fail "No dropbox-uploader.txt was found. Run Dropbox-PC-Authorize.cmd on your Windows PC, download the text file to Kindle Documents, then run /mnt/us/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh again."
 fi
 
 log "Found the PC-generated configuration file at $SOURCE."

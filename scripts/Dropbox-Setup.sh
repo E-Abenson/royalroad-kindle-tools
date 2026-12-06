@@ -13,6 +13,10 @@ SOURCE=""
 TEMP_CONF=""
 
 umask 077
+[ ! -L "/mnt/us/.royalroadtools" ] && [ ! -L "$HELPER_DIR" ] || {
+    printf '%s\n' "Dropbox setup failed: refusing to use a symbolic-link helper directory."
+    exit 1
+}
 mkdir -p "$DOCS" "$INTERNAL" "$HELPER_DIR" || {
     printf '%s\n' "Dropbox setup failed: cannot access private Kindle storage."
     exit 1
