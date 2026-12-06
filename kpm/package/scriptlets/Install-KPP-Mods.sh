@@ -29,6 +29,7 @@ UPSTREAM_COMMIT=add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1
 UPSTREAM_BASE="https://raw.githubusercontent.com/katadelos/eink-opkg-beta/$UPSTREAM_COMMIT"
 INSTALLER_URL="$UPSTREAM_BASE/install.sh"
 KPPMODS_VERSION=2.0.0+git.r32.172e9a9-r1
+BOOTSTRAP_RAN=0
 
 mkdir -p "$INTERNAL"
 : >> "$LOG"
@@ -141,6 +142,7 @@ if [ ! -s "$SDK_MARKER" ]; then
       fail "The official eInk SDK bootstrap failed. It can be rerun; see the private log."
     rm -f "$TMP_INSTALLER"
     TMP_INSTALLER=
+    BOOTSTRAP_RAN=1
   else
     say "Stage 1/2: the eInk SDK already exists; checking its layout and feed."
   fi
@@ -151,10 +153,16 @@ if [ ! -s "$SDK_MARKER" ]; then
   [ -x "$SDK_ROOT/usr/bin/opkg" ] || fail "The SDK opkg command is not executable."
   grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
     fail "The SDK package feed is not pinned to the reviewed upstream snapshot; leaving its configuration untouched."
-  say "Activating the eInk SDK command links for the current boot."
-  /bin/sh "$SDK_ROOT/control/activate" || fail "The eInk SDK could not be activated for this boot."
+  if [ "$BOOTSTRAP_RAN" -eq 0 ]; then
+    say "Activating the existing eInk SDK command links for the current boot."
+    /bin/sh "$SDK_ROOT/control/activate" || fail "The existing eInk SDK could not be activated for this boot."
+  else
+    say "The official SDK bootstrap already activated the command links; skipping a duplicate activation."
+  fi
   . "$SDK_ENV"
   command -v opkg >/dev/null 2>&1 || fail "The SDK environment does not expose opkg."
+  opkg --version >/dev/null 2>&1 || fail "The SDK opkg executable could not run; the SDK is not ready."
+  opkg list-installed >/dev/null 2>&1 || fail "The SDK opkg database could not be read; the SDK is not ready."
 
   {
     printf 'sdk_ready_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
