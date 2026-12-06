@@ -61,14 +61,14 @@ cleanup() {
 run_bootstrap_with_progress() {
   TMP_BOOTSTRAP_STATUS="/tmp/royalroad-kppmods-bootstrap-status.$"
   rm -f "$TMP_BOOTSTRAP_STATUS"
-  (
-    if /bin/sh "$TMP_PATCHED" "$UPSTREAM_BASE"; then
-      printf '0\n' > "$TMP_BOOTSTRAP_STATUS"
+  /bin/sh -c '
+    if /bin/sh "$1" "$2"; then
+      printf "0\n" > "$3"
     else
-      RESULT=$?
-      printf '%s\n' "$RESULT" > "$TMP_BOOTSTRAP_STATUS"
+      result=$?
+      printf "%s\n" "$result" > "$3"
     fi
-  ) &
+  ' sh "$TMP_PATCHED" "$UPSTREAM_BASE" "$TMP_BOOTSTRAP_STATUS" &
   BOOTSTRAP_PID=$!
   ELAPSED=0
   while [ ! -s "$TMP_BOOTSTRAP_STATUS" ]; do
