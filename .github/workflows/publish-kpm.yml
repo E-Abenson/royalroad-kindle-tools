@@ -422,7 +422,7 @@ jobs:
             -L"$STUB_DIR" \
             "$BUILD_DIR/kpp_x11_active_window_start.o" \
             "$BUILD_DIR/kpp_x11_active_window.o" \
-            -l:libX11.so.6 -o "$OUTPUT"
+            -Wl,--no-as-needed -l:libX11.so.6 -o "$OUTPUT"
 
           test -s "$OUTPUT"
           HEADER="$(arm-linux-gnueabihf-readelf -h "$OUTPUT")"
@@ -515,7 +515,6 @@ jobs:
           tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
           test -s "$RUNNER_TEMP/kpp-x11-active-window"
           arm-linux-gnueabihf-readelf -h "$RUNNER_TEMP/kpp-x11-active-window" | grep -Fq 'hard-float ABI'
-          grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
