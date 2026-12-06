@@ -41,6 +41,8 @@ for ITEM in Kindle-Version-Report.txt .RoyalRoadTools-installed-version.txt \
   .USB-Screen-Inspection-delete-url.txt; do
   rm -f "$DOCS/$ITEM"
 done
+rm -f "/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
+rmdir "/mnt/us/.royalroadtools/bin" 2>/dev/null || true
 rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh" \
   "$DOCS/.royalroadtools/bytecode-export.sh" \
   "$DOCS/.royalroadtools/inspector-upload.sh" \
