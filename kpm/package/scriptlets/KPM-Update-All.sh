@@ -263,11 +263,17 @@ restore_private_dropbox_helpers() {
 # after package files have been installed, without restarting the KPM upgrade.
 if [ "${1:-}" = "--cleanup-only" ]; then
   say "Running the post-install Dropbox retirement and artifact cleanup pass..."
-  if retire_legacy_dropbox_addon && cleanup_retired_files && restore_private_dropbox_helpers; then
+  retire_legacy_dropbox_addon
+  RETIRE_STATUS=$?
+  cleanup_retired_files
+  CLEANUP_STATUS=$?
+  restore_private_dropbox_helpers
+  RESTORE_STATUS=$?
+  if [ "$RETIRE_STATUS" -eq 0 ] && [ "$CLEANUP_STATUS" -eq 0 ] && [ "$RESTORE_STATUS" -eq 0 ]; then
     say "SUCCESS — old Dropbox package removed, private upload support restored, and retired files cleaned."
     exit 0
   fi
-  say "WARNING — Dropbox retirement or cleanup reported unresolved items."
+  say "WARNING — Dropbox retirement, helper restoration, or artifact cleanup reported unresolved items."
   exit 1
 fi
 
@@ -334,10 +340,18 @@ if run_and_show "$KPM" -y upgrade; then
     else
       say "WARNING — the newly installed cleanup pass reported unresolved items."
     fi
-  elif retire_legacy_dropbox_addon && cleanup_retired_files && restore_private_dropbox_helpers; then
-    say "SUCCESS — legacy Dropbox package removed and private helpers restored."
   else
-    say "WARNING — unresolved Dropbox retirement or cleanup items will be checked again next time."
+    retire_legacy_dropbox_addon
+    RETIRE_STATUS=$?
+    cleanup_retired_files
+    CLEANUP_STATUS=$?
+    restore_private_dropbox_helpers
+    RESTORE_STATUS=$?
+    if [ "$RETIRE_STATUS" -eq 0 ] && [ "$CLEANUP_STATUS" -eq 0 ] && [ "$RESTORE_STATUS" -eq 0 ]; then
+      say "SUCCESS — legacy Dropbox package removed and private helpers restored."
+    else
+      say "WARNING — unresolved Dropbox retirement or cleanup items will be checked again next time."
+    fi
   fi
   say ""
   say "Regenerating the Kindle software version report..."
