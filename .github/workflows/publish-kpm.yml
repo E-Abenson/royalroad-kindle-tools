@@ -153,14 +153,19 @@ jobs:
             echo "Dropbox KOReader network/UI modules must not load during KOReader startup."
             exit 1
           fi
-          grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
+          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           grep -Fq 'https://api.dropbox.com/oauth2/token' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           grep -Fq 'https://content.dropboxapi.com/2/files/upload' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           grep -Fq 'Dropbox-API-Arg: $UPLOAD_ARGS' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           grep -Fq 'CONF="$INTERNAL/dropbox-uploader.conf"' kpm/dropbox-uploader/files/dropbox-auto-upload.sh
-          grep -Fq 'dropbox-auto-upload.sh' kpm/dropbox-uploader/install.sh
-          echo "Validated manual Dropbox upload and reusable automatic report uploader."
+          grep -Fq 'mv -f "$TEMP_SETUP" "$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq 'mv -f "$TEMP_AUTO" "$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
+          echo "Validated private automatic uploader and no-visible-launcher install policy."
       - name: Validate separate USB overlay recovery package
         run: |
           set -eu
@@ -190,14 +195,14 @@ jobs:
           test -s kpm/dropbox-uploader/install.sh
           test -s kpm/dropbox-uploader/uninstall.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
+          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s scripts/Dropbox-PC-Authorize.ps1
           test -s scripts/Dropbox-PC-Authorize.cmd
           grep -Fq 'helper_version=1.1.0' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'EXPECTED_APP_KEY="qvov9nlzw9d19u9"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq 'ADDON_INDEX_URL=' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.11"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'ADDON_FALLBACK_VERSION="1.0.12"' kpm/package/scriptlets/KPM-Update-All.sh
           grep -Fq 'run_and_show "$KPM" -d -y install "$ADDON_ID"' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Fq 'file://$ADDON_CACHE' kpm/package/scriptlets/KPM-Update-All.sh
           ! grep -Eiq 'busybox|netcat|httpd|lipc|localhost|openssl|code_challenge|oauth2/authorize|api.dropbox.com' kpm/dropbox-uploader/files/Dropbox-Setup.sh
@@ -215,21 +220,23 @@ jobs:
           grep -Fq -- "-ContentType 'text/plain; charset=utf-8'" scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'filename="dropbox-uploader.txt"' scripts/Dropbox-PC-Authorize.ps1
           grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq '"$HELPERS/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq '"$HELPERS/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
-          grep -Fq '"$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq '"$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          grep -Fq '"$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
           ! grep -Fq 'app://com.lab126.browser?view=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           python - <<'PY'
           import json
           addon = json.load(open("kpm/dropbox-uploader/manifest.json", encoding="utf-8"))
           core = json.load(open("kpm/package/manifest.json", encoding="utf-8"))
           assert addon.get("id") == "dropbox-test-uploader", addon
-          assert addon.get("version") == [1, 0, 11], addon
+          assert addon.get("version") == [1, 0, 12], addon
           assert addon.get("dependencies") == [], addon
           assert addon.get("manifest_version") == 2, addon
           assert not core.get("dependencies"), core
-          print("Verified separate Dropbox uploader package and core-package dependency.")
+          assert addon.get("name") == "Dropbox Private Upload Support", addon
+          print("Verified private Dropbox support package and core-package dependency.")
           PY
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
@@ -335,8 +342,8 @@ jobs:
           test -s kpm/dropbox-uploader/install.sh
           test -s kpm/dropbox-uploader/uninstall.sh
           test -s kpm/dropbox-uploader/files/Dropbox-Setup.sh
-          test -s kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
-          test -s kpm/dropbox-uploader/files/dropbox-test-upload.sh
+          test ! -e kpm/dropbox-uploader/files/Dropbox-Test-Upload.sh
+          test ! -e kpm/dropbox-uploader/files/dropbox-test-upload.sh
           test -s kpm/dropbox-uploader/files/dropbox-auto-upload.sh
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           test -s kpm/package/deployment-policy.tsv
@@ -465,8 +472,8 @@ jobs:
           grep -qx 'install.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'uninstall.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/Dropbox-Test-Upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
-          grep -qx 'files/dropbox-test-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          grep -qx 'files/dropbox-auto-upload.sh' dist/DROPBOX-PACKAGE-CONTENTS.txt
+          ! grep -Eq 'Dropbox-Test-Upload|dropbox-test-upload' dist/DROPBOX-PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
@@ -520,7 +527,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$DROPBOX_PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package, Dropbox Test Uploader add-on, and Windows PC authorization helper. Dropbox OAuth is completed once in the normal PC browser with PKCE; the Kindle only imports the private configuration over a temporary one-use local Wi-Fi transfer page. The Kindle does not run an OAuth server or display Dropbox login. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package, private Dropbox upload support, and the Windows PC authorization helper. Automatic KPP reports use a hidden uploader, manual file uploads use the KOReader plugin, and no Dropbox setup/test launcher is installed in Documents. Dropbox OAuth is completed once in the normal PC browser with PKCE. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
@@ -559,9 +566,9 @@ jobs:
                       }]
                   },
                   "dropbox-test-uploader": {
-                      "name": "Dropbox Test Uploader",
+                      "name": "Dropbox Private Upload Support",
                       "author": "E-Abenson",
-                      "description": "Windows PC Dropbox PKCE authorization, Kindle-side configuration import, and direct single-file upload for a current Kindle test result.",
+                      "description": "Private configuration-import and automatic KPP report-upload helpers. Manual file uploads are provided by the separate KOReader plugin; no Dropbox scripts or test launcher are installed in Documents.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{dropbox_filename}",
                           "version": dropbox_version,
