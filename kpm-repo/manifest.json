@@ -10,11 +10,11 @@
       "description": "KPM Update All and the read-only KPP WebKit process-check launcher. The native exporter, Hermes bundle exporter, and USB screen inspector are retired. Policy-driven cleanup removes their old launchers and outputs while preserving the separate optional Rav Zvi USB Overlay Fix, ScreenLockPin, Dropbox KOReader support, and user data.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.175/royalroad-kindle-tools_1.1.175_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.176/royalroad-kindle-tools_1.1.176_kindlehf.kpkg",
           "version": [
             1,
             1,
-            175
+            176
           ],
           "dependencies": [],
           "supported_platforms": [
@@ -29,7 +29,7 @@
       "description": "Private configuration-import and automatic KPP report-upload helpers. Manual file uploads are provided by the separate KOReader plugin; no Dropbox scripts or test launcher are installed in Documents.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.175/dropbox-test-uploader_1.0.12_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.176/dropbox-test-uploader_1.0.12_kindlehf.kpkg",
           "version": [
             1,
             0,
