@@ -282,7 +282,7 @@ if [ -x "$NATIVE_X11_HELPER" ]; then
   NATIVE_X11_RC=$?
   if [ -n "$NATIVE_X11_OUTPUT" ]; then
     say "NATIVE_X11_QUERY $NATIVE_X11_OUTPUT"
-    NATIVE_X11_PID="$(printf '%s\\n' "$NATIVE_X11_OUTPUT" | sed -n 's/.* pid=\\([0-9][0-9]*\\) class=.*/\\1/p' | head -n 1)"
+    NATIVE_X11_PID="$(printf '%s\n' "$NATIVE_X11_OUTPUT" | sed -n 's/.* pid=\([0-9][0-9]*\) class=.*/\1/p' | head -n 1)"
     case "$NATIVE_X11_PID" in
       ''|*[!0-9]*) ;;
       *) BEST_OWNER_PID="$NATIVE_X11_PID" ;;
