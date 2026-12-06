@@ -184,10 +184,7 @@ if [ "$WORKER_MODE" -eq 0 ]; then
   command -v setsid >/dev/null 2>&1 || fail "setsid is required to keep the installer alive while the upstream package restarts KPP."
   say "Starting the second stage in a detached session so the KPP restart cannot terminate the installer."
   setsid /bin/sh -c 'sleep 2; exec /bin/sh "$1" --worker' sh "$SELF" </dev/null >/dev/null 2>&1 &
-  WORKER_PID=$!
-  sleep 1
-  kill -0 "$WORKER_PID" 2>/dev/null || fail "The detached KPP Mods installation worker did not start."
-  say "Detached installation worker started (pid $WORKER_PID). It will update this private log."
+  say "Detached installation worker launched. It will update this private log."
   notify "KPP Mods setup running; see private log for status."
   # The child inherits ownership of the lock and releases it on exit.
   trap - EXIT HUP INT TERM
