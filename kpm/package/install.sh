@@ -4,6 +4,8 @@
 set -e
 DOCS="/mnt/us/documents"
 INTERNAL_DIR="$DOCS/.royalroadtools"
+DROPBOX_ROOT="/mnt/us/.royalroadtools"
+DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"
 POLICY="deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL_DIR"
 # One-time migration from the former queue-based cleaner. This package install
@@ -300,7 +302,7 @@ install_screenlockpin_plugin() {
 install_private_dropbox_helper() {
   ITEM="$1"
   SOURCE="files/$ITEM"
-  DEST_DIR="$INTERNAL_DIR/dropbox-uploader"
+  DEST_DIR="$DROPBOX_DIR"
   DEST="$DEST_DIR/$ITEM"
   TEMP="$DEST.new.$(date +%s)"
 
@@ -309,10 +311,10 @@ install_private_dropbox_helper() {
     *) say "ERROR: Unsafe private Dropbox helper name: $ITEM"; return 1 ;;
   esac
   [ -s "$SOURCE" ] || { say "ERROR: Private Dropbox helper source is missing: $SOURCE"; return 1; }
-  [ ! -L "$INTERNAL_DIR" ] || { say "ERROR: Refusing to install Dropbox helpers through a symbolic link."; return 1; }
-  mkdir -p "$DEST_DIR" || return 1
-  [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a Dropbox helper directory symlink."; return 1; }
-  chmod 700 "$INTERNAL_DIR" "$DEST_DIR" 2>/dev/null || true
+  [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install Dropbox helpers through a symbolic link."; return 1; }
+  mkdir -p "$DROPBOX_ROOT" "$DEST_DIR" || return 1
+  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a Dropbox helper directory symlink."; return 1; }
+  chmod 700 "$DROPBOX_ROOT" "$DEST_DIR" 2>/dev/null || true
 
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     chmod 700 "$DEST" 2>/dev/null || true
@@ -378,6 +380,14 @@ rm -f "$DOCS/Dropbox-Setup.sh" "$DOCS/dropbox-setup.sh" \
   "$DOCS/Dropbox-Auto-Upload.sh" "$DOCS/dropbox-auto-upload.sh" \
   "$DOCS/Dropbox-Setup.log" "$DOCS/Dropbox-Test-Upload.sh" "$DOCS/dropbox-test-upload.sh" \
   "$DOCS/Dropbox-Test-Upload.log" "$DOCS/dropbox-test-upload.log"
+# Remove the previous helpers from the hidden Documents subfolder after the new
+# copies have been installed outside Documents. Keep the shared config file.
+LEGACY_DROPBOX_DIR="$INTERNAL_DIR/dropbox-uploader"
+rm -f "$LEGACY_DROPBOX_DIR/Dropbox-Setup.sh" "$LEGACY_DROPBOX_DIR/dropbox-auto-upload.sh" \
+  "$LEGACY_DROPBOX_DIR/dropbox-setup.log" "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.sh" \
+  "$LEGACY_DROPBOX_DIR/dropbox-test-upload.sh" "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.log" \
+  "$LEGACY_DROPBOX_DIR/dropbox-test-upload.log"
+rmdir "$LEGACY_DROPBOX_DIR" 2>/dev/null || true
 if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
   rm -f "$DOCS/dropbox-uploader.txt" "$DOCS/dropbox-uploader.conf" \
     "$DOCS/Downloads/dropbox-uploader.txt" "$DOCS/Downloads/dropbox-uploader.conf" \

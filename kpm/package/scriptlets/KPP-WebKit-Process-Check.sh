@@ -6,7 +6,7 @@
 
 DOCS="/mnt/us/documents"
 REPORT="$DOCS/KPP-WebKit-Process-Check.txt"
-DROPBOX_HELPER="$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
+DROPBOX_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
 TEMP="$REPORT.tmp.$$"
 umask 077
 

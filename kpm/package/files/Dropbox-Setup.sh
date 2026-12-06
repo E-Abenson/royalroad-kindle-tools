@@ -5,18 +5,19 @@ set -eu
 
 DOCS="/mnt/us/documents"
 INTERNAL="$DOCS/.royalroadtools"
+HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"
 CONF="$INTERNAL/dropbox-uploader.conf"
 EXPECTED_APP_KEY="qvov9nlzw9d19u9"
-LOG="$INTERNAL/dropbox-setup.log"
+LOG="$HELPER_DIR/dropbox-setup.log"
 SOURCE=""
 TEMP_CONF=""
 
 umask 077
-mkdir -p "$DOCS" "$INTERNAL" || {
+mkdir -p "$DOCS" "$INTERNAL" "$HELPER_DIR" || {
     printf '%s\n' "Dropbox setup failed: cannot access private Kindle storage."
     exit 1
 }
-chmod 700 "$INTERNAL" 2>/dev/null || true
+chmod 700 "$INTERNAL" "$HELPER_DIR" 2>/dev/null || true
 : > "$LOG" || {
     printf '%s\n' "Dropbox setup failed: cannot create its private setup log."
     exit 1
@@ -64,7 +65,7 @@ log "Dropbox PC-authorization config import started; helper_version=1.1.0"
 log "The Kindle does not perform Dropbox login, OAuth, or local web-server work."
 
 mkdir -p "$INTERNAL" || fail "Could not create the private settings folder."
-chmod 700 "$INTERNAL" 2>/dev/null || true
+chmod 700 "$INTERNAL" "$HELPER_DIR" 2>/dev/null || true
 
 # Kindle Browser downloads can land in Documents or a Downloads subfolder.
 for CANDIDATE in \

@@ -41,10 +41,10 @@ The Rav Zvi USB Overlay Fix is a **separate KPM package** in the repository. Onc
 
 Dropbox has two active upload paths, and neither requires a visible Dropbox launcher in the Kindle Documents library:
 
-- **Automatic KPP reports:** `KPP-WebKit-Process-Check` saves its local report first, then calls the private helper at `Documents/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. Uploads use the saved refresh-token authorization and add a timestamped copy to the configured Dropbox folder. If upload fails, the local report remains on the Kindle.
+- **Automatic KPP reports:** `KPP-WebKit-Process-Check` saves its local report first, then calls the private helper at `/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. Uploads use the saved refresh-token authorization and add a timestamped copy to the configured Dropbox folder. If upload fails, the local report remains on the Kindle.
 - **Manual KOReader uploads:** the separate **Dropbox for KOReader** plugin lets you browse Kindle storage, select files, confirm the upload, and send them to Dropbox. It also provides the one-file `Upload to Dropbox` action in KOReader's long-press **Open with…** menu. This is manual and does not scan folders or upload automatically.
 
-Both paths use the same private credential file, `Documents/.royalroadtools/dropbox-uploader.conf`. The main Royal Road Kindle Tools package owns the automatic uploader and one-time configuration importer under the hidden `.royalroadtools/dropbox-uploader/` folder. There is no separate Dropbox KPM package. KPM Update All uninstalls the obsolete `dropbox-test-uploader` package, removes its old setup/test launchers and helpers, and restores the two required helpers from the core package. It preserves the shared credential file and the KOReader plugin.
+Both paths use the same private credential file, `Documents/.royalroadtools/dropbox-uploader.conf`. The main Royal Road Kindle Tools package owns the automatic uploader and one-time configuration importer under `/mnt/us/.royalroadtools/dropbox-uploader/`, outside Documents. There is no separate Dropbox KPM package. KPM Update All uninstalls the obsolete `dropbox-test-uploader` package, removes its old setup/test launchers and helpers, and restores the two required helpers from the core package. It preserves the shared credential file and the KOReader plugin.
 
 #### One-time Dropbox authorization
 
@@ -54,7 +54,7 @@ On the first run, the PC helper opens Dropbox in your normal Windows browser. Si
 
 The helper starts a temporary, one-use download page on the PC. On the Kindle, open the printed local URL in the Browser, enter the six-digit PIN shown in PowerShell, and download `dropbox-uploader.txt`. The PC and Kindle must be on the same private Wi-Fi network. This temporary transfer uses local HTTP, so use it only on a trusted private network, never public Wi-Fi. If Windows Firewall asks, allow PowerShell on private networks only.
 
-The one-time importer is retained privately at `Documents/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh`; it stores the credentials securely and removes the downloaded transfer file after a successful import. No repeated sign-in is needed while the saved refresh token remains valid.
+The one-time importer is retained privately at `/mnt/us/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh`; it stores the credentials securely and removes the downloaded transfer file after a successful import. No repeated sign-in is needed while the saved refresh token remains valid.
 
 ## Optional Batch Preparation
 
