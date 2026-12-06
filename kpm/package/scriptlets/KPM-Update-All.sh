@@ -234,7 +234,7 @@ restore_private_dropbox_helpers() {
   for ITEM in Dropbox-Setup.sh dropbox-auto-upload.sh; do
     SOURCE="$SOURCE_DIR/$ITEM"
     DEST="$PRIVATE_DIR/$ITEM"
-    TEMP="$DEST.new.$"
+    TEMP="$DEST.new.$(date +%s)"
     if [ ! -s "$SOURCE" ]; then
       say "ERROR — core package is missing private Dropbox helper: $SOURCE"
       return 1
