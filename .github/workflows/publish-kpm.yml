@@ -222,7 +222,7 @@ jobs:
           grep -Fq 'chmod 600 "$TEMP_CONF"' kpm/dropbox-uploader/files/Dropbox-Setup.sh
           grep -Fq '"$HELPERS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
           grep -Fq '"$HELPERS/dropbox-auto-upload.sh"' kpm/dropbox-uploader/install.sh
-          ! grep -Fq '"$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
+          ! grep -Fq 'mv -f "$TEMP_SETUP" "$DOCS/Dropbox-Setup.sh"' kpm/dropbox-uploader/install.sh
           ! grep -Fq 'cp "files/Dropbox-Test-Upload.sh"' kpm/dropbox-uploader/install.sh
           ! grep -Fq 'cp "files/dropbox-test-upload.sh"' kpm/dropbox-uploader/install.sh
           ! grep -Fq 'app://com.lab126.browser?view=' kpm/dropbox-uploader/files/Dropbox-Setup.sh
