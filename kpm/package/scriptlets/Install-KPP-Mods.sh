@@ -47,7 +47,7 @@ screen_status() {
 notify() { screen_status "$1"; }
 fail() {
   say "ERROR: $*"
-  notify "KPP Mods setup stopped; see private log"
+  notify "KPP Mods setup stopped - see log"
   exit 1
 }
 cleanup() {
@@ -59,7 +59,7 @@ cleanup() {
   fi
 }
 run_bootstrap_with_progress() {
-  TMP_BOOTSTRAP_STATUS="/tmp/royalroad-kppmods-bootstrap-status.$"
+  TMP_BOOTSTRAP_STATUS="/tmp/royalroad-kppmods-bootstrap-status-$(date +%s)"
   rm -f "$TMP_BOOTSTRAP_STATUS"
   /bin/sh -c '
     if /bin/sh "$1" "$2"; then
@@ -161,7 +161,7 @@ if [ ! -s "$SDK_MARKER" ]; then
   if [ "$SDK_READY" -eq 0 ]; then
     say "Stage 1/2: downloading and running the pinned eInk SDK/opkg bootstrap."
     screen_status "Downloading SDK installer"
-    TMP_INSTALLER="/tmp/royalroad-eink-opkg-install.$"
+    TMP_INSTALLER="/tmp/royalroad-eink-opkg-install-$(date +%s)"
     TMP_PATCHED="${TMP_INSTALLER}.patched"
     /usr/bin/curl -fL --connect-timeout 20 --max-time 90 "$INSTALLER_URL" -o "$TMP_INSTALLER" ||
       fail "Could not download the pinned upstream eInk SDK installer."
