@@ -1,5 +1,5 @@
 #!/bin/sh
-# KPP-CONSOLIDATED-COLLECTION-V1
+# KPP-CONSOLIDATED-COLLECTION-V2
 # One-shot, read-only runtime evidence collection for offline KPP investigation.
 # Keep the PlugWebView name as a tracked native-helper lead, not a process claim.
 # No binary analysis, hashing, compression, browser actions, or page-data access.
@@ -7,6 +7,7 @@
 DOCS="/mnt/us/documents"
 REPORT="$DOCS/KPP-WebKit-Process-Check.txt"
 DROPBOX_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
+NATIVE_X11_HELPER="/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
 TEMP="$REPORT.tmp.$$"
 umask 077
 
@@ -44,20 +45,23 @@ quick() {
 }
 
 say "KPP CONSOLIDATED RUNTIME DIAGNOSTIC"
-say "Collector: KPP-CONSOLIDATED-COLLECTION-V1"
+say "Collector: KPP-CONSOLIDATED-COLLECTION-V2"
 say "Generated: $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
 say "Purpose: one compact runtime snapshot for offline analysis of the KPP browser process, including a read-only check for KPP Mods native-extension prerequisites."
 say ""
 say "COLLECTION METHOD"
 say "- Reads selected /proc process metadata and library mapping paths, X11 window metadata, local X11 socket ownership, tool availability, and metadata for a short list of KPP application files."
-say "- Performs only read-only X11 queries. All X11 probes have a short timeout when the timeout utility is available."
+say "- Performs only read-only X11 queries. The bundled ARMHF helper reads only active-window identity properties; all probes have a short timeout when the timeout utility is available."
 say "- Does not run ELF inspection, disassembly, hashing, archive creation, package scans, recursive filesystem scans, or network discovery."
 say "- Existing native ELF and Hermes archives already supplied are intended to be analysed off the Kindle and are not re-exported."
 say ""
 say "PRIVACY BOUNDARY"
 say "- Does not read /proc/PID/cmdline, /proc/PID/environ, /proc/PID/mem, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript values, or page text."
 say "- Reads only the KPP Mods setup marker files and the last 80 lines of this project's private setup log; the log contains installer status/errors, not browser data or Dropbox credentials."
-say "- Does not send LIPC requests, browser actions, JavaScript, keyboard/mouse input, or network requests."
+say "- The bundled native helper reads only _NET_ACTIVE_WINDOW (or input focus as fallback), _NET_WM_PID, and WM_CLASS. It never requests window titles or any browser/page property."
+say "- Does not write LIPC properties, send LIPC events, or invoke browser actions. The only LIPC-backed call is the read-only KPP Mods health query in section 10."
+say "- Does not send JavaScript or keyboard/mouse input, and does not perform HTTP requests or network discovery while collecting the report."
+say "- After the report has been atomically saved, the launcher separately invokes the configured authenticated Dropbox uploader; this is the only network activity."
 say "- Does not install or enable KPP Mods, change KPP configuration, restart processes, navigate, or modify installed application files."
 say "- The report contains process IDs, process names, executable paths, selected library paths, window IDs/classes, local X11 socket metadata, and software/tool availability only."
 say ""
@@ -275,7 +279,25 @@ else
 fi
 
 say ""
-say "7. ALTERNATIVE READ-ONLY ACTIVE-WINDOW QUERIES"
+say "7. NATIVE AND ALTERNATIVE READ-ONLY ACTIVE-WINDOW QUERIES"
+if [ -x "$NATIVE_X11_HELPER" ]; then
+  NATIVE_X11_OUTPUT="$(quick "$NATIVE_X11_HELPER" 2>/dev/null)"
+  NATIVE_X11_RC=$?
+  if [ -n "$NATIVE_X11_OUTPUT" ]; then
+    say "NATIVE_X11_QUERY $NATIVE_X11_OUTPUT"
+    NATIVE_X11_PID="$(printf '%s\n' "$NATIVE_X11_OUTPUT" | sed -n 's/.* pid=\([0-9][0-9]*\) class=.*/\1/p' | head -n 1)"
+    case "$NATIVE_X11_PID" in
+      ''|*[!0-9]*) ;;
+      *) BEST_OWNER_PID="$NATIVE_X11_PID" ;;
+    esac
+  else
+    say "NATIVE_X11_QUERY unavailable (exit=$NATIVE_X11_RC)"
+  fi
+else
+  say "NATIVE_X11_HELPER unavailable at $NATIVE_X11_HELPER"
+fi
+
+
 XDOTOOL="$(command -v xdotool 2>/dev/null)"
 if [ -n "$XDOTOOL" ]; then
   XDOTOOL_ID="$(quick "$XDOTOOL" getactivewindow 2>/dev/null)"
