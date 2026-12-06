@@ -325,8 +325,7 @@ say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
   say ""
-  say "Checking the private Dropbox upload support package..."
-  if install_dropbox_uploader; then :; else say "WARNING — core tools upgraded, but private Dropbox upload support was not installed; see the error above."; fi
+  say "The legacy Dropbox add-on is retired; the core package now owns the private upload helpers."
   say ""
   say "Running cleanup from the newly installed package version..."
   if [ -x "$DOCS/KPM-Update-All.sh" ]; then
@@ -335,10 +334,10 @@ if run_and_show "$KPM" -y upgrade; then
     else
       say "WARNING — the newly installed cleanup pass reported unresolved items."
     fi
-  elif cleanup_retired_files; then
-    say "SUCCESS — retired artifacts are absent or removed."
+  elif retire_legacy_dropbox_addon && cleanup_retired_files && restore_private_dropbox_helpers; then
+    say "SUCCESS — legacy Dropbox package removed and private helpers restored."
   else
-    say "WARNING — unresolved retired artifacts will be checked again next time."
+    say "WARNING — unresolved Dropbox retirement or cleanup items will be checked again next time."
   fi
   say ""
   say "Regenerating the Kindle software version report..."
