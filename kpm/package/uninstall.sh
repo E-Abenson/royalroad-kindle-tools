@@ -21,7 +21,7 @@ if [ -f "$SCREENLOCKPIN_MARKER" ] &&
   rm -rf "$SCREENLOCKPIN_DIR"
 fi
 
-for ITEM in RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
+for ITEM in Install-KPP-Mods.sh RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
   Install-Rav-Zvi-Overlay-Fix.sh Install-Rav-Zvi-USB-Overlay-Fix.sh Rav-Zvi-USB-Overlay-Fix-Install.sh \
   RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KPP-WebKit-Process-Check.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
   KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh KPP-WebKit-Process-Check.sh \
