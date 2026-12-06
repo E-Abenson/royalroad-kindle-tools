@@ -326,6 +326,30 @@ install_private_dropbox_helper() {
   say "Installed private Dropbox helper: $ITEM"
 }
 
+install_private_x11_helper() {
+  SOURCE="files/kpp-x11-active-window"
+  DEST_DIR="$INTERNAL_DIR/bin"
+  DEST="$DEST_DIR/kpp-x11-active-window"
+  TEMP="$DEST.new.$"
+
+  [ -s "$SOURCE" ] || { say "ERROR: ARMHF X11 helper source is missing: $SOURCE"; return 1; }
+  [ ! -L "$INTERNAL_DIR" ] || { say "ERROR: Refusing to install the X11 helper through a symbolic link."; return 1; }
+  mkdir -p "$DEST_DIR" || return 1
+  [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through an X11 helper directory symlink."; return 1; }
+
+  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
+    chmod 700 "$DEST" 2>/dev/null || true
+    say "Private ARMHF X11 helper is already current."
+    return 0
+  fi
+
+  rm -f "$TEMP"
+  cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
+  chmod 700 "$TEMP" || { rm -f "$TEMP"; return 1; }
+  mv -f "$TEMP" "$DEST" || { rm -f "$TEMP"; return 1; }
+  say "Installed private read-only ARMHF X11 helper."
+}
+
 policy_has() {
   awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
 }
@@ -370,6 +394,7 @@ while IFS='|' read -r ACTION ITEM; do
     *) say "ERROR: Unknown deployment-policy action: $ACTION"; exit 1 ;;
   esac
 done < "$POLICY"
+install_private_x11_helper || exit 1
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
 # Remove the old visible Dropbox setup/test launcher files. The importer and
