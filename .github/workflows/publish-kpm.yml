@@ -99,7 +99,7 @@ jobs:
           PY
       - name: Validate the manual Dropbox KOReader plugin
         run: |
-          set -eu
+          set -eux
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           mkdir -p "$RUNNER_TEMP/dropbox-plugin"
           tar -tzf kpm/package/files/dropbox.koplugin.tar.gz > "$RUNNER_TEMP/dropbox-plugin-files.txt"
