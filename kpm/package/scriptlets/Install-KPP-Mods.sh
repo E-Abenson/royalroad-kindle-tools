@@ -188,7 +188,7 @@ if [ "$WORKER_MODE" -eq 0 ]; then
   sleep 1
   kill -0 "$WORKER_PID" 2>/dev/null || fail "The detached KPP Mods installation worker did not start."
   say "Detached installation worker started (pid $WORKER_PID). It will update this private log."
-  notify "KPP Mods install started. KPP WILL RESTART."
+  notify "KPP Mods setup running; see private log for status."
   # The child inherits ownership of the lock and releases it on exit.
   trap - EXIT HUP INT TERM
   exit 0
@@ -202,12 +202,13 @@ grep -Fq "$UPSTREAM_BASE/kindlehf" "$OPKG_CONF" ||
   fail "The SDK package feed no longer matches the reviewed snapshot; refusing installation."
 
 INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {print $3; exit}')"
+PACKAGE_INSTALLED_BY_THIS_RUN=0
 if [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$KPPMODS_VERSION" ]; then
   fail "A different KPP Mods version is already installed ($INSTALLED_VERSION); it was left untouched."
 fi
 
 if [ "$INSTALLED_VERSION" = "$KPPMODS_VERSION" ]; then
-  say "The exact reviewed KPP Mods package is already installed; no package operation or second KPP restart will be attempted."
+  say "The exact reviewed KPP Mods package is already installed; no package operation or KPP restart will be requested."
 else
   say "WARNING: The next opkg operation runs the upstream KPP Mods post-install hook."
   say "That hook starts kppmods-start, activates KPP Mods and restarts KPP. Open browser navigation will be cleared."
@@ -218,6 +219,7 @@ else
   say "Installing exactly KPP Mods $KPPMODS_VERSION. The upstream post-install hook will restart KPP."
   opkg install "kppmods=$KPPMODS_VERSION" ||
     fail "The KPP Mods package operation failed. The SDK remains installed; inspect this log before retrying."
+  PACKAGE_INSTALLED_BY_THIS_RUN=1
 fi
 
 INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {print $3; exit}')"
@@ -232,15 +234,25 @@ INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {pri
   printf 'package=kppmods\n'
   printf 'package_version=%s\n' "$KPPMODS_VERSION"
   printf 'feed_commit=%s\n' "$UPSTREAM_COMMIT"
-  printf 'activation=started-by-upstream-postinst\n'
-  printf 'kpp_restart=triggered-by-upstream-postinst\n'
+  if [ "$PACKAGE_INSTALLED_BY_THIS_RUN" -eq 1 ]; then
+    printf 'activation=started-by-upstream-postinst\n'
+    printf 'kpp_restart=triggered-by-upstream-postinst\n'
+  else
+    printf 'activation=not-requested-existing-package\n'
+    printf 'kpp_restart=not-triggered-by-this-run\n'
+  fi
   printf 'automatic_boot_start=not-configured\n'
 } > "$DONE_MARKER"
 chmod 600 "$DONE_MARKER"
 
 rm -f "$SELF" || say "WARNING: Installation succeeded but the temporary launcher could not be removed."
 say "Stage 2/2 complete: KPP Mods package and launcher are present."
-say "The upstream post-install hook was responsible for activation and the KPP restart."
+if [ "$PACKAGE_INSTALLED_BY_THIS_RUN" -eq 1 ]; then
+  say "The upstream post-install hook activated KPP Mods and requested the KPP restart."
+  notify "KPP Mods installed. KPP restart requested."
+else
+  say "The exact package was already installed; this run did not request a KPP restart or reactivation."
+  notify "KPP Mods was already installed; no restart requested."
+fi
 say "No separate automatic boot integration was configured; after a future reboot, use the upstream KPP Mods launcher when ready."
-notify "KPP Mods installed. KPP restart was part of installation."
 exit 0
