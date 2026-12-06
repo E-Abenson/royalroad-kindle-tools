@@ -251,6 +251,15 @@ jobs:
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "WORKER_MODE=0" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v setsid" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "sleep 2; exec /bin/sh" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'LOCK_OWNED=1' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'if [ "$LOCK_OWNED" -eq 1 ]; then' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'flock -s 9' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'control/activate' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'PACKAGE_INSTALLED_BY_THIS_RUN=0' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'kpp_restart=not-triggered-by-this-run' kpm/package/scriptlets/Install-KPP-Mods.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
           test ! -e kpm/package/scriptlets/KPP-JavaScript-Bundle-Export.sh
@@ -344,6 +353,15 @@ jobs:
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "KPP WILL RESTART" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "WORKER_MODE=0" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "command -v setsid" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "sleep 2; exec /bin/sh" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'LOCK_OWNED=1' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'if [ "$LOCK_OWNED" -eq 1 ]; then' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'flock -s 9' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'control/activate' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'PACKAGE_INSTALLED_BY_THIS_RUN=0' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'kpp_restart=not-triggered-by-this-run' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Install-KPP-Mods.sh" kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/RoyalRoadTools-Version-Info.sh
           test ! -e kpm/package/scriptlets/KPP-Native-Bridge-Export.sh
