@@ -99,7 +99,7 @@ jobs:
           PY
       - name: Validate the manual Dropbox KOReader plugin
         run: |
-          set -eux
+          set -eu
           test -s kpm/package/files/dropbox.koplugin.tar.gz
           mkdir -p "$RUNNER_TEMP/dropbox-plugin"
           tar -tzf kpm/package/files/dropbox.koplugin.tar.gz > "$RUNNER_TEMP/dropbox-plugin-files.txt"
@@ -158,8 +158,10 @@ jobs:
           grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh
-          grep -Fq 'DROPBOX_DIR="/mnt/us/.royalroadtools/dropbox-uploader"' kpm/package/install.sh
-          grep -Fq 'DROPBOX_DIR="/mnt/us/.royalroadtools/dropbox-uploader"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'DROPBOX_ROOT="/mnt/us/.royalroadtools"' kpm/package/install.sh
+          grep -Fq 'DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"' kpm/package/install.sh
+          grep -Fq 'DROPBOX_ROOT="/mnt/us/.royalroadtools"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"' kpm/package/scriptlets/KPM-Update-All.sh
           grep -Fq 'HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"' kpm/package/files/Dropbox-Setup.sh
           grep -Fq 'HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"' kpm/package/files/dropbox-auto-upload.sh
           ! grep -Fq 'Documents/.royalroadtools/dropbox-uploader/' kpm/package/install.sh
