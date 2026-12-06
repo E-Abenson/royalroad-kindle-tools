@@ -7,14 +7,14 @@
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "KPM Update All, the read-only KPP WebKit process-check launcher, private Dropbox report-upload helpers, and the managed KOReader Dropbox plugin. Old Dropbox test/setup add-on launchers are retired and the separate add-on is no longer distributed.",
+      "description": "KPM Update All, the read-only KPP WebKit process-check launcher with private automatic Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.176/royalroad-kindle-tools_1.1.176_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.177/royalroad-kindle-tools_1.1.177_kindlehf.kpkg",
           "version": [
             1,
             1,
-            176
+            177
           ],
           "dependencies": [],
           "supported_platforms": [
