@@ -43,22 +43,15 @@ The user ran `KPP-WebKit-Process-Check` on the evening of December 3; the report
 
 No process named `PlugWebView` appeared. Since the same WebKit library is mapped in all four processes, library presence alone does not identify the owner of the open Royal Road page. The report is useful: it rules out the earlier simple interpretation that only KPPMainApp has WebKit mapped, but it does not yet tell us which process owns the visible KPP browser window.
 
-## Next test — correlate KPP windows with process IDs
+## Implemented next test — correlate KPP windows with process IDs
 
-Update the existing `KPP-WebKit-Process-Check.sh` launcher in place. Do not add another launcher or repeat the Dropbox setup.
+The existing `KPP-WebKit-Process-Check.sh` launcher now calls a private native ARMHF helper at `/mnt/us/.royalroadtools/bin/kpp-x11-active-window`. It is installed by the core KPM package and does not add a visible Kindle Library item or a separate uploader.
 
-The revised read-only test will:
+The helper opens the Kindle X display `:0` and reads only the root `_NET_ACTIVE_WINDOW` property (falling back to X input focus), then `_NET_WM_PID` and `WM_CLASS` on that window and its ancestors as needed. It never requests window titles or page/browser data. The launcher joins the PID to the existing `/proc` process inventory, then saves and uploads the report using the existing private Dropbox helper at `/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh`. It does not navigate, reload, send input, write LIPC properties, send LIPC events, or inspect process memory. The only LIPC-backed operation retained by the diagnostic is the read-only KPP Mods health check.
 
-1. Keep the existing scan of process names, executable paths, parent process identity, and WebKit/JavaScriptCore mappings.
-2. Query the X11 window manager for `_NET_CLIENT_LIST` and `_NET_ACTIVE_WINDOW`.
-3. For each managed window, read only `_NET_WM_PID` and `WM_CLASS`, then map the PID back to `/proc/PID/comm`, `/proc/PID/exe`, and whether WebKit is mapped.
-4. Save the result to the same `Documents/KPP-WebKit-Process-Check.txt` path.
-5. After the local file is safely saved, use the shared hidden Dropbox helper to upload a timestamped copy to the configured Dropbox folder.
+The ARMv7 hard-float executable is built during the GitHub Actions package build. It is position-independent, uses the Kindle's existing `libX11.so.6`, and does not require a Kindle-side compiler or Python. CI checks the ELF architecture, hard-float ABI, dynamic interpreter, single runtime dependency, and unresolved X11 symbols.
 
-The diagnostic must not read `WM_NAME`, `_NET_WM_NAME`, command lines, environment variables, process memory, cookies, browser history, URLs, HTML, or page text. It must not send LIPC requests, invoke browser actions, navigate, or reload. Its only network activity is the separate authenticated upload of the saved report to Dropbox using the existing refresh-token authorization. If `xprop` or the EWMH window properties are unavailable, it records that limitation and still uploads the report.
-
-Run the same launcher while a normally accessible Royal Road chapter is open in KPP. It saves the report locally first, then automatically uploads a timestamped copy into the configured Dropbox destination (currently `/Kindle tests`). The hidden uploader uses the stored refresh token, Dropbox's `files.content.write` scope, and add/autorename mode; it does not overwrite prior reports. If upload fails, the local report remains and the launcher reports the failure. A window PID that matches a WebKit-mapped process will identify the top-level window owner; it will not by itself prove that a DOM-reading API exists. Use the result to select the correct executable/library for the next offline static inspection. Do not try guessed LIPC payloads or undocumented Chrome actions.
-
+The next device run is the existing `KPP-WebKit-Process-Check` launcher, with a normally accessible Royal Road chapter open in KPP. This should identify the active window owner process if the Kindle X server exposes the standard properties. A PID match identifies the X11 client process only; it does not by itself prove that a DOM-reading API exists.
 ## Safety and access limits
 
 - Do not write LIPC properties or send events during static inspection.
