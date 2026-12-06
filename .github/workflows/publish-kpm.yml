@@ -259,6 +259,13 @@ jobs:
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'SDK setup running' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'run_bootstrap_with_progress' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq -- '--max-time 600 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Checking Kindle"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Installing SDK"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Verifying SDK files"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "SDK ready"' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -366,6 +373,13 @@ jobs:
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'SDK setup running' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'run_bootstrap_with_progress' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq -- '--max-time 600 "$base/bootstrap/$platform.tar.gz" -o "$bundle"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Checking Kindle"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Installing SDK"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "Verifying SDK files"' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'screen_status "SDK ready"' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "next tap installs the upstream KPP Mods package" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "kpp_restart=triggered-by-upstream-postinst" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "automatic_boot_start=not-configured" kpm/package/scriptlets/Install-KPP-Mods.sh
