@@ -264,7 +264,18 @@ jobs:
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'PlugWebView' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          grep -Fq 'KPP-CONSOLIDATED-COLLECTION-V1' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'KPP-CONSOLIDATED-COLLECTION-V2' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'NATIVE_X11_HELPER="$DOCS/.royalroadtools/bin/kpp-x11-active-window"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'NATIVE_X11_QUERY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'install_private_x11_helper()' kpm/package/install.sh
+          grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
+          test -s scripts/native/kpp_x11_active_window.c
+          test -s scripts/native/kpp_x11_active_window_start.S
+          grep -Fq 'XGetWindowProperty' scripts/native/kpp_x11_active_window.c
+          grep -Fq '"_NET_ACTIVE_WINDOW"' scripts/native/kpp_x11_active_window.c
+          grep -Fq '"_NET_WM_PID"' scripts/native/kpp_x11_active_window.c
+          grep -Fq '"WM_CLASS"' scripts/native/kpp_x11_active_window.c
+          ! grep -Eq 'XFetchName[[:space:]]*\\(|XGetWMName[[:space:]]*\\(|XGetTextProperty[[:space:]]*\\(' scripts/native/kpp_x11_active_window.c
           grep -Fq 'NATIVE WEBVIEW PROBE PREREQUISITES' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE_PROBE_PREREQUISITE=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'SDK_ENV="$SDK_ROOT/control/env"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -374,6 +385,66 @@ jobs:
           test ! -d kpm/assets
       - name: Download official KPM packager
         run: curl -fsSL https://raw.githubusercontent.com/KindleModding/KPM/main/kpm-helper.py -o kpm-helper.py
+      - name: Build read-only ARMHF X11 window probe
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf
+
+          STUB_DIR="$RUNNER_TEMP/kpp-x11-link-stub"
+          BUILD_DIR="$RUNNER_TEMP/kpp-x11-build"
+          OUTPUT="kpm/package/files/kpp-x11-active-window"
+          mkdir -p "$STUB_DIR" "$BUILD_DIR" kpm/package/files
+
+          # The Kindle provides the real libX11 at runtime. This link-only stub
+          # supplies its soname so the binary has exactly one runtime dependency.
+          printf '%s\n' 'void kpp_x11_link_stub(void) {}' > "$STUB_DIR/libX11-stub.c"
+          ARM_FLAGS="-marm -march=armv7-a -mfloat-abi=hard -mfpu=vfpv3-d16"
+          arm-linux-gnueabihf-gcc $ARM_FLAGS -shared -fPIC -nostdlib \
+            -Wl,-soname,libX11.so.6 "$STUB_DIR/libX11-stub.c" \
+            -o "$STUB_DIR/libX11.so.6"
+
+          arm-linux-gnueabihf-gcc $ARM_FLAGS -O2 -fPIE -ffreestanding \
+            -fno-builtin -fno-stack-protector -fno-unwind-tables \
+            -fno-asynchronous-unwind-tables \
+            -c scripts/native/kpp_x11_active_window.c \
+            -o "$BUILD_DIR/kpp_x11_active_window.o"
+          arm-linux-gnueabihf-gcc $ARM_FLAGS -fPIE \
+            -c scripts/native/kpp_x11_active_window_start.S \
+            -o "$BUILD_DIR/kpp_x11_active_window_start.o"
+
+          arm-linux-gnueabihf-gcc $ARM_FLAGS -nostdlib -pie \
+            -Wl,-e,_start \
+            -Wl,--dynamic-linker=/lib/ld-linux-armhf.so.3 \
+            -Wl,--unresolved-symbols=ignore-all \
+            -Wl,--export-dynamic \
+            -Wl,--hash-style=both \
+            -L"$STUB_DIR" \
+            "$BUILD_DIR/kpp_x11_active_window_start.o" \
+            "$BUILD_DIR/kpp_x11_active_window.o" \
+            -l:libX11.so.6 -o "$OUTPUT"
+
+          test -s "$OUTPUT"
+          HEADER="$(arm-linux-gnueabihf-readelf -h "$OUTPUT")"
+          printf '%s\n' "$HEADER" | grep -Fq 'Class:                             ELF32'
+          printf '%s\n' "$HEADER" | grep -Fq 'Machine:                           ARM'
+          printf '%s\n' "$HEADER" | grep -Fq 'hard-float ABI'
+          PROGRAM_HEADERS="$(arm-linux-gnueabihf-readelf -l "$OUTPUT")"
+          printf '%s\n' "$PROGRAM_HEADERS" | grep -Fq '/lib/ld-linux-armhf.so.3'
+
+          DEPENDENCIES="$(arm-linux-gnueabihf-readelf -d "$OUTPUT" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')"
+          test "$DEPENDENCIES" = "libX11.so.6"
+          UNDEFINED="$(arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$7 == "UND" && $8 != "" { print $8 }' | sort -u)"
+          EXPECTED_UNDEFINED="$(printf '%s\n' XCloseDisplay XDefaultRootWindow XFree XGetInputFocus XGetWindowProperty XInternAtom XOpenDisplay XQueryTree | sort -u)"
+          if [ "$UNDEFINED" != "$EXPECTED_UNDEFINED" ]; then
+            echo "Unexpected undefined native-helper symbols:"
+            printf '%s\n' "$UNDEFINED"
+            exit 1
+          fi
+
+          chmod 755 "$OUTPUT"
+          echo "Built verified ARMHF helper: $OUTPUT"
+          echo "Runtime dependency: $DEPENDENCIES"
       - name: Calculate next package version
         id: version
         env:
@@ -440,6 +511,7 @@ jobs:
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); assert not m.get("dependencies"), m'
           ! grep -q 'KPP-Native-Bridge-Export.sh' dist/PACKAGE-CONTENTS.txt
           ! grep -q 'KPP-JavaScript-Bundle-Export.sh' dist/PACKAGE-CONTENTS.txt
