@@ -5,7 +5,6 @@ on:
     branches: [main, kpp-js-bundle-export-and-cleanup]
     paths:
       - "kpm/package/**"
-      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
@@ -14,7 +13,6 @@ on:
   pull_request:
     paths:
       - "kpm/package/**"
-      - "kpm-repo/packages/dropbox-test-uploader_1.0.0_kindlehf.kpkg"
       - "scripts/**"
       - "README.md"
       - "docs/**"
