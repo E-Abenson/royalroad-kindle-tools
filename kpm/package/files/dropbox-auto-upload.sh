@@ -5,6 +5,7 @@ set -eu
 umask 077
 DOCS="/mnt/us/documents"
 INTERNAL="$DOCS/.royalroadtools"
+HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"
 CONF="$INTERNAL/dropbox-uploader.conf"
 say() { printf '%s\n' "$*"; }
 fail() { say "Dropbox auto-upload failed: $1" >&2; exit 1; }
@@ -33,7 +34,7 @@ DESTINATION="$(printf '%s' "$DESTINATION" | sed 's#/*$##')"
 if [ -z "$REMOTE_NAME" ]; then REMOTE_NAME="$(basename "$LOCAL_FILE")"; fi
 case "$REMOTE_NAME" in ""|*/*|*\\*|*\"*|*[!A-Za-z0-9._-]*) fail "the remote filename is invalid." ;; esac
 REMOTE_PATH="$DESTINATION/$REMOTE_NAME"
-TMP_DIR="$INTERNAL/.dropbox-auto-upload.$$"
+TMP_DIR="$HELPER_DIR/.dropbox-auto-upload.$$"
 mkdir "$TMP_DIR" 2>/dev/null || fail "could not create a private temporary upload directory."
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 REFRESH_FILE="$TMP_DIR/refresh-token"

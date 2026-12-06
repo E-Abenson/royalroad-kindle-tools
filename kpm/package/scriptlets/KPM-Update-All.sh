@@ -4,6 +4,9 @@
 KPM="/var/local/kmc/bin/kpm"
 DOCS="/mnt/us/documents"
 INTERNAL="$DOCS/.royalroadtools"
+DROPBOX_ROOT="/mnt/us/.royalroadtools"
+DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"
+LEGACY_DROPBOX_DIR="$INTERNAL/dropbox-uploader"
 LOG="$DOCS/KPM-Update-All.log"
 VERSION_REPORT="$INTERNAL/version-info.sh"
 PACKAGE_DIR="/mnt/us/kmc/kpm/packages/royalroad-kindle-tools"
@@ -48,13 +51,14 @@ cleanup_retired_files() {
   # These single-file test helpers are obsolete now that uploads are handled
   # automatically for KPP reports or manually by the KOReader plugin.
   # Keep only the configuration importer and the automatic KPP uploader.
-  remove_file "$PRIVATE_DROPBOX/Dropbox-Test-Upload.sh"
-  remove_file "$PRIVATE_DROPBOX/dropbox-test-upload.sh"
-  remove_file "$PRIVATE_DROPBOX/Dropbox-Test-Upload.log"
-  remove_file "$PRIVATE_DROPBOX/dropbox-test-upload.log"
+  remove_file "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.sh"
+  remove_file "$LEGACY_DROPBOX_DIR/dropbox-test-upload.sh"
+  remove_file "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.log"
+  remove_file "$LEGACY_DROPBOX_DIR/dropbox-test-upload.log"
 
-  # Remove legacy Dropbox launchers from the visible Documents root. The
-  # working copies are reinstalled below into the hidden private directory.
+  # Remove legacy Dropbox launchers from the visible Documents root and the
+  # retired helper copies from the former hidden Documents subfolder. The
+  # active helpers now live outside Documents in /mnt/us/.royalroadtools/.
   remove_names \
     Dropbox-Setup.sh dropbox-setup.sh Dropbox-Auto-Upload.sh dropbox-auto-upload.sh \
     Dropbox-Setup.log Dropbox-Test-Upload.sh dropbox-test-upload.sh \
@@ -92,6 +96,10 @@ cleanup_retired_files() {
 
   # Retire old hidden helpers, keeping the active version-info helper.
   remove_file "$INTERNAL/cleanup.sh"
+  remove_file "$LEGACY_DROPBOX_DIR/Dropbox-Setup.sh"
+  remove_file "$LEGACY_DROPBOX_DIR/dropbox-auto-upload.sh"
+  remove_file "$LEGACY_DROPBOX_DIR/dropbox-setup.log"
+  rmdir "$LEGACY_DROPBOX_DIR" 2>/dev/null || true
   remove_file "$INTERNAL/inspector-upload.sh"
   remove_file "$INTERNAL/bytecode-export.sh"
   remove_file "$INTERNAL/last-open-page-private.txt"
@@ -199,13 +207,14 @@ retire_legacy_dropbox_addon() {
 
 restore_private_dropbox_helpers() {
   SOURCE_DIR="$PACKAGE_DIR/files"
-  PRIVATE_DIR="$INTERNAL/dropbox-uploader"
-  mkdir -p "$PRIVATE_DIR" || { say "ERROR — could not create private Dropbox helper directory."; return 1; }
-  [ ! -L "$INTERNAL" ] && [ ! -L "$PRIVATE_DIR" ] || {
+  PRIVATE_DIR="$DROPBOX_DIR"
+  [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR — Dropbox helper root is a symbolic link."; return 1; }
+  mkdir -p "$DROPBOX_ROOT" "$PRIVATE_DIR" || { say "ERROR — could not create private Dropbox helper directory."; return 1; }
+  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$PRIVATE_DIR" ] || {
     say "ERROR — refusing to restore Dropbox helpers through a symbolic link."
     return 1
   }
-  chmod 700 "$INTERNAL" "$PRIVATE_DIR" 2>/dev/null || true
+  chmod 700 "$DROPBOX_ROOT" "$PRIVATE_DIR" 2>/dev/null || true
 
   for ITEM in Dropbox-Setup.sh dropbox-auto-upload.sh; do
     SOURCE="$SOURCE_DIR/$ITEM"
@@ -232,6 +241,14 @@ restore_private_dropbox_helpers() {
   # the shared private configuration consumed by the KOReader plugin.
   rm -f "$PRIVATE_DIR/Dropbox-Test-Upload.sh" "$PRIVATE_DIR/dropbox-test-upload.sh" \
     "$PRIVATE_DIR/Dropbox-Test-Upload.log" "$PRIVATE_DIR/dropbox-test-upload.log"
+
+  # Remove old copies from the Documents library after the outside-Documents
+  # replacements are confirmed in place. The shared config stays untouched.
+  rm -f "$LEGACY_DROPBOX_DIR/Dropbox-Setup.sh" "$LEGACY_DROPBOX_DIR/dropbox-auto-upload.sh" \
+    "$LEGACY_DROPBOX_DIR/dropbox-setup.log" "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.sh" \
+    "$LEGACY_DROPBOX_DIR/dropbox-test-upload.sh" "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.log" \
+    "$LEGACY_DROPBOX_DIR/dropbox-test-upload.log"
+  rmdir "$LEGACY_DROPBOX_DIR" 2>/dev/null || true
   return 0
 }
 
@@ -307,7 +324,7 @@ say "STEP 2 OF 2 — Upgrading installed KPM packages..."
 if run_and_show "$KPM" -y upgrade; then
   say "SUCCESS — KPM upgrade completed."
   say ""
-  say "The legacy Dropbox add-on is retired; the core package now owns the private upload helpers."
+  say "The retired Dropbox add-on is removed; core helpers are restored outside Documents under /mnt/us/.royalroadtools/."
   say ""
   say "Running cleanup from the newly installed package version..."
   if [ -x "$DOCS/KPM-Update-All.sh" ]; then

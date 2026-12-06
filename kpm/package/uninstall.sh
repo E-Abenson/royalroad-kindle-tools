@@ -48,6 +48,10 @@ rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh"
   "$DOCS/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh" \
   "$DOCS/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh" \
   "$DOCS/.royalroadtools/dropbox-uploader/dropbox-setup.log" \
+  "/mnt/us/.royalroadtools/dropbox-uploader/Dropbox-Setup.sh" \
+  "/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh" \
+  "/mnt/us/.royalroadtools/dropbox-uploader/dropbox-setup.log" \
+  "/mnt/us/.royalroadtools/dropbox-uploader/.dropbox-auto-upload."* \
   "$DOCS/.royalroadtools/KPPBrowser.db.before-inpage-test" \
   "$DOCS/.rr-kpp-research/KPPMainApp.js.hbc"
 
@@ -60,7 +64,9 @@ for ITEM in "$DOCS"/RoyalRoad-Page-Capture-*.txt; do
   [ -f "$ITEM" ] && rm -f "$ITEM"
 done
 rm -rf "$DOCS/USB-Screen-Inspection"
+rmdir "$DOCS/.royalroadtools/dropbox-uploader" 2>/dev/null || true
 rmdir "$DOCS/.royalroadtools" "$DOCS/.rr-kpp-research" 2>/dev/null || true
+rmdir "/mnt/us/.royalroadtools/dropbox-uploader" "/mnt/us/.royalroadtools" 2>/dev/null || true
 
 # Remove only the exact legacy project-managed sleep images. The third-party
 # Custom Screensaver extension and every other user's image/settings remain.
