@@ -56,6 +56,7 @@ say "- Existing native ELF and Hermes archives already supplied are intended to 
 say ""
 say "PRIVACY BOUNDARY"
 say "- Does not read /proc/PID/cmdline, /proc/PID/environ, /proc/PID/mem, process memory, browser databases, cookies, credentials, browsing history, page URLs, window titles, HTML, DOM, JavaScript values, or page text."
+say "- Reads only the KPP Mods setup marker files and the last 80 lines of this project's private setup log; the log contains installer status/errors, not browser data or Dropbox credentials."
 say "- Does not send LIPC requests, browser actions, JavaScript, keyboard/mouse input, or network requests."
 say "- Does not install or enable KPP Mods, change KPP configuration, restart processes, navigate, or modify installed application files."
 say "- The report contains process IDs, process names, executable paths, selected library paths, window IDs/classes, local X11 socket metadata, and software/tool availability only."
@@ -567,7 +568,43 @@ else
 fi
 say ""
 
-say "11. SUMMARY AND INTERPRETATION"
+say "11. KPP MODS SETUP STATUS"
+SETUP_DIR="$DOCS/.royalroadtools"
+SDK_MARKER="$SETUP_DIR/eink-sdk-ready"
+DONE_MARKER="$SETUP_DIR/kppmods-setup-complete"
+SETUP_LOG="$SETUP_DIR/kppmods-setup.log"
+if [ -s "$SDK_MARKER" ]; then
+  say "SDK_SETUP_MARKER=present"
+  while IFS= read -r LINE; do say "SDK_MARKER $LINE"; done < "$SDK_MARKER"
+else
+  say "SDK_SETUP_MARKER=absent"
+fi
+if [ -s "$DONE_MARKER" ]; then
+  say "KPPMODS_SETUP_MARKER=present"
+  while IFS= read -r LINE; do say "KPPMODS_MARKER $LINE"; done < "$DONE_MARKER"
+else
+  say "KPPMODS_SETUP_MARKER=absent"
+fi
+if [ -r "$SETUP_LOG" ]; then
+  say "KPPMODS_SETUP_LOG=present (last 80 lines; sensitive-looking lines suppressed)"
+  if command -v tail >/dev/null 2>&1; then
+    tail -n 80 "$SETUP_LOG" | while IFS= read -r LINE; do
+      case "$LINE" in
+        *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
+          say "SETUP_LOG [sensitive-looking line suppressed]"
+          ;;
+        *) say "SETUP_LOG $LINE" ;;
+      esac
+    done
+  else
+    say "SETUP_LOG tail command unavailable; log excerpt skipped"
+  fi
+else
+  say "KPPMODS_SETUP_LOG=absent"
+fi
+say ""
+
+say "12. SUMMARY AND INTERPRETATION"
 say "KPP Mods native-probe prerequisite: $NATIVE_PROBE_PREREQUISITE"
 say "Relevant processes: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mappings: $WEBKIT_COUNT"
