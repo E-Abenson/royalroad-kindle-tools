@@ -22,6 +22,7 @@ SELF="$DOCS/Install-KPP-Mods.sh"
 SDK_MARKER="$INTERNAL/eink-sdk-ready"
 DONE_MARKER="$INTERNAL/kppmods-setup-complete"
 LOCK=/tmp/royalroad-kppmods-setup.lock
+LOCK_OWNED=0
 
 # Pin the SDK installer and package feed to one immutable upstream snapshot.
 UPSTREAM_COMMIT=add26c1e2d5a5afbdeeb801c64d6820a8dd2bfd1
@@ -47,10 +48,17 @@ fail() {
 }
 cleanup() {
   [ -z "${TMP_INSTALLER:-}" ] || rm -f "$TMP_INSTALLER"
-  rmdir "$LOCK" 2>/dev/null || true
+  if [ "$LOCK_OWNED" -eq 1 ]; then
+    rmdir "$LOCK" 2>/dev/null || true
+  fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+
+if [ "$WORKER_MODE" -eq 1 ]; then
+  [ -d "$LOCK" ] || fail "The detached KPP Mods worker has no setup lock; run the launcher again."
+  LOCK_OWNED=1
+fi
 
 say "Starting controlled KPP Mods setup."
 
@@ -85,6 +93,7 @@ if [ -f /var/run/eink-sdk-userstore.lock ]; then
 fi
 if [ "$WORKER_MODE" -eq 0 ]; then
   mkdir "$LOCK" 2>/dev/null || fail "Another KPP Mods setup is already running."
+  LOCK_OWNED=1
 else
   [ -d "$LOCK" ] || fail "The detached KPP Mods worker lost its setup lock; run the launcher again."
 fi
