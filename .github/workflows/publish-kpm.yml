@@ -235,6 +235,8 @@ jobs:
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq "kppmods-setup.log" kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq "tail -n 80" kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test -s kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
           grep -Fq "kppmods-setup-complete" kpm/package/install.sh
@@ -244,6 +246,9 @@ jobs:
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg --version" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg list-installed" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "BOOTSTRAP_RAN=0" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
@@ -337,6 +342,8 @@ jobs:
           test -s kpm/package/deployment-policy.tsv
           test -s kpm/package/scriptlets/KPM-Update-All.sh
           test -s kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq "kppmods-setup.log" kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq "tail -n 80" kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test -s kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "install-launcher|Install-KPP-Mods.sh" kpm/package/deployment-policy.tsv
           grep -Fq "kppmods-setup-complete" kpm/package/install.sh
@@ -346,6 +353,9 @@ jobs:
           grep -Fq "ARM hard-float" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Kindle 5.18.1.1.1" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "command -v opkg" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg --version" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "opkg list-installed" kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq "BOOTSTRAP_RAN=0" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "163840" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "32768" kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq "Stage 1/2 complete" kpm/package/scriptlets/Install-KPP-Mods.sh
