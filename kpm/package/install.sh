@@ -20,11 +20,15 @@ say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
   SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$(date +%s)"
-  # The KPP Mods installer is one-shot: after success it removes its Documents icon.
-  # Keep it from being re-created by later KPM Update All runs.
+  # One-time launchers stay removed after their private completion marker exists.
   if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
     rm -f "$DEST"
     say "KPP Mods setup already completed; not reinstalling its one-time launcher."
+    return 0
+  fi
+  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] && [ -s "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" ]; then
+    rm -f "$DEST"
+    say "Royal Road WebView Probe installation already completed; not reinstalling its one-time launcher."
     return 0
   fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
@@ -353,6 +357,35 @@ install_private_x11_helper() {
   say "Installed private read-only ARMHF X11 helper."
 }
 
+install_private_kppmods_probe_package() {
+  SOURCE="files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk"
+  CHECKSUM_SOURCE="$SOURCE.sha256"
+  DEST_DIR="$DROPBOX_ROOT/kppmods"
+  DEST="$DEST_DIR/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk"
+  TEMP="$DEST.new.$(date +%s)"
+
+  [ -s "$SOURCE" ] || { say "ERROR: Private KPP Mods probe package is missing: $SOURCE"; return 1; }
+  [ -s "$CHECKSUM_SOURCE" ] || { say "ERROR: Private KPP Mods probe checksum is missing: $CHECKSUM_SOURCE"; return 1; }
+  [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install the KPP Mods probe through a symbolic link."; return 1; }
+  mkdir -p "$DROPBOX_ROOT" "$DEST_DIR" || return 1
+  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a KPP Mods probe directory symlink."; return 1; }
+  chmod 700 "$DROPBOX_ROOT" "$DEST_DIR" 2>/dev/null || true
+
+  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST" && [ -f "$DEST.sha256" ] && cmp -s "$CHECKSUM_SOURCE" "$DEST.sha256"; then
+    chmod 600 "$DEST" "$DEST.sha256" 2>/dev/null || true
+    say "Private KPP Mods WebView probe package is already current."
+    return 0
+  fi
+
+  rm -f "$TEMP" "$TEMP.sha256"
+  cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
+  cp "$CHECKSUM_SOURCE" "$TEMP.sha256" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
+  chmod 600 "$TEMP" "$TEMP.sha256" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
+  mv -f "$TEMP" "$DEST" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
+  mv -f "$TEMP.sha256" "$DEST.sha256" || { rm -f "$DEST" "$TEMP.sha256"; return 1; }
+  say "Installed private KPP Mods WebView probe package outside Documents."
+}
+
 policy_has() {
   awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
 }
@@ -364,6 +397,7 @@ if [ ! -s "$POLICY" ]; then
 fi
 INSTALL_SCREENLOCKPIN_PLUGIN=0
 INSTALL_DROPBOX_PLUGIN=0
+INSTALL_KPPMODS_PROBE_PACKAGE=0
 while IFS='|' read -r ACTION ITEM; do
   case "$ACTION" in
     ""|"#"*) continue ;;
@@ -386,6 +420,10 @@ while IFS='|' read -r ACTION ITEM; do
         *) say "ERROR: Unknown plugin in deployment policy: $ITEM"; exit 1 ;;
       esac
       ;;
+    install-kppmods-probe-package)
+      [ "$ITEM" = "royalroad-webview-probe" ] || { say "ERROR: Unknown KPP Mods probe package in deployment policy: $ITEM"; exit 1; }
+      INSTALL_KPPMODS_PROBE_PACKAGE=1
+      ;;
     retire-launcher|retire-output)
       case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) say "ERROR: Unsafe retired filename in policy: $ITEM"; exit 1 ;; esac
       if [ -f "$DOCS/$ITEM" ] || [ -L "$DOCS/$ITEM" ]; then
@@ -398,6 +436,7 @@ while IFS='|' read -r ACTION ITEM; do
   esac
 done < "$POLICY"
 install_private_x11_helper || exit 1
+[ "$INSTALL_KPPMODS_PROBE_PACKAGE" -eq 1 ] && install_private_kppmods_probe_package
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
 # Remove the old visible Dropbox setup/test launcher files. The importer and
@@ -420,7 +459,7 @@ if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
     "/mnt/us/downloads/dropbox-uploader.txt" "/mnt/us/downloads/dropbox-uploader.conf" \
     "/mnt/us/Downloads/dropbox-uploader.txt" "/mnt/us/Downloads/dropbox-uploader.conf"
 fi
-say "Deployment policy applied: maintenance, diagnostic, and one-time KPP Mods setup launchers are managed."
+say "Deployment policy applied: maintenance, diagnostics, KPP Mods setup, and the optional disabled WebView probe installer are managed."
 say "The native exporter, Hermes exporter and USB screen inspector are retired and removed."
 say "The existing Rav Zvi USB overlay remains separate and is not installed or reapplied by the core package."
 
