@@ -26,6 +26,8 @@ BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
 WORKER_MODE=0
 BACKUP_MOVED=0
+STAGE_CREATED=0
+INSTALL_STAGE_CREATED=0
 TEMP_STATE=
 
 if [ "$#" -eq 1 ] && [ "$1" = "--worker" ]; then
@@ -67,13 +69,11 @@ upload_failure_log() {
 }
 cleanup() {
   [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
-  rm -rf "$STAGE_DIR" "$INSTALL_STAGE"
-  if [ -d "$BACKUP_DIR" ]; then
-    if [ ! -e "$EXTENSION_DIR" ]; then
-      mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
-    else
-      rm -rf "$BACKUP_DIR"
-    fi
+  [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
+  [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
+  if [ "$BACKUP_MOVED" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
+    rm -rf "$EXTENSION_DIR"
+    mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
   fi
   if [ "$LOCK_OWNED" -eq 1 ]; then
     rmdir "$LOCK" 2>/dev/null || true
@@ -165,6 +165,7 @@ printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "$EXPECTED_MODULE" ||
   fail "The probe payload is missing its native module."
 
 mkdir "$STAGE_DIR" || fail "Could not create a private payload staging directory."
+STAGE_CREATED=1
 tar -xzf "$PAYLOAD" -C "$STAGE_DIR" ||
   fail "Could not extract the verified WebView probe payload."
 STAGED_EXTENSION="$STAGE_DIR/usr/lib/kppmods/extensions/royalroad-webview-probe"
@@ -191,7 +192,7 @@ if [ -s "$DISABLED_FILE" ]; then
     fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
   fi
   if ! grep -Fq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$"
+    TEMP_STATE="$DISABLED_FILE.new.$$"
     if grep -Eq "^[[:space:]]*\\[[[:space:]]*\\][[:space:]]*$" "$DISABLED_FILE"; then
       printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
     else
@@ -232,6 +233,7 @@ mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension di
 [ ! -e "$BACKUP_DIR" ] || fail "A previous probe backup directory exists."
 
 mkdir "$INSTALL_STAGE" || fail "Could not create the atomic probe install staging directory."
+INSTALL_STAGE_CREATED=1
 cp -R "$STAGED_EXTENSION/." "$INSTALL_STAGE/" ||
   fail "Could not copy the verified probe payload into the SDK store."
 chmod 644 "$INSTALL_STAGE/manifest.json" ||
@@ -255,6 +257,7 @@ if ! mv "$INSTALL_STAGE" "$EXTENSION_DIR"; then
   fi
   fail "Could not place the probe files in the KPP Mods SDK source store."
 fi
+INSTALL_STAGE_CREATED=0
 [ -s "$EXTENSION_DIR/manifest.json" ] &&
 [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The installed SDK extension directory failed its final file checks."
