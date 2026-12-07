@@ -13,6 +13,9 @@ PACKAGE="$PROBE_DIR/$PACKAGE_NAME"
 CHECKSUM="$PACKAGE.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
 SDK_ENV="$SDK_ROOT/control/env"
+OPKG_CONF="$SDK_ROOT/opkg/opkg.conf"
+# The SDK maps rootfs package paths into the writable Kindle userstore overlay.
+EXTENSION_DIR="/mnt/us/usr/lib/kppmods/extensions/royalroad-webview-probe"
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
@@ -101,6 +104,9 @@ fi
 LOCK_OWNED=1
 [ "$(id -u)" = 0 ] || fail "Root privileges are required."
 [ -s "$SDK_ENV" ] || fail "The eInk SDK environment is missing; complete KPP Mods setup first."
+[ -s "$OPKG_CONF" ] || fail "The eInk SDK opkg configuration is missing; refusing to use the stock rootfs package configuration."
+grep -Eq "^[[:space:]]*option[[:space:]]+overlay_root[[:space:]]+/mnt/us/?[[:space:]]*$" "$OPKG_CONF" ||
+  fail "The SDK opkg configuration does not direct rootfs package files to the writable /mnt/us overlay; no package operation was attempted."
 [ -s "$PACKAGE" ] || fail "The bundled WebView probe IPK is missing from the private installation folder."
 
 # Do not race the SDK userstore handover used by the USB overlay.
@@ -120,7 +126,7 @@ KPPMOD_CLI="$(command -v kppmod 2>/dev/null || :)"
 [ -n "$OPKG" ] && [ -x "$OPKG" ] || fail "The SDK opkg command is unavailable."
 [ -n "$KPPMOD_CLI" ] && [ -x "$KPPMOD_CLI" ] || fail "The KPP Mods command is unavailable."
 
-MODS_STATUS="$("$OPKG" status kppmods 2>/dev/null || :)"
+MODS_STATUS="$("$OPKG" -f "$OPKG_CONF" status kppmods 2>/dev/null || :)"
 printf '%s\n' "$MODS_STATUS" | grep -Fq 'Version: 2.0.0+git.r32.172e9a9-r1' ||
   fail "The installed KPP Mods version is not the reviewed 2.0.0+git.r32.172e9a9-r1 build."
 
@@ -184,28 +190,58 @@ for PROC in /proc/[0-9]*; do
   esac
 done
 
-INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+INSTALLED_STATUS="$("$OPKG" -f "$OPKG_CONF" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+NEEDS_INSTALL=1
+FORCE_REINSTALL=0
 if printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
-  say "The reviewed probe package is already installed; refreshing its disabled state."
-else
-  screen_status "Installing disabled WebView probe"
-  say "Installing the passive WebView probe IPK (no activation post-install hook)."
-  if "$OPKG" install "$PACKAGE"; then
-    say "opkg installation succeeded."
+  if [ -s "$EXTENSION_DIR/manifest.json" ] &&
+     [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ]; then
+    NEEDS_INSTALL=0
+    say "The reviewed probe package and both payload files are already installed; refreshing its disabled state."
   else
-    OPKG_RC=$?
-    say "ERROR: opkg install failed (exit $OPKG_RC)."
-    INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
-    if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
-      if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
-        cp "$STATE_BACKUP" "$DISABLED_FILE" || true
-      elif [ "$STATE_EXISTED" -eq 0 ]; then
-        rm -f "$DISABLED_FILE"
-      fi
-    fi
-    fail "Could not install the WebView probe. See the private install log."
+    FORCE_REINSTALL=1
+    say "The package is registered but its payload is incomplete; repairing it through the SDK userstore overlay."
   fi
 fi
+
+if [ "$NEEDS_INSTALL" -eq 1 ]; then
+  screen_status "Installing disabled WebView probe"
+  if [ "$FORCE_REINSTALL" -eq 1 ]; then
+    if "$OPKG" -f "$OPKG_CONF" --force-reinstall install "$PACKAGE"; then
+      say "SDK opkg forced extraction completed."
+    else
+      OPKG_RC=$?
+      say "ERROR: SDK opkg forced extraction failed (exit $OPKG_RC)."
+      fail "Could not repair the WebView probe package. See the private install log."
+    fi
+  else
+    say "Installing the passive WebView probe IPK using the SDK opkg configuration."
+    if "$OPKG" -f "$OPKG_CONF" install "$PACKAGE"; then
+      say "SDK opkg installation command succeeded."
+    else
+      OPKG_RC=$?
+      say "ERROR: SDK opkg installation failed (exit $OPKG_RC)."
+      INSTALLED_STATUS="$("$OPKG" -f "$OPKG_CONF" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+      if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+        if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
+          cp "$STATE_BACKUP" "$DISABLED_FILE" || true
+        elif [ "$STATE_EXISTED" -eq 0 ]; then
+          rm -f "$DISABLED_FILE"
+        fi
+      fi
+      fail "Could not install the WebView probe. See the private install log."
+    fi
+  fi
+fi
+
+# opkg may register a package despite an extraction warning. Do not proceed
+# until both payload files are present in the writable userstore overlay.
+[ -s "$EXTENSION_DIR/manifest.json" ] ||
+  fail "The probe manifest is absent from the writable userstore overlay after SDK opkg installation."
+[ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
+  fail "The probe native module is absent from the writable userstore overlay after SDK opkg installation."
+say "Verified the probe manifest and native module in the writable userstore overlay."
+
 
 say "Preparing KPP Mods runtime cache."
 "$KPPMOD_CLI" --prepare-runtime ||
