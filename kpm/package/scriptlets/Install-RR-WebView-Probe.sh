@@ -49,24 +49,34 @@ say() {
 }
 draw_status() {
   STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
+  ELAPSED_TEXT="$2"
   if command -v eips >/dev/null 2>&1; then
     eips 1 1 "Royal Road WebView Probe" >/dev/null 2>&1 || true
     eips 1 3 "$STATUS_TEXT" >/dev/null 2>&1 || true
+    eips 1 5 "$ELAPSED_TEXT" >/dev/null 2>&1 || true
   fi
 }
 screen_status() {
   STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
-  printf '%s\n' "$STATUS_TEXT" > "$STATUS_FILE"
+  STATUS_STARTED="$(date '+%s' 2>/dev/null || echo 0)"
+  printf '%s\n%s\n' "$STATUS_TEXT" "$STATUS_STARTED" > "$STATUS_FILE"
   say "SCREEN: $STATUS_TEXT"
-  draw_status "$STATUS_TEXT"
+  draw_status "$STATUS_TEXT" "Starting"
 }
 progress_heartbeat() {
-  # Repaint the current stage while the detached worker is active. Kindle may
-  # redraw the launcher/blanker surface over an earlier eips message.
+  # Repaint the current stage and elapsed time while the detached worker is
+  # active. Kindle may redraw the launcher/blanker over an earlier eips update.
   while [ -d "$LOCK" ]; do
     if [ -s "$STATUS_FILE" ]; then
       STATUS_TEXT="$(sed -n '1p' "$STATUS_FILE" 2>/dev/null || :)"
-      [ -z "$STATUS_TEXT" ] || draw_status "$STATUS_TEXT"
+      STATUS_STARTED="$(sed -n '2p' "$STATUS_FILE" 2>/dev/null || echo 0)"
+      case "$STATUS_STARTED" in
+        ''|*[!0-9]*) STATUS_STARTED=0 ;;
+      esac
+      NOW="$(date '+%s' 2>/dev/null || echo "$STATUS_STARTED")"
+      ELAPSED=$((NOW - STATUS_STARTED))
+      [ "$ELAPSED" -ge 0 ] || ELAPSED=0
+      [ -z "$STATUS_TEXT" ] || draw_status "$STATUS_TEXT" "Working: $ELAPSED s"
     fi
     sleep 3
   done
