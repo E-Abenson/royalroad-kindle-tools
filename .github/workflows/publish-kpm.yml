@@ -83,13 +83,15 @@ jobs:
           grep -Fq 'EXTENSION_DIR="$SDK_ROOT/usr/lib/kppmods/extensions/royalroad-webview-probe"' "$installer"
           grep -Fq 'overlay_root[[:space:]]+/mnt/us' "$installer"
           grep -Fq 'SDK_RUN="$SDK_ROOT/control/run"' "$installer"
-grep -Fq '[ -x "$SDK_RUN" ]' "$installer"
-grep -Fq '"$SDK_RUN" opkg status kppmods' "$installer"
+          grep -Fq '[ -x "$SDK_RUN" ]' "$installer"
+          grep -Fq '"$SDK_RUN" opkg status kppmods' "$installer"
+          grep -Fq '"$SDK_RUN" opkg status kppmods-royalroad-webview-probe' "$installer"
           grep -Fq '"$SDK_RUN" opkg install "$PACKAGE"' "$installer"
           grep -Fq '"$SDK_RUN" opkg --force-reinstall install "$PACKAGE"' "$installer"
           grep -Fq '[ -s "$EXTENSION_DIR/manifest.json" ]' "$installer"
           grep -Fq '[ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ]' "$installer"
-          ! grep -Eq '"\$OPKG" (status|install)|opkg -f "\$OPKG_CONF"' "$installer"
+          ! grep -Fq '"$OPKG"' "$installer"
+          ! grep -Fq 'command -v opkg' "$installer"
           echo "Verified SDK package-runner usage, correct persistent extension path, repair of stale registrations, and on-disk payload checks."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
