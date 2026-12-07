@@ -20,14 +20,13 @@ STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 LOCK=/tmp/rr-webview-probe-install.lock
-STATE_BACKUP="/tmp/rr-webview-probe-disabled-$$.backup"
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$EXTENSION_PARENT/.royalroad-webview-probe.new.$$"
 BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"
-STATE_EXISTED=0
 LOCK_OWNED=0
 WORKER_MODE=0
 BACKUP_MOVED=0
+TEMP_STATE=
 
 if [ "$#" -eq 1 ] && [ "$1" = "--worker" ]; then
   WORKER_MODE=1
@@ -67,7 +66,7 @@ upload_failure_log() {
   return 1
 }
 cleanup() {
-  rm -f "$STATE_BACKUP"
+  [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
   rm -rf "$STAGE_DIR" "$INSTALL_STAGE"
   if [ -d "$BACKUP_DIR" ]; then
     if [ ! -e "$EXTENSION_DIR" ]; then
@@ -116,6 +115,7 @@ fi
 LOCK_OWNED=1
 [ "$(id -u)" = 0 ] || fail "Root privileges are required."
 [ -s "$SDK_ENV" ] || fail "The eInk SDK environment is missing; complete KPP Mods setup first."
+[ ! -L "$SDK_ROOT" ] || fail "Refusing to install through a symbolic link at the SDK root."
 [ -s "$KPPMODS_MARKER" ] || fail "The KPP Mods setup marker is missing; complete KPP Mods setup first."
 grep -Fqx 'package_version=2.0.0+git.r32.172e9a9-r1' "$KPPMODS_MARKER" ||
   fail "The installed KPP Mods version is not the reviewed 2.0.0+git.r32.172e9a9-r1 build."
@@ -164,7 +164,7 @@ printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "$EXPECTED_MANIFEST" ||
 printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "$EXPECTED_MODULE" ||
   fail "The probe payload is missing its native module."
 
-mkdir -p "$STAGE_DIR" || fail "Could not create a private payload staging directory."
+mkdir "$STAGE_DIR" || fail "Could not create a private payload staging directory."
 tar -xzf "$PAYLOAD" -C "$STAGE_DIR" ||
   fail "Could not extract the verified WebView probe payload."
 STAGED_EXTENSION="$STAGE_DIR/usr/lib/kppmods/extensions/royalroad-webview-probe"
@@ -183,17 +183,15 @@ mkdir -p "$STATE_DIR"
 [ ! -L "$STATE_DIR" ] || fail "Refusing to edit a symlink at the KPP Mods state directory."
 [ ! -L "$DISABLED_FILE" ] || fail "Refusing to edit a symlink at the disabled-state file."
 if [ -s "$DISABLED_FILE" ]; then
-  cp "$DISABLED_FILE" "$STATE_BACKUP" || fail "Could not back up the existing disabled-extension list."
-  STATE_EXISTED=1
+  # Validate the complete existing value even when this ID is already present.
+  # KPP Mods r32 serializes Disabled (std::set<string>) as one compact JSON array.
+  ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+  if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
+     ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
+    fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
+  fi
   if ! grep -Fq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$$"
-    # KPP Mods r32 stores Disabled (std::set<string>) as one compact JSON array.
-    # Its boost::json::serialize output is a single line, e.g. ["fake-registration","koreader"].
-    ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
-    if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
-       ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
-      fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
-    fi
+    TEMP_STATE="$DISABLED_FILE.new.$"
     if grep -Eq "^[[:space:]]*\\[[[:space:]]*\\][[:space:]]*$" "$DISABLED_FILE"; then
       printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
     else
@@ -205,6 +203,7 @@ if [ -s "$DISABLED_FILE" ]; then
       fail "Could not verify the disabled-extension list update."
     mv -f "$TEMP_STATE" "$DISABLED_FILE" ||
       fail "Could not save the disabled-extension list."
+    TEMP_STATE=
     say "Added royalroad-webview-probe to the existing disabled-extension set."
   else
     say "The probe ID was already present in the disabled-extension set."
@@ -224,7 +223,6 @@ for PROC in /proc/[0-9]*; do
   esac
 done
 
-[ ! -L "$SDK_ROOT" ] || fail "Refusing to install through a symbolic link at the SDK root."
 mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension directory."
 [ ! -L "$EXTENSION_PARENT" ] || fail "Refusing to install through a symbolic link at the KPP Mods extension directory."
 [ ! -L "$EXTENSION_DIR" ] || fail "Refusing to replace a symbolic link at the WebView probe destination."
