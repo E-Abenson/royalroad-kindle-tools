@@ -42,9 +42,30 @@ screen_status() {
     eips 1 1 "$1" >/dev/null 2>&1 || true
   fi
 }
+upload_failure_log() {
+  # Release the shared SDK userstore lock before network I/O so a later USB
+  # handover is never blocked by a Dropbox upload.
+  exec 9<&- 2>/dev/null || true
+  UPLOAD_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
+  if [ -x "$UPLOAD_HELPER" ] && [ -s "$LOG" ]; then
+    UPLOAD_STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
+    say "Uploading the private installer failure log to Dropbox."
+    if "$UPLOAD_HELPER" "$LOG" "RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"; then
+      return 0
+    fi
+    say "WARNING: Failure-log upload did not complete; the local private log was kept."
+  else
+    say "WARNING: Dropbox upload helper is unavailable; the local private log was kept."
+  fi
+  return 1
+}
 fail() {
   say "ERROR: $*"
-  screen_status "WebView probe install failed - see private log"
+  if upload_failure_log; then
+    screen_status "Install failed - failure log uploaded"
+  else
+    screen_status "Install failed - private log retained"
+  fi
   exit 1
 }
 cleanup() {

@@ -641,6 +641,20 @@ if [ -s "$PROBE_MARKER" ]; then
 else
   say "RR_WEBVIEW_PROBE_INSTALL_MARKER=absent"
 fi
+PROBE_INSTALL_LOG="$PROBE_DIR/rr-webview-probe-install.log"
+if [ -r "$PROBE_INSTALL_LOG" ]; then
+  say "RR_WEBVIEW_PROBE_INSTALL_LOG=present (last 120 lines; sensitive-looking lines suppressed)"
+  tail -n 120 "$PROBE_INSTALL_LOG" | while IFS= read -r LINE; do
+    case "$LINE" in
+      *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
+        say "RR_WEBVIEW_PROBE_INSTALL_LOG [sensitive-looking line suppressed]"
+        ;;
+      *) say "RR_WEBVIEW_PROBE_INSTALL_LOG $LINE" ;;
+    esac
+  done
+else
+  say "RR_WEBVIEW_PROBE_INSTALL_LOG=absent"
+fi
 if [ -r /var/log/messages ]; then
   PROBE_LOGS="$(quick tail -n 1000 /var/log/messages 2>/dev/null | grep -F 'RRWVPROBE' | tail -n 40)"
   if [ -n "$PROBE_LOGS" ]; then

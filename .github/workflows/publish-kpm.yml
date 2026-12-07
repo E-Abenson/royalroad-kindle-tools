@@ -284,6 +284,9 @@ jobs:
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
           grep -Fq ' reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'RRWVPROBE' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'RR_WEBVIEW_PROBE_INSTALL_LOG=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'upload_failure_log()' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq 'RR-WebView-Probe-Install-Failure-' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           test -s kppmods/royalroad-webview-probe/manifest.json
           test -s scripts/native/rr_webview_probe.c
           test -s scripts/native/rr_webview_probe.exports
