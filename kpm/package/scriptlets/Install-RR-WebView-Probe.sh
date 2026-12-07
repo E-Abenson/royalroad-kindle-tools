@@ -146,15 +146,264 @@ if [ -s "$DISABLED_FILE" ]; then
   cp "$DISABLED_FILE" "$STATE_BACKUP" || fail "Could not back up the existing disabled-extension list."
   STATE_EXISTED=1
   if ! grep -Fq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$$"
-    if grep -Eq '^[[:space:]]*\[[[:space:]]*\][[:space:]]*$' "$DISABLED_FILE"; then
-      printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
-    elif grep -Eq '^[[:space:]]*\[' "$DISABLED_FILE" &&
-         tail -n 1 "$DISABLED_FILE" | grep -Eq '^[[:space:]]*\][[:space:]]*$'; then
-      sed '$s/]$/,"royalroad-webview-probe"]/' "$DISABLED_FILE" > "$TEMP_STATE"
-    else
-      fail "The KPP Mods disabled-state file is not the expected JSON array; it was left unchanged."
+    TEMP_STATE="$DISABLED_FILE.new.$"
+    # KPP Mods writes this std::set as compact, single-line JSON via
+    # boost::json::serialize (for example: ["fake-registration","koreader"]).
+    # Validate the complete string-array shape before editing any user state.
+    if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
+       ! grep -Eq '^[[:space:]]*\[([[:space:]]*"[-A-Za-z0-9._]+"([[:space:]]*,[[:space:]]*"[-A-Za-z0-9._]+")*)?[[:space:]]*\][[:space:]]*
+else
+  printf '%s\n' '["fake-registration","koreader","royalroad-webview-probe"]' > "$DISABLED_FILE" ||
+    fail "Could not create the disabled-extension list."
+  say "Created the upstream default disabled set plus royalroad-webview-probe."
+fi
+chmod 600 "$DISABLED_FILE" 2>/dev/null || true
+
+KPP_PID_BEFORE=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_BEFORE="$(basename "$PROC")"; break ;;
+  esac
+done
+
+INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+if printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+  say "The reviewed probe package is already installed; refreshing its disabled state."
+else
+  screen_status "Installing disabled WebView probe"
+  say "Installing the passive WebView probe IPK (no activation post-install hook)."
+  if "$OPKG" install "$PACKAGE"; then
+    say "opkg installation succeeded."
+  else
+    OPKG_RC=$?
+    say "ERROR: opkg install failed (exit $OPKG_RC)."
+    INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+    if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+      if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
+        cp "$STATE_BACKUP" "$DISABLED_FILE" || true
+      elif [ "$STATE_EXISTED" -eq 0 ]; then
+        rm -f "$DISABLED_FILE"
+      fi
     fi
+    fail "Could not install the WebView probe. See the private install log."
+  fi
+fi
+
+say "Preparing KPP Mods runtime cache."
+"$KPPMOD_CLI" --prepare-runtime ||
+  fail "KPP Mods could not refresh its runtime cache; the extension ID remains disabled."
+say "Reconciling KPP Mods while the extension remains disabled."
+"$KPPMOD_CLI" reconcile ||
+  fail "KPP Mods could not register the disabled extension; its disabled marker was retained."
+
+KPP_PID_AFTER=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_AFTER="$(basename "$PROC")"; break ;;
+  esac
+done
+if [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ] && [ -n "$KPP_PID_AFTER" ]; then
+  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the current browser process was preserved."
+else
+  say "NOTICE: KPPMainApp PID changed (before=$KPP_PID_BEFORE after=$KPP_PID_AFTER)."
+fi
+
+LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not verify the extension list: $LIST_OUTPUT"
+PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+[ -n "$PROBE_ENTRY" ] ||
+  fail "The probe package does not appear in kppmod list after installation."
+printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
+  fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
+
+{
+  printf '%s\n' "installed_version=1.0.0-r1"
+  printf '%s\n' "extension_id=royalroad-webview-probe"
+  printf '%s\n' "enabled=false"
+  printf '%s\n' "native_target=kppmainapp"
+  printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
+} > "$PROBE_DIR/rr-webview-probe-installed"
+
+rm -f "$SELF"
+say "SUCCESS: WebView probe installed and verified disabled."
+say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
+say "Next action: deliberately enable Royal Road WebView Probe in KPP Mods Settings > Extensions."
+screen_status "Probe installed - disabled by default"
+exit 0
+ "$DISABLED_FILE"; then
+      fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
+    fi
+    if grep -Eq '^[[:space:]]*\[[[:space:]]*\][[:space:]]*
+else
+  printf '%s\n' '["fake-registration","koreader","royalroad-webview-probe"]' > "$DISABLED_FILE" ||
+    fail "Could not create the disabled-extension list."
+  say "Created the upstream default disabled set plus royalroad-webview-probe."
+fi
+chmod 600 "$DISABLED_FILE" 2>/dev/null || true
+
+KPP_PID_BEFORE=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_BEFORE="$(basename "$PROC")"; break ;;
+  esac
+done
+
+INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+if printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+  say "The reviewed probe package is already installed; refreshing its disabled state."
+else
+  screen_status "Installing disabled WebView probe"
+  say "Installing the passive WebView probe IPK (no activation post-install hook)."
+  if "$OPKG" install "$PACKAGE"; then
+    say "opkg installation succeeded."
+  else
+    OPKG_RC=$?
+    say "ERROR: opkg install failed (exit $OPKG_RC)."
+    INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+    if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+      if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
+        cp "$STATE_BACKUP" "$DISABLED_FILE" || true
+      elif [ "$STATE_EXISTED" -eq 0 ]; then
+        rm -f "$DISABLED_FILE"
+      fi
+    fi
+    fail "Could not install the WebView probe. See the private install log."
+  fi
+fi
+
+say "Preparing KPP Mods runtime cache."
+"$KPPMOD_CLI" --prepare-runtime ||
+  fail "KPP Mods could not refresh its runtime cache; the extension ID remains disabled."
+say "Reconciling KPP Mods while the extension remains disabled."
+"$KPPMOD_CLI" reconcile ||
+  fail "KPP Mods could not register the disabled extension; its disabled marker was retained."
+
+KPP_PID_AFTER=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_AFTER="$(basename "$PROC")"; break ;;
+  esac
+done
+if [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ] && [ -n "$KPP_PID_AFTER" ]; then
+  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the current browser process was preserved."
+else
+  say "NOTICE: KPPMainApp PID changed (before=$KPP_PID_BEFORE after=$KPP_PID_AFTER)."
+fi
+
+LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not verify the extension list: $LIST_OUTPUT"
+PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+[ -n "$PROBE_ENTRY" ] ||
+  fail "The probe package does not appear in kppmod list after installation."
+printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
+  fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
+
+{
+  printf '%s\n' "installed_version=1.0.0-r1"
+  printf '%s\n' "extension_id=royalroad-webview-probe"
+  printf '%s\n' "enabled=false"
+  printf '%s\n' "native_target=kppmainapp"
+  printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
+} > "$PROBE_DIR/rr-webview-probe-installed"
+
+rm -f "$SELF"
+say "SUCCESS: WebView probe installed and verified disabled."
+say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
+say "Next action: deliberately enable Royal Road WebView Probe in KPP Mods Settings > Extensions."
+screen_status "Probe installed - disabled by default"
+exit 0
+ "$DISABLED_FILE"; then
+      printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
+    else
+      sed -E 's/\][[:space:]]*$/,\"royalroad-webview-probe\"]/' "$DISABLED_FILE" > "$TEMP_STATE"
+    fi
+    grep -Eq '^[[:space:]]*\[([[:space:]]*"[-A-Za-z0-9._]+"([[:space:]]*,[[:space:]]*"[-A-Za-z0-9._]+")*)?[[:space:]]*\][[:space:]]*
+else
+  printf '%s\n' '["fake-registration","koreader","royalroad-webview-probe"]' > "$DISABLED_FILE" ||
+    fail "Could not create the disabled-extension list."
+  say "Created the upstream default disabled set plus royalroad-webview-probe."
+fi
+chmod 600 "$DISABLED_FILE" 2>/dev/null || true
+
+KPP_PID_BEFORE=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_BEFORE="$(basename "$PROC")"; break ;;
+  esac
+done
+
+INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+if printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+  say "The reviewed probe package is already installed; refreshing its disabled state."
+else
+  screen_status "Installing disabled WebView probe"
+  say "Installing the passive WebView probe IPK (no activation post-install hook)."
+  if "$OPKG" install "$PACKAGE"; then
+    say "opkg installation succeeded."
+  else
+    OPKG_RC=$?
+    say "ERROR: opkg install failed (exit $OPKG_RC)."
+    INSTALLED_STATUS="$("$OPKG" status kppmods-royalroad-webview-probe 2>/dev/null || :)"
+    if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
+      if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
+        cp "$STATE_BACKUP" "$DISABLED_FILE" || true
+      elif [ "$STATE_EXISTED" -eq 0 ]; then
+        rm -f "$DISABLED_FILE"
+      fi
+    fi
+    fail "Could not install the WebView probe. See the private install log."
+  fi
+fi
+
+say "Preparing KPP Mods runtime cache."
+"$KPPMOD_CLI" --prepare-runtime ||
+  fail "KPP Mods could not refresh its runtime cache; the extension ID remains disabled."
+say "Reconciling KPP Mods while the extension remains disabled."
+"$KPPMOD_CLI" reconcile ||
+  fail "KPP Mods could not register the disabled extension; its disabled marker was retained."
+
+KPP_PID_AFTER=""
+for PROC in /proc/[0-9]*; do
+  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+  case "$EXE" in
+    */KPPMainAppV2) KPP_PID_AFTER="$(basename "$PROC")"; break ;;
+  esac
+done
+if [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ] && [ -n "$KPP_PID_AFTER" ]; then
+  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the current browser process was preserved."
+else
+  say "NOTICE: KPPMainApp PID changed (before=$KPP_PID_BEFORE after=$KPP_PID_AFTER)."
+fi
+
+LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not verify the extension list: $LIST_OUTPUT"
+PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+[ -n "$PROBE_ENTRY" ] ||
+  fail "The probe package does not appear in kppmod list after installation."
+printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
+  fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
+
+{
+  printf '%s\n' "installed_version=1.0.0-r1"
+  printf '%s\n' "extension_id=royalroad-webview-probe"
+  printf '%s\n' "enabled=false"
+  printf '%s\n' "native_target=kppmainapp"
+  printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
+} > "$PROBE_DIR/rr-webview-probe-installed"
+
+rm -f "$SELF"
+say "SUCCESS: WebView probe installed and verified disabled."
+say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
+say "Next action: deliberately enable Royal Road WebView Probe in KPP Mods Settings > Extensions."
+screen_status "Probe installed - disabled by default"
+exit 0
+ "$TEMP_STATE" ||
+      fail "The updated disabled-state data did not pass JSON-array validation; the original was left unchanged."
     grep -Fq '"royalroad-webview-probe"' "$TEMP_STATE" ||
       fail "Could not verify the disabled-extension list update."
     mv -f "$TEMP_STATE" "$DISABLED_FILE" ||
