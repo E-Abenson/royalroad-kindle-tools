@@ -241,7 +241,7 @@ fi
   fail "The probe manifest is absent from the SDK userstore package directory after installation."
 [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The probe native module is absent from the SDK userstore package directory after installation."
-say "Verified the probe manifest and native module in the writable userstore overlay."
+say "Verified the probe manifest and native module in the persistent SDK package directory."
 
 
 say "Preparing KPP Mods runtime cache."
