@@ -185,7 +185,7 @@ mkdir -p "$STATE_DIR"
 [ ! -L "$DISABLED_FILE" ] || fail "Refusing to edit a symlink at the disabled-state file."
 if [ -s "$DISABLED_FILE" ]; then
   # Validate the complete existing value even when this ID is already present.
-  # KPP Mods r32 serializes Disabled (std::set<string>) as one compact JSON array.
+  # KPP Mods r32 uses boost::json::serialize on Disabled (std::set<string>) to write one compact JSON array.
   ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
   if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
      ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
