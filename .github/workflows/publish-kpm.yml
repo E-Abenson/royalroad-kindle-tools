@@ -75,20 +75,24 @@ jobs:
             exit 1
           fi
           echo "Verified compact disabled-ID arrays, including non-empty and empty arrays; rejected an object."
-      - name: Verify probe IPK installation uses the writable SDK overlay and repairs incomplete registrations
+      - name: Verify probe IPK installation uses the SDK package runner and repairs incomplete registrations
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
           grep -Fq 'OPKG_CONF="$SDK_ROOT/opkg/opkg.conf"' "$installer"
-          grep -Fq 'EXTENSION_DIR="/mnt/us/usr/lib/kppmods/extensions/royalroad-webview-probe"' "$installer"
+          grep -Fq 'EXTENSION_DIR="$SDK_ROOT/usr/lib/kppmods/extensions/royalroad-webview-probe"' "$installer"
           grep -Fq 'overlay_root[[:space:]]+/mnt/us' "$installer"
-          grep -Fq '"$OPKG" -f "$OPKG_CONF" status kppmods' "$installer"
-          grep -Fq '"$OPKG" -f "$OPKG_CONF" install "$PACKAGE"' "$installer"
-          grep -Fq '"$OPKG" -f "$OPKG_CONF" --force-reinstall install "$PACKAGE"' "$installer"
+          grep -Fq 'SDK_RUN="$SDK_ROOT/control/run"' "$installer"
+          grep -Fq '[ -x "$SDK_RUN" ]' "$installer"
+          grep -Fq '"$SDK_RUN" opkg status kppmods' "$installer"
+          grep -Fq '"$SDK_RUN" opkg status kppmods-royalroad-webview-probe' "$installer"
+          grep -Fq '"$SDK_RUN" opkg install "$PACKAGE"' "$installer"
+          grep -Fq '"$SDK_RUN" opkg --force-reinstall install "$PACKAGE"' "$installer"
           grep -Fq '[ -s "$EXTENSION_DIR/manifest.json" ]' "$installer"
           grep -Fq '[ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ]' "$installer"
-          ! grep -Eq '"\$OPKG" (status|install)' "$installer"
-          echo "Verified SDK opkg configuration, writable userstore overlay, repair of stale package registrations, and on-disk payload checks."
+          ! grep -Fq '"$OPKG"' "$installer"
+          ! grep -Fq 'command -v opkg' "$installer"
+          echo "Verified SDK package-runner usage, correct persistent extension path, repair of stale registrations, and on-disk payload checks."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
