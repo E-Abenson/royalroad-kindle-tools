@@ -26,9 +26,12 @@ install_scriptlet() {
     say "KPP Mods setup already completed; not reinstalling its one-time launcher."
     return 0
   fi
-  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] && [ -s "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" ]; then
+  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
+     [ -s "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" ] &&
+     [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ] &&
+     [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ]; then
     rm -f "$DEST"
-    say "Royal Road WebView Probe installation already completed; not reinstalling its one-time launcher."
+    say "Royal Road WebView Probe files are present and verified; not reinstalling its one-time launcher."
     return 0
   fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
