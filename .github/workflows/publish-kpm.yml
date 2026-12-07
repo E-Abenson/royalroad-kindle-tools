@@ -277,6 +277,20 @@ jobs:
           grep -Fq 'NATIVE_X11_QUERY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'install_private_x11_helper()' kpm/package/install.sh
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
+          test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-kppmods-probe-package|royalroad-webview-probe' kpm/package/deployment-policy.tsv
+          grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
+          grep -Fq 'kppmod reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq 'RRWVPROBE' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          test -s kppmods/royalroad-webview-probe/manifest.json
+          test -s scripts/native/rr_webview_probe.c
+          test -s scripts/native/rr_webview_probe.exports
+          test -s scripts/native/build_rr_webview_probe_ipk.py
+          grep -Fq 'RRWVPROBE v1' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_web_view_get_dom_document' scripts/native/rr_webview_probe.c
+          ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\\(' scripts/native/rr_webview_probe.c
+          ! grep -Eq 'webkit_dom_(node_get_text_content|element_get_inner_text)[[:space:]]*\\(' scripts/native/rr_webview_probe.c
           test -s scripts/native/kpp_x11_active_window.c
           test -s scripts/native/kpp_x11_active_window_start.S
           grep -Fq 'XGetWindowProperty' scripts/native/kpp_x11_active_window.c
@@ -453,6 +467,53 @@ jobs:
           chmod 755 "$OUTPUT"
           echo "Built verified ARMHF helper: $OUTPUT"
           echo "Runtime dependency: $DEPENDENCIES"
+      - name: Build passive ARMHF KPP WebView probe extension
+        run: |
+          set -eu
+          BUILD_DIR="$RUNNER_TEMP/rr-webview-probe"
+          OUTPUT="kpm/package/files/libkppmods-rr-webview-probe.so"
+          mkdir -p "$BUILD_DIR" kpm/package/files
+
+          ARM_FLAGS="-marm -march=armv7-a -mfloat-abi=hard -mfpu=vfpv3-d16"
+          arm-linux-gnueabihf-gcc $ARM_FLAGS -std=c11 -Os -fPIC \
+            -fvisibility=hidden -ffreestanding -fno-builtin \
+            -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables \
+            -shared -nostdlib -Wl,--unresolved-symbols=ignore-all \
+            -Wl,--version-script=scripts/native/rr_webview_probe.exports \
+            -Wl,-soname,libkppmods-rr-webview-probe.so \
+            scripts/native/rr_webview_probe.c -o "$OUTPUT"
+
+          test -s "$OUTPUT"
+          HEADER="$(arm-linux-gnueabihf-readelf -h "$OUTPUT")"
+          printf '%s\\n' "$HEADER" | grep -Fq 'Class:                             ELF32'
+          printf '%s\\n' "$HEADER" | grep -Fq 'Machine:                           ARM'
+          printf '%s\\n' "$HEADER" | grep -Fq 'hard-float ABI'
+
+          DEPENDENCIES="$(arm-linux-gnueabihf-readelf -d "$OUTPUT" | sed -n 's/.*Shared library: \\[\\(.*\\)\\].*/\\1/p')"
+          test -z "$DEPENDENCIES"
+          UNDEFINED="$(arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$7 == "UND" && $8 != "" { sub(/@.*/, "", $8); print $8 }' | sort -u)"
+          if [ "$UNDEFINED" != "dlsym" ]; then
+            echo "Unexpected undefined symbols in KPP WebView module:"
+            printf '%s\\n' "$UNDEFINED"
+            exit 1
+          fi
+          arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$5 == "GLOBAL" && $7 != "UND" && $8 == "kppmod_init_v2" { found=1 } END { exit !found }'
+
+          python3 scripts/native/build_rr_webview_probe_ipk.py \
+            --module "$OUTPUT" --output-dir kpm/package/files
+          IPK="kpm/package/files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk"
+          test -s "$IPK"
+          test -s "$IPK.sha256"
+          (cd kpm/package/files && sha256sum -c "$(basename "$IPK").sha256")
+          ar t "$IPK" | grep -Fqx 'debian-binary'
+          ar t "$IPK" | grep -Fqx 'control.tar.gz'
+          ar t "$IPK" | grep -Fqx 'data.tar.gz'
+          ar p "$IPK" data.tar.gz > "$BUILD_DIR/data.tar.gz"
+          tar -tzf "$BUILD_DIR/data.tar.gz" > "$BUILD_DIR/data-files.txt"
+          grep -Fqx './usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json' "$BUILD_DIR/data-files.txt"
+          grep -Fqx './usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$BUILD_DIR/data-files.txt"
+          echo "Built disabled-by-default KPP Mods extension IPK: $IPK"
+          echo "Native module undefined symbols: $UNDEFINED"
       - name: Calculate next package version
         id: version
         env:
