@@ -289,8 +289,8 @@ jobs:
           test -s scripts/native/build_rr_webview_probe_ipk.py
           grep -Fq 'RRWVPROBE v1' scripts/native/rr_webview_probe.c
           grep -Fq 'webkit_web_view_get_dom_document' scripts/native/rr_webview_probe.c
-          ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\\(' scripts/native/rr_webview_probe.c
-          ! grep -Eq 'webkit_dom_(node_get_text_content|element_get_inner_text)[[:space:]]*\\(' scripts/native/rr_webview_probe.c
+          ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
+          ! grep -Eq 'webkit_dom_(node_get_text_content|element_get_inner_text)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           test -s scripts/native/kpp_x11_active_window.c
           test -s scripts/native/kpp_x11_active_window_start.S
           grep -Fq 'XGetWindowProperty' scripts/native/kpp_x11_active_window.c
@@ -485,16 +485,16 @@ jobs:
 
           test -s "$OUTPUT"
           HEADER="$(arm-linux-gnueabihf-readelf -h "$OUTPUT")"
-          printf '%s\\n' "$HEADER" | grep -Fq 'Class:                             ELF32'
-          printf '%s\\n' "$HEADER" | grep -Fq 'Machine:                           ARM'
-          printf '%s\\n' "$HEADER" | grep -Fq 'hard-float ABI'
+          printf '%s\n' "$HEADER" | grep -Fq 'Class:                             ELF32'
+          printf '%s\n' "$HEADER" | grep -Fq 'Machine:                           ARM'
+          printf '%s\n' "$HEADER" | grep -Fq 'hard-float ABI'
 
-          DEPENDENCIES="$(arm-linux-gnueabihf-readelf -d "$OUTPUT" | sed -n 's/.*Shared library: \\[\\(.*\\)\\].*/\\1/p')"
+          DEPENDENCIES="$(arm-linux-gnueabihf-readelf -d "$OUTPUT" | sed -n 's/.*Shared library: \[\(.*\)\].*/\1/p')"
           test -z "$DEPENDENCIES"
           UNDEFINED="$(arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$7 == "UND" && $8 != "" { sub(/@.*/, "", $8); print $8 }' | sort -u)"
           if [ "$UNDEFINED" != "dlsym" ]; then
             echo "Unexpected undefined symbols in KPP WebView module:"
-            printf '%s\\n' "$UNDEFINED"
+            printf '%s\n' "$UNDEFINED"
             exit 1
           fi
           arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$5 == "GLOBAL" && $7 != "UND" && $8 == "kppmod_init_v2" { found=1 } END { exit !found }'
