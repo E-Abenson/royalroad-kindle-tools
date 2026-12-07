@@ -20,4 +20,17 @@ The offscreen WebKit page-capture experiment and the same-tab JavaScript bookmar
 
 The native KPP and Hermes bundle inspections have not identified a supported read-only interface for the active page's DOM, HTML, or text. KPP's `invokeAction` path remains an action-dispatch route with no verified payload or demonstrated page-text result channel. No guessed payloads are sent.
 
-The next device step is to install the new package via KPM Update All and run the existing `KPP-WebKit-Process-Check` launcher while a normally accessible Royal Road chapter is open. The result will correlate the active KPP window PID to the existing process/WebKit inventory. This is process/window metadata only; it does not inspect the current page or process memory.
+The next device step is the **Royal Road WebView Probe** described below. It is installed as a separate KPP Mods extension and stays disabled until explicitly enabled in KPP Mods Settings.
+
+
+## Passive KPP WebView inventory extension
+
+`rr_webview_probe.c` implements the KPP Mods ABI v2 entry point for the `kppmainapp` process. It resolves the GTK/GLib enumeration functions and schedules a bounded read-only scan on the GTK main loop. It walks top-level GTK widget containers and checks each widget's GType against `WebKitWebView`; it also checks whether selected WebKit page-reading symbols are visible through the process's dynamic symbol table.
+
+The module does **not** call any WebKit page-reading function. It does not evaluate JavaScript, query a URL or title, read cookies, access the DOM, or retrieve HTML or text. It logs one `RRWVPROBE v1` summary line when a WebKit view is found or the bounded scan expires. The line includes counts, the WebKit widget type (when identifiable), and presence/absence of selected exported symbols.
+
+The build is performed in GitHub Actions with the KindleHF ARM hard-float cross-compiler. CI requires an ELF32 ARM hard-float shared object with no DT_NEEDED libraries and only one unresolved symbol, `dlsym`, and verifies that `kppmod_init_v2` is exported. The deterministic IPK builder packages the extension manifest and module without an opkg post-install hook; this avoids silently activating or reloading KPP during package installation.
+
+KPM Update All installs the IPK and the one-time installer under the private project directory `/mnt/us/.royalroadtools/kppmods/`. Running **Install-RR-WebView-Probe** first writes the extension ID into the persistent KPP Mods disabled set, then installs the IPK, refreshes the runtime cache, and reconciles the disabled configuration. It verifies that the extension is listed with `enabled=false` and records the KPPMainApp PID before/after reconciliation. The installer removes its Documents icon after success. It does not enable the extension.
+
+After installation, explicitly enable **Royal Road WebView Probe** in KPP Mods Settings → Extensions. Enabling a native module may cause KPP to reload; do this only when comfortable reopening the browser page. Open a Royal Road chapter after enabling, allow the bounded scan up to three minutes, then run the existing **KPP-WebKit-Process-Check** launcher once. The report includes the `RRWVPROBE` log lines and uploads through the existing Dropbox helper. These results will identify the WebKit widget and the exact available symbol names; they will not yet contain page text.
