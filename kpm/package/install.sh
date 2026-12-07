@@ -402,7 +402,7 @@ if [ ! -s "$POLICY" ]; then
 fi
 INSTALL_SCREENLOCKPIN_PLUGIN=0
 INSTALL_DROPBOX_PLUGIN=0
-INSTALL_KPPMODS_PROBE_PACKAGE=0
+INSTALL_KPPMODS_PROBE_PAYLOAD=0
 while IFS='|' read -r ACTION ITEM; do
   case "$ACTION" in
     ""|"#"*) continue ;;
@@ -425,9 +425,9 @@ while IFS='|' read -r ACTION ITEM; do
         *) say "ERROR: Unknown plugin in deployment policy: $ITEM"; exit 1 ;;
       esac
       ;;
-    install-kppmods-probe-package)
-      [ "$ITEM" = "royalroad-webview-probe" ] || { say "ERROR: Unknown KPP Mods probe package in deployment policy: $ITEM"; exit 1; }
-      INSTALL_KPPMODS_PROBE_PACKAGE=1
+    install-kppmods-probe-payload)
+      [ "$ITEM" = "royalroad-webview-probe" ] || { say "ERROR: Unknown KPP Mods probe payload in deployment policy: $ITEM"; exit 1; }
+      INSTALL_KPPMODS_PROBE_PAYLOAD=1
       ;;
     retire-launcher|retire-output)
       case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) say "ERROR: Unsafe retired filename in policy: $ITEM"; exit 1 ;; esac
@@ -441,7 +441,7 @@ while IFS='|' read -r ACTION ITEM; do
   esac
 done < "$POLICY"
 install_private_x11_helper || exit 1
-[ "$INSTALL_KPPMODS_PROBE_PACKAGE" -eq 1 ] && install_private_kppmods_probe_payload
+[ "$INSTALL_KPPMODS_PROBE_PAYLOAD" -eq 1 ] && install_private_kppmods_probe_payload
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
 # Remove the old visible Dropbox setup/test launcher files. The importer and
