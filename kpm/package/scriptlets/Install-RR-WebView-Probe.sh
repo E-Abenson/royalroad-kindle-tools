@@ -19,11 +19,13 @@ EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
+STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$EXTENSION_PARENT/.royalroad-webview-probe.new.$$"
 BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
+HEARTBEAT_PID=
 WORKER_MODE=0
 BACKUP_MOVED=0
 STAGE_CREATED=0
@@ -45,15 +47,35 @@ exec >>"$LOG" 2>&1
 say() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo now)" "$*"
 }
-screen_status() {
+draw_status() {
+  STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
   if command -v eips >/dev/null 2>&1; then
-    eips 1 1 "$1" >/dev/null 2>&1 || true
+    eips 1 1 "Royal Road WebView Probe" >/dev/null 2>&1 || true
+    eips 1 3 "$STATUS_TEXT" >/dev/null 2>&1 || true
   fi
+}
+screen_status() {
+  STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
+  printf '%s\n' "$STATUS_TEXT" > "$STATUS_FILE"
+  say "SCREEN: $STATUS_TEXT"
+  draw_status "$STATUS_TEXT"
+}
+progress_heartbeat() {
+  # Repaint the current stage while the detached worker is active. Kindle may
+  # redraw the launcher/blanker surface over an earlier eips message.
+  while [ -d "$LOCK" ]; do
+    if [ -s "$STATUS_FILE" ]; then
+      STATUS_TEXT="$(sed -n '1p' "$STATUS_FILE" 2>/dev/null || :)"
+      [ -z "$STATUS_TEXT" ] || draw_status "$STATUS_TEXT"
+    fi
+    sleep 3
+  done
 }
 upload_failure_log() {
   # Release the shared SDK userstore lock before network I/O so a later USB
   # handover is never blocked by a Dropbox upload.
   exec 9<&- 2>/dev/null || true
+  screen_status "Uploading failure report"
   UPLOAD_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
   if [ -x "$UPLOAD_HELPER" ] && [ -s "$LOG" ]; then
     UPLOAD_STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
@@ -68,6 +90,11 @@ upload_failure_log() {
   return 1
 }
 cleanup() {
+  if [ -n "$HEARTBEAT_PID" ]; then
+    kill "$HEARTBEAT_PID" 2>/dev/null || true
+    wait "$HEARTBEAT_PID" 2>/dev/null || true
+    HEARTBEAT_PID=
+  fi
   [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
   [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
   [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
@@ -76,11 +103,13 @@ cleanup() {
     mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
   fi
   if [ "$LOCK_OWNED" -eq 1 ]; then
+    rm -f "$STATUS_FILE"
     rmdir "$LOCK" 2>/dev/null || true
   fi
 }
 fail() {
   say "ERROR: $*"
+  screen_status "Install failed - saving log"
   if upload_failure_log; then
     screen_status "Install failed - failure log uploaded"
   else
@@ -113,6 +142,9 @@ fi
 
 [ -d "$LOCK" ] || fail "The detached worker has no installation lock; tap the launcher again."
 LOCK_OWNED=1
+screen_status "Checking Kindle"
+progress_heartbeat &
+HEARTBEAT_PID=$!
 [ "$(id -u)" = 0 ] || fail "Root privileges are required."
 [ -s "$SDK_ENV" ] || fail "The eInk SDK environment is missing; complete KPP Mods setup first."
 [ ! -L "$SDK_ROOT" ] || fail "Refusing to install through a symbolic link at the SDK root."
@@ -135,6 +167,7 @@ if [ -f /var/run/eink-sdk-userstore.lock ]; then
   fi
 fi
 
+screen_status "Checking KPP Mods"
 . "$SDK_ENV"
 KPPMOD_CLI="$(command -v kppmod 2>/dev/null || :)"
 [ -n "$KPPMOD_CLI" ] && [ -x "$KPPMOD_CLI" ] || fail "The KPP Mods command is unavailable."
@@ -146,6 +179,7 @@ case "$HEALTH_OUTPUT" in
   *) fail "KPP Mods is not ready: $HEALTH_OUTPUT" ;;
 esac
 
+screen_status "Verifying probe payload"
 (cd "$PROBE_DIR" && sha256sum -c "$PAYLOAD_NAME.sha256") ||
   fail "The direct-install probe payload failed its SHA-256 check."
 
@@ -178,6 +212,7 @@ grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
 grep -Fq '"version": "1.0.0-r1"' "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension version."
 
+screen_status "Saving disabled setting"
 # Persist the disabled ID BEFORE making the extension visible to KPP Mods.
 # Existing disabled IDs are preserved. KPP Mods serializes this as a JSON array.
 mkdir -p "$STATE_DIR"
@@ -244,7 +279,7 @@ chmod 755 "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ||
 [ -s "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The staged SDK extension directory failed its file checks."
 
-screen_status "Installing disabled WebView probe"
+screen_status "Copying disabled probe"
 if [ -e "$EXTENSION_DIR" ]; then
   mv "$EXTENSION_DIR" "$BACKUP_DIR" ||
     fail "Could not preserve the previous probe directory before replacement."
@@ -264,12 +299,17 @@ fi
 say "Installed and verified the manifest and native module directly under the KPP Mods SDK source store."
 say "No opkg package registration or read-only root filesystem write was attempted."
 
-say "Preparing KPP Mods runtime cache."
+# Refresh the source-store cache so the running KPP Mods broker can discover
+# the extension. Do NOT run kppmod reconcile here: upstream reconciliation
+# can restart appmgrd/KPPMainApp, leaving the Kindle UI blank until KPP
+# re-registers with LIPC. This probe is deliberately disabled, so no runtime
+# activation or browser restart is required for installation.
+screen_status "Refreshing runtime cache"
+say "Preparing KPP Mods runtime cache without reconciling or restarting KPP."
 "$KPPMOD_CLI" --prepare-runtime ||
   fail "KPP Mods could not refresh its runtime cache; the extension ID remains disabled."
-say "Reconciling KPP Mods while the extension remains disabled."
-"$KPPMOD_CLI" reconcile ||
-  fail "KPP Mods could not register the disabled extension; its disabled marker was retained."
+
+screen_status "Checking extension list"
 
 KPP_PID_AFTER=""
 for PROC in /proc/[0-9]*; do
@@ -302,8 +342,8 @@ printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
 rm -f "$SELF"
-say "SUCCESS: WebView probe installed and verified disabled."
+say "SUCCESS: WebView probe installed, discovered, and verified disabled without restarting KPP."
 say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
 say "Next action: deliberately enable Royal Road WebView Probe in KPP Mods Settings > Extensions."
-screen_status "Probe installed - disabled by default"
+screen_status "Installed - still disabled"
 exit 0
