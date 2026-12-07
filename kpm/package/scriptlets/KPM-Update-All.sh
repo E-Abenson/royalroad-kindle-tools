@@ -81,7 +81,26 @@ cleanup_retired_files() {
     KPP-Native-Bridge-Full-Export.sh KPP-Native-Bridge-Full-Export.txt \
     Dropbox-Test-Upload.sh dropbox-test-upload.sh
 
-  # Generated test/status patterns only; no recursive sweep of Documents.
+  # One retired uploader can also survive inside a nested Documents folder.
+  # Search only for these exact legacy filenames; do not sweep other content.
+  if command -v find >/dev/null 2>&1; then
+    if find "$DOCS" \( -type f -o -type l \) \( -name 'dropbox-test-upload.sh' -o -name 'Dropbox-Test-Upload.sh' -o -name 'dropbox-test-ipload.sh' -o -name 'dropboc-test-ipload.sh' \) -print 2>/dev/null | grep -q .; then
+      find "$DOCS" \( -type f -o -type l \) \( -name 'dropbox-test-upload.sh' -o -name 'Dropbox-Test-Upload.sh' -o -name 'dropbox-test-ipload.sh' -o -name 'dropboc-test-ipload.sh' \) -exec rm -f {} \; 2>/dev/null || true
+      if find "$DOCS" \( -type f -o -type l \) \( -name 'dropbox-test-upload.sh' -o -name 'Dropbox-Test-Upload.sh' -o -name 'dropbox-test-ipload.sh' -o -name 'dropboc-test-ipload.sh' \) -print 2>/dev/null | grep -q .; then
+        FAILED=$((FAILED + 1))
+        say "ERROR — a nested legacy Dropbox test uploader remains under Documents."
+      else
+        CLEANED=$((CLEANED + 1))
+        say "Removed nested legacy Dropbox test uploader copy/copies from Documents."
+      fi
+    fi
+  else
+    FAILED=$((FAILED + 1))
+    say "ERROR — find is unavailable; nested Dropbox test uploader cleanup could not be verified."
+  fi
+
+  # Generated test/status patterns; only the obsolete Dropbox script gets
+  # the targeted recursive sweep above.
   remove_patterns \
     RoyalRoadTools-test-*.log RoyalRoad-Page-Capture-*.txt Dropbox-Test-Upload* dropbox-test-upload* .RoyalRoadTools-launch-status.* .RoyalRoadTools-install-status.* \
     .KindleBatchPrepareFix-status.* .RR-JS-Smoke-Test-upload-*.txt .RR-JS-Smoke-Test-response-*.txt \

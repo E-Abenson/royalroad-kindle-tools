@@ -453,6 +453,15 @@ rm -f "$LEGACY_DROPBOX_DIR/Dropbox-Setup.sh" "$LEGACY_DROPBOX_DIR/dropbox-auto-u
   "$LEGACY_DROPBOX_DIR/dropbox-test-upload.sh" "$LEGACY_DROPBOX_DIR/Dropbox-Test-Upload.log" \
   "$LEGACY_DROPBOX_DIR/dropbox-test-upload.log"
 rmdir "$LEGACY_DROPBOX_DIR" 2>/dev/null || true
+# The obsolete test uploader can be nested under Downloads or another library
+# folder. Remove only its known legacy filenames, including the reported typo.
+if command -v find >/dev/null 2>&1; then
+  find "$DOCS" \( -type f -o -type l \) \( -name 'dropbox-test-upload.sh' -o -name 'Dropbox-Test-Upload.sh' -o -name 'dropbox-test-ipload.sh' -o -name 'dropboc-test-ipload.sh' \) -exec rm -f {} \; 2>/dev/null || true
+  if find "$DOCS" \( -type f -o -type l \) \( -name 'dropbox-test-upload.sh' -o -name 'Dropbox-Test-Upload.sh' -o -name 'dropbox-test-ipload.sh' -o -name 'dropboc-test-ipload.sh' \) -print 2>/dev/null | grep -q .; then
+    say "ERROR: A legacy Dropbox test uploader remains somewhere under Documents."
+    exit 1
+  fi
+fi
 if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
   rm -f "$DOCS/dropbox-uploader.txt" "$DOCS/dropbox-uploader.conf" \
     "$DOCS/Downloads/dropbox-uploader.txt" "$DOCS/Downloads/dropbox-uploader.conf" \
