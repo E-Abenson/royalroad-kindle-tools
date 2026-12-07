@@ -108,7 +108,7 @@ LOCK_OWNED=1
 [ -s "$OPKG_CONF" ] || fail "The eInk SDK opkg configuration is missing; refusing to use the stock rootfs package configuration."
 [ -x "$SDK_RUN" ] || fail "The eInk SDK package runner is missing or not executable; refusing to call opkg directly."
 grep -Eq "^[[:space:]]*option[[:space:]]+overlay_root[[:space:]]+/mnt/us/?[[:space:]]*$" "$OPKG_CONF" ||
-  fail "The SDK opkg configuration does not direct rootfs package files to the writable /mnt/us overlay; no package operation was attempted."
+  fail "The SDK opkg configuration does not retain the expected writable userstore overlay setting; no package operation was attempted."
 [ -s "$PACKAGE" ] || fail "The bundled WebView probe IPK is missing from the private installation folder."
 
 # Do not race the SDK userstore handover used by the USB overlay.
@@ -216,7 +216,7 @@ if [ "$NEEDS_INSTALL" -eq 1 ]; then
       fail "Could not repair the WebView probe package. See the private install log."
     fi
   else
-    say "Installing the passive WebView probe IPK using the SDK opkg configuration."
+    say "Installing the passive WebView probe IPK through the SDK package runner."
     if "$SDK_RUN" opkg install "$PACKAGE"; then
       say "SDK package runner completed installation."
     else
@@ -236,7 +236,7 @@ if [ "$NEEDS_INSTALL" -eq 1 ]; then
 fi
 
 # opkg may register a package despite an extraction warning. Do not proceed
-# until both payload files are present in the writable userstore overlay.
+# until both payload files are present in the persistent SDK package directory.
 [ -s "$EXTENSION_DIR/manifest.json" ] ||
   fail "The probe manifest is absent from the SDK userstore package directory after installation."
 [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
