@@ -644,7 +644,7 @@ fi
 if [ -r /var/log/messages ]; then
   PROBE_LOGS="$(quick tail -n 1000 /var/log/messages 2>/dev/null | grep -F 'RRWVPROBE' | tail -n 40)"
   if [ -n "$PROBE_LOGS" ]; then
-    printf '%s\\n' "$PROBE_LOGS" | while IFS= read -r LINE; do
+    printf '%s\n' "$PROBE_LOGS" | while IFS= read -r LINE; do
       say "RRWVPROBE_LOG $LINE"
     done
   else
@@ -655,9 +655,9 @@ else
 fi
 if [ -n "$KPPMOD_CLI" ] && [ "$KPPMOD_CLI" != "unavailable" ]; then
   PROBE_LIST="$(quick "$KPPMOD_CLI" list 2>/dev/null || :)"
-  PROBE_ENTRY="$(printf '%s\\n' "$PROBE_LIST" | grep -F 'royalroad-webview-probe' | head -n 2)"
+  PROBE_ENTRY="$(printf '%s\n' "$PROBE_LIST" | grep -F 'royalroad-webview-probe' | head -n 2)"
   if [ -n "$PROBE_ENTRY" ]; then
-    printf '%s\\n' "$PROBE_ENTRY" | while IFS= read -r LINE; do
+    printf '%s\n' "$PROBE_ENTRY" | while IFS= read -r LINE; do
       say "RR_WEBVIEW_PROBE_PACKAGE $LINE"
     done
   else
