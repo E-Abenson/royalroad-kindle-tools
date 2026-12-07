@@ -9,6 +9,12 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 There is currently **no working KPP page-text reader** in this toolkit. The Kindle browser on this device does not execute JavaScript bookmarks when tapped, so the attempted same-tab bookmarklet test has been retired.
 
+## Next native WebView step
+
+KPP Mods is now installed and responding on the Kindle. The latest uploaded runtime report confirms the `KPPMainApp` process itself maps GTK and the Kindle WebKit library. The project now includes an optional **Royal Road WebView Probe** KPP Mods extension. It is built off-device for ARM hard-float, bundled with the KPM package, and installed disabled by default. Running its one-time installer records the extension ID as disabled before package registration and verifies that KPP Mods lists it as `enabled=false`.
+
+This first native pass is deliberately passive: it enumerates GTK widgets on the main loop, identifies a `WebKitWebView` if present, and reports the availability of selected WebKit/DOM symbols. It does not execute JavaScript or call any page-reading function, and it does not access page URL/title/cookies/HTML/DOM/text. It logs a bounded `RRWVPROBE` summary into the system log. After installing, the user must explicitly enable it in KPP Mods Settings → Extensions; enabling a native module may reload KPP. Reopen a Royal Road chapter, then run **KPP-WebKit-Process-Check** once to upload the probe result through the existing Dropbox helper. The result will guide the next stage, which can verify a precise page-text read API rather than guessing a function signature.
+
 ## KPM package version compatibility
 
 Existing installations may report Royal Road Kindle Tools as **1.1.125**. The publishing workflow keeps the package on an increasing `1.1.x` version line above that compatibility floor, so updates remain installable through **KPM Update All**.
@@ -31,7 +37,7 @@ The report is deliberately compact and is uploaded automatically to the configur
 
 The substantive native and Hermes analysis remains off-device. The existing **128-ELF native export** and **KPPMainApp Hermes bundle** already supplied in the Library are to be reused; there is no reason to export or analyse them again on the Kindle. The full native export ZIP from 24 November is also already present. The consolidated report adds the live runtime facts that the static archives did not contain, but cannot guarantee that a supported page-text API exists.
 
-The next native test depends on KPP Mods because it provides a documented in-process native-module loader for KPPMainApp. KPP Mods itself requires the eink-sdk/opkg runtime and root installation; it is not included in this repository's current KPM packages. The existing KPP-WebKit-Process-Check run now reports whether those prerequisites are already present. That check is read-only: it does not install KPP Mods, enable a plugin, or restart KPP. If the prerequisites are missing, the report will make that blocker explicit rather than attempting an unsafe bootstrap.
+The native test now uses the installed KPP Mods runtime. The first-stage module is bundled by this repository as a separate disabled-by-default extension and must be enabled deliberately by the user. The existing KPP-WebKit-Process-Check includes the extension's result in its Dropbox-uploaded report.
 
 ## USB overlay
 
