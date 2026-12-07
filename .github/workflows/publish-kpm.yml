@@ -192,6 +192,7 @@ jobs:
       - name: Verify active launchers and retired components
         run: |
           set -eu
+          trap 'echo "VALIDATION FAILED at line $LINENO: $BASH_COMMAND"' ERR
           test -s kpm/package/files/Dropbox-Setup.sh
           test -s kpm/package/files/dropbox-auto-upload.sh
           grep -Fq 'helper_version=1.1.0' kpm/package/files/Dropbox-Setup.sh
