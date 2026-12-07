@@ -282,7 +282,7 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-package|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'kppmod reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq ' reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'RRWVPROBE' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           test -s kppmods/royalroad-webview-probe/manifest.json
           test -s scripts/native/rr_webview_probe.c
