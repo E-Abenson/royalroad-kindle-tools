@@ -61,8 +61,7 @@ upload_failure_log() {
 }
 fail() {
   say "ERROR: $*"
-  upload_failure_log
-  if [ "$?" -eq 0 ]; then
+  if upload_failure_log; then
     screen_status "Install failed - failure log uploaded"
   else
     screen_status "Install failed - private log retained"
