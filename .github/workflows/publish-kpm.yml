@@ -75,24 +75,24 @@ jobs:
             exit 1
           fi
           echo "Verified compact disabled-ID arrays, including non-empty and empty arrays; rejected an object."
-      - name: Verify probe IPK installation uses the SDK package runner and repairs incomplete registrations
+      - name: Verify direct KPP Mods source-store installation
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          grep -Fq 'OPKG_CONF="$SDK_ROOT/opkg/opkg.conf"' "$installer"
-          grep -Fq 'EXTENSION_DIR="$SDK_ROOT/usr/lib/kppmods/extensions/royalroad-webview-probe"' "$installer"
-          grep -Fq 'overlay_root[[:space:]]+/mnt/us' "$installer"
-          grep -Fq 'SDK_RUN="$SDK_ROOT/control/run"' "$installer"
-          grep -Fq '[ -x "$SDK_RUN" ]' "$installer"
-          grep -Fq '"$SDK_RUN" opkg status kppmods' "$installer"
-          grep -Fq '"$SDK_RUN" opkg status kppmods-royalroad-webview-probe' "$installer"
-          grep -Fq '"$SDK_RUN" opkg install "$PACKAGE"' "$installer"
-          grep -Fq '"$SDK_RUN" opkg --force-reinstall install "$PACKAGE"' "$installer"
-          grep -Fq '[ -s "$EXTENSION_DIR/manifest.json" ]' "$installer"
-          grep -Fq '[ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ]' "$installer"
-          ! grep -Fq '"$OPKG"' "$installer"
-          ! grep -Fq 'command -v opkg' "$installer"
-          echo "Verified SDK package-runner usage, correct persistent extension path, repair of stale registrations, and on-disk payload checks."
+          grep -Fq 'PAYLOAD_NAME=rr-webview-probe-payload.tar.gz' "$installer"
+          grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
+          grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
+          grep -Fq 'KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"' "$installer"
+          grep -Fq 'tar -xzf "$PAYLOAD" -C "$STAGE_DIR"' "$installer"
+          grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
+          grep -Fq '"$KPPMOD_CLI" --prepare-runtime' "$installer"
+          grep -Fq '"$KPPMOD_CLI" reconcile' "$installer"
+          grep -Fq '"$KPPMOD_CLI" list' "$installer"
+          grep -Fq 'install_method=direct-sdk-source-store' "$installer"
+          grep -Fq '"enabled":false' "$installer"
+          ! grep -Fq 'opkg install' "$installer"
+          ! grep -Fq 'SDK_RUN=' "$installer"
+          echo "Verified direct payload extraction into KPP Mods' SDK source store, atomic replacement, disabled state, cache refresh and list verification."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -331,7 +331,7 @@ jobs:
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
-          grep -Fq 'install-kppmods-probe-package|royalroad-webview-probe' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
           grep -Fq ' reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'RRWVPROBE' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -341,7 +341,7 @@ jobs:
           test -s kppmods/royalroad-webview-probe/manifest.json
           test -s scripts/native/rr_webview_probe.c
           test -s scripts/native/rr_webview_probe.exports
-          test -s scripts/native/build_rr_webview_probe_ipk.py
+          test -s scripts/native/build_rr_webview_probe_payload.py
           grep -Fq 'RRWVPROBE v1' scripts/native/rr_webview_probe.c
           grep -Fq 'webkit_web_view_get_dom_document' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
@@ -558,20 +558,35 @@ jobs:
           fi
           arm-linux-gnueabihf-readelf -Ws "$OUTPUT" | awk '$5 == "GLOBAL" && $7 != "UND" && $8 == "kppmod_init_v2" { found=1 } END { exit !found }'
 
-          python3 scripts/native/build_rr_webview_probe_ipk.py \
+          python3 scripts/native/build_rr_webview_probe_payload.py \
             --module "$OUTPUT" --output-dir kpm/package/files
-          IPK="kpm/package/files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk"
-          test -s "$IPK"
-          test -s "$IPK.sha256"
-          (cd kpm/package/files && sha256sum -c "$(basename "$IPK").sha256")
-          ar t "$IPK" | grep -Fqx 'debian-binary'
-          ar t "$IPK" | grep -Fqx 'control.tar.gz'
-          ar t "$IPK" | grep -Fqx 'data.tar.gz'
-          ar p "$IPK" data.tar.gz > "$BUILD_DIR/data.tar.gz"
-          tar -tzf "$BUILD_DIR/data.tar.gz" > "$BUILD_DIR/data-files.txt"
-          grep -Fqx './usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json' "$BUILD_DIR/data-files.txt"
-          grep -Fqx './usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$BUILD_DIR/data-files.txt"
-          echo "Built disabled-by-default KPP Mods extension IPK: $IPK"
+          PAYLOAD="kpm/package/files/rr-webview-probe-payload.tar.gz"
+          test -s "$PAYLOAD"
+          test -s "$PAYLOAD.sha256"
+          (cd kpm/package/files && sha256sum -c "$(basename "$PAYLOAD").sha256")
+          tar -tzf "$PAYLOAD" > "$BUILD_DIR/probe-payload-files.txt"
+          test "$(wc -l < "$BUILD_DIR/probe-payload-files.txt" | tr -d ' ')" = "2"
+          grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json' "$BUILD_DIR/probe-payload-files.txt"
+          grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$BUILD_DIR/probe-payload-files.txt"
+          python3 - "$PAYLOAD" <<'PY'
+          import json, sys, tarfile
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              members = archive.getmembers()
+              expected = {
+                  "usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json",
+                  "usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so",
+              }
+              assert {m.name for m in members} == expected
+              assert all(m.isfile() and not m.issym() and not m.islnk() for m in members)
+              manifest_member = next(m for m in members if m.name.endswith("/manifest.json"))
+              manifest = json.load(archive.extractfile(manifest_member))
+              assert manifest["schema_version"] == 2
+              assert manifest["id"] == "royalroad-webview-probe"
+              assert manifest["version"] == "1.0.0-r1"
+              assert manifest["needs"] == []
+              assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
+          PY
+          echo "Built the disabled-by-default KPP Mods source-store payload archive: $PAYLOAD"
           echo "Native module undefined symbols: $UNDEFINED"
       - name: Calculate next package version
         id: version
@@ -639,8 +654,8 @@ jobs:
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk.sha256' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/rr-webview-probe-payload.tar.gz' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/rr-webview-probe-payload.tar.gz.sha256' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
