@@ -202,9 +202,10 @@ fi
 
 LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
   fail "Could not verify the extension list: $LIST_OUTPUT"
-printf '%s\n' "$LIST_OUTPUT" | grep -Fq 'royalroad-webview-probe' ||
+PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+[ -n "$PROBE_ENTRY" ] ||
   fail "The probe package does not appear in kppmod list after installation."
-printf '%s\n' "$LIST_OUTPUT" | grep -Fq '"enabled":false' ||
+printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
   fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
 
 {
