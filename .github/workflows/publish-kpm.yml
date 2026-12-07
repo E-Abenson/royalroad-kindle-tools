@@ -42,6 +42,39 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
+      - name: Test KPP Mods compact disabled-state JSON handling
+        run: |
+          set -eu
+          installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
+          pattern="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+          grep -Fq 'boost::json::serialize' "$installer"
+          grep -Fq 'ARRAY_PATTERN=' "$installer"
+          grep -Fq 'sed -E' "$installer"
+          state="$RUNNER_TEMP/kppmods-disabled-state.json"
+          updated="$RUNNER_TEMP/kppmods-disabled-state.updated.json"
+
+          # Upstream's compact, no-final-newline representation.
+          printf '%s' '["fake-registration","koreader"]' > "$state"
+          test "$(awk 'END { print NR }' "$state")" = "1"
+          grep -Eq "$pattern" "$state"
+          sed -E 's/\][[:space:]]*$/,"royalroad-webview-probe"]/' "$state" > "$updated"
+          test "$(cat "$updated")" = '["fake-registration","koreader","royalroad-webview-probe"]'
+          grep -Eq "$pattern" "$updated"
+
+          # Empty arrays must also be supported.
+          printf '%s' '[]' > "$state"
+          grep -Eq "$pattern" "$state"
+          printf '%s\n' '["royalroad-webview-probe"]' > "$updated"
+          test "$(cat "$updated")" = '["royalroad-webview-probe"]'
+          grep -Eq "$pattern" "$updated"
+
+          # A different JSON root type must be rejected.
+          printf '%s' '{"disabled":[]}' > "$state"
+          if grep -Eq "$pattern" "$state"; then
+            echo "An object was incorrectly accepted as the disabled-ID array."
+            exit 1
+          fi
+          echo "Verified compact disabled-ID arrays, including non-empty and empty arrays; rejected an object."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
