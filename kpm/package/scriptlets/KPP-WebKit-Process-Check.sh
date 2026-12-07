@@ -626,7 +626,49 @@ else
 fi
 say ""
 
-say "12. SUMMARY AND INTERPRETATION"
+say "12. ROYAL ROAD WEBVIEW PROBE"
+PROBE_DIR="/mnt/us/.royalroadtools/kppmods"
+PROBE_MARKER="$PROBE_DIR/rr-webview-probe-installed"
+if [ -s "$PROBE_MARKER" ]; then
+  say "RR_WEBVIEW_PROBE_INSTALL_MARKER=present"
+  while IFS= read -r LINE; do
+    case "$LINE" in
+      installed_version=*|extension_id=*|enabled=*|native_target=*|installed_at=*)
+        say "RR_WEBVIEW_PROBE $LINE"
+        ;;
+    esac
+  done < "$PROBE_MARKER"
+else
+  say "RR_WEBVIEW_PROBE_INSTALL_MARKER=absent"
+fi
+if [ -r /var/log/messages ]; then
+  PROBE_LOGS="$(quick tail -n 1000 /var/log/messages 2>/dev/null | grep -F 'RRWVPROBE' | tail -n 40)"
+  if [ -n "$PROBE_LOGS" ]; then
+    printf '%s\\n' "$PROBE_LOGS" | while IFS= read -r LINE; do
+      say "RRWVPROBE_LOG $LINE"
+    done
+  else
+    say "RRWVPROBE_LOG no module output found in the last 1000 system-log lines"
+  fi
+else
+  say "RRWVPROBE_LOG system log unavailable"
+fi
+if [ -n "$KPPMOD_CLI" ] && [ "$KPPMOD_CLI" != "unavailable" ]; then
+  PROBE_LIST="$(quick "$KPPMOD_CLI" list 2>/dev/null || :)"
+  PROBE_ENTRY="$(printf '%s\\n' "$PROBE_LIST" | grep -F 'royalroad-webview-probe' | head -n 2)"
+  if [ -n "$PROBE_ENTRY" ]; then
+    printf '%s\\n' "$PROBE_ENTRY" | while IFS= read -r LINE; do
+      say "RR_WEBVIEW_PROBE_PACKAGE $LINE"
+    done
+  else
+    say "RR_WEBVIEW_PROBE_PACKAGE not listed by KPP Mods"
+  fi
+else
+  say "RR_WEBVIEW_PROBE_PACKAGE kppmod CLI unavailable"
+fi
+say ""
+
+say "13. SUMMARY AND INTERPRETATION"
 say "KPP Mods native-probe prerequisite: $NATIVE_PROBE_PREREQUISITE"
 say "Relevant processes: $CANDIDATE_COUNT"
 say "Processes with WebKit/JavaScriptCore mappings: $WEBKIT_COUNT"
