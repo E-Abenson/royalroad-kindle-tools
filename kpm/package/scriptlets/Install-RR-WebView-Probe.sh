@@ -86,7 +86,7 @@ LOCK_OWNED=1
 if [ -f /var/run/eink-sdk-userstore.lock ]; then
   command -v flock >/dev/null 2>&1 || fail "The SDK userstore lock exists but flock is unavailable."
   exec 9</var/run/eink-sdk-userstore.lock
-  flock -s 9 || fail "Could not acquire the shared SDK userstore lock."
+  flock -sn 9 || fail "The SDK userstore is busy; safely eject USB and retry when the Kindle is back in local mode."
   if [ -r /var/run/kppmods/userstore ]; then
     USERSTORE_PHASE="$(cat /var/run/kppmods/userstore 2>/dev/null || :)"
     [ "$USERSTORE_PHASE" = local ] || fail "The SDK userstore is not local; safely eject USB and retry."
