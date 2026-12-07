@@ -580,6 +580,9 @@ jobs:
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk.sha256' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
           test -s "$RUNNER_TEMP/kpp-x11-active-window"
