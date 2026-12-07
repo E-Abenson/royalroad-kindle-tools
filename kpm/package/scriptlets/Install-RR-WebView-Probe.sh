@@ -146,15 +146,21 @@ if [ -s "$DISABLED_FILE" ]; then
   cp "$DISABLED_FILE" "$STATE_BACKUP" || fail "Could not back up the existing disabled-extension list."
   STATE_EXISTED=1
   if ! grep -Fq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$$"
-    if grep -Eq '^[[:space:]]*\[[[:space:]]*\][[:space:]]*$' "$DISABLED_FILE"; then
-      printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
-    elif grep -Eq '^[[:space:]]*\[' "$DISABLED_FILE" &&
-         tail -n 1 "$DISABLED_FILE" | grep -Eq '^[[:space:]]*\][[:space:]]*$'; then
-      sed '$s/]$/,"royalroad-webview-probe"]/' "$DISABLED_FILE" > "$TEMP_STATE"
-    else
-      fail "The KPP Mods disabled-state file is not the expected JSON array; it was left unchanged."
+    TEMP_STATE="$DISABLED_FILE.new.$(date '+%s')"
+    # KPP Mods r32 stores Disabled (std::set<string>) as one compact JSON array.
+    # Its boost::json::serialize output is a single line, e.g. ["fake-registration","koreader"].
+    ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+    if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
+       ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
+      fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
     fi
+    if grep -Eq "^[[:space:]]*\\[[[:space:]]*\\][[:space:]]*$" "$DISABLED_FILE"; then
+      printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
+    else
+      sed -E 's/\][[:space:]]*$/,"royalroad-webview-probe"]/' "$DISABLED_FILE" > "$TEMP_STATE"
+    fi
+    grep -Eq "$ARRAY_PATTERN" "$TEMP_STATE" ||
+      fail "The updated disabled-state data did not pass JSON-array validation; the original was left unchanged."
     grep -Fq '"royalroad-webview-probe"' "$TEMP_STATE" ||
       fail "Could not verify the disabled-extension list update."
     mv -f "$TEMP_STATE" "$DISABLED_FILE" ||
