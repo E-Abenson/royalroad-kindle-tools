@@ -1,0 +1,4 @@
+{
+  global: kppmod_init_v2;
+  local: *;
+};
