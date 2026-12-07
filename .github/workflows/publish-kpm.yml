@@ -333,6 +333,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
+          grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
+          ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq ' reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'RRWVPROBE' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'RR_WEBVIEW_PROBE_INSTALL_LOG=' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -656,6 +658,13 @@ jobs:
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/rr-webview-probe-payload.tar.gz' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/rr-webview-probe-payload.tar.gz.sha256' dist/PACKAGE-CONTENTS.txt
+          tar -xOzf "$PACKAGE" files/rr-webview-probe-payload.tar.gz > "$RUNNER_TEMP/rr-webview-probe-payload.tar.gz"
+          tar -xOzf "$PACKAGE" files/rr-webview-probe-payload.tar.gz.sha256 > "$RUNNER_TEMP/rr-webview-probe-payload.tar.gz.sha256"
+          (cd "$RUNNER_TEMP" && sha256sum -c rr-webview-probe-payload.tar.gz.sha256)
+          tar -tzf "$RUNNER_TEMP/rr-webview-probe-payload.tar.gz" > "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
+          grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
+          grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
+          test "$(wc -l < "$RUNNER_TEMP/rr-webview-probe-payload-files.txt" | tr -d ' ')" = "2"
           grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
