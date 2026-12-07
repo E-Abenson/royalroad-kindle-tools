@@ -86,7 +86,12 @@ jobs:
           grep -Fq 'tar -xzf "$PAYLOAD" -C "$STAGE_DIR"' "$installer"
           grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
           grep -Fq '"$KPPMOD_CLI" --prepare-runtime' "$installer"
-          grep -Fq '"$KPPMOD_CLI" reconcile' "$installer"
+          ! grep -Fq '"$KPPMOD_CLI" reconcile' "$installer"
+          grep -Fq 'Do NOT run kppmod reconcile' "$installer"
+          grep -Fq 'progress_heartbeat &' "$installer"
+          grep -Fq 'sleep 3' "$installer"
+          grep -Fq 'eips 1 3 "$STATUS_TEXT"' "$installer"
+          grep -Fq 'screen_status "Refreshing runtime cache"' "$installer"
           grep -Fq '"$KPPMOD_CLI" list' "$installer"
           grep -Fq 'install_method=direct-sdk-source-store' "$installer"
           grep -Fq '"enabled":false' "$installer"
@@ -95,7 +100,7 @@ jobs:
           grep -Fq 'install_private_kppmods_probe_payload()' kpm/package/install.sh
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
-          echo "Verified direct payload extraction into KPP Mods' SDK source store, atomic replacement, disabled state, cache refresh and list verification."
+          echo "Verified direct payload extraction, disabled state, runtime-cache refresh, list verification, visible heartbeat progress, and no KPP reconciliation/restart."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
