@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "id": "royalroad-webview-probe",
+  "version": "1.0.0-r1",
+  "title": "Royal Road WebView Probe",
+  "description": "Disabled-by-default, read-only inventory of the KPP WebKit widget and available page-reading symbols. Does not read page content.",
+  "modules": [
+    {
+      "id": "webview-probe",
+      "process": "kppmainapp",
+      "path": "lib/libkppmods-rr-webview-probe.so"
+    }
+  ],
+  "needs": []
+}
