@@ -10,11 +10,11 @@
       "description": "KPM Update All, the read-only KPP WebKit process-check launcher with private automatic Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.181/royalroad-kindle-tools_1.1.181_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.182/royalroad-kindle-tools_1.1.182_kindlehf.kpkg",
           "version": [
             1,
             1,
-            181
+            182
           ],
           "dependencies": [],
           "supported_platforms": [
