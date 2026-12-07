@@ -1,6 +1,6 @@
 #!/bin/sh
 # Name: Install Royal Road WebView Probe
-# One-time install. The extension is registered disabled; this script never enables it.
+# One-time direct install into the KPP Mods SDK source store. Always disabled.
 set -eu
 umask 077
 
@@ -8,23 +8,27 @@ DOCS=/mnt/us/documents
 SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
-PACKAGE_NAME=kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk
-PACKAGE="$PROBE_DIR/$PACKAGE_NAME"
-CHECKSUM="$PACKAGE.sha256"
+PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
+PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
+CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
 SDK_ENV="$SDK_ROOT/control/env"
-OPKG_CONF="$SDK_ROOT/opkg/opkg.conf"
-SDK_RUN="$SDK_ROOT/control/run"
-# The SDK maps rootfs package paths into the writable Kindle userstore overlay.
-EXTENSION_DIR="$SDK_ROOT/usr/lib/kppmods/extensions/royalroad-webview-probe"
+KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"
+EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"
+EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 LOCK=/tmp/rr-webview-probe-install.lock
-STATE_BACKUP="/tmp/rr-webview-probe-disabled-$$.backup"
-STATE_EXISTED=0
+STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
+INSTALL_STAGE="$EXTENSION_PARENT/.royalroad-webview-probe.new.$$"
+BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
 WORKER_MODE=0
+BACKUP_MOVED=0
+STAGE_CREATED=0
+INSTALL_STAGE_CREATED=0
+TEMP_STATE=
 
 if [ "$#" -eq 1 ] && [ "$1" = "--worker" ]; then
   WORKER_MODE=1
@@ -63,6 +67,18 @@ upload_failure_log() {
   fi
   return 1
 }
+cleanup() {
+  [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
+  [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
+  [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
+  if [ "$BACKUP_MOVED" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
+    rm -rf "$EXTENSION_DIR"
+    mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
+  fi
+  if [ "$LOCK_OWNED" -eq 1 ]; then
+    rmdir "$LOCK" 2>/dev/null || true
+  fi
+}
 fail() {
   say "ERROR: $*"
   if upload_failure_log; then
@@ -71,12 +87,6 @@ fail() {
     screen_status "Install failed - private log retained"
   fi
   exit 1
-}
-cleanup() {
-  rm -f "$STATE_BACKUP"
-  if [ "$LOCK_OWNED" -eq 1 ]; then
-    rmdir "$LOCK" 2>/dev/null || true
-  fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -105,11 +115,14 @@ fi
 LOCK_OWNED=1
 [ "$(id -u)" = 0 ] || fail "Root privileges are required."
 [ -s "$SDK_ENV" ] || fail "The eInk SDK environment is missing; complete KPP Mods setup first."
-[ -s "$OPKG_CONF" ] || fail "The eInk SDK opkg configuration is missing; refusing to use the stock rootfs package configuration."
-[ -x "$SDK_RUN" ] || fail "The eInk SDK package runner is missing or not executable; refusing to call opkg directly."
-grep -Eq "^[[:space:]]*option[[:space:]]+overlay_root[[:space:]]+/mnt/us/?[[:space:]]*$" "$OPKG_CONF" ||
-  fail "The SDK opkg configuration does not retain the expected writable userstore overlay setting; no package operation was attempted."
-[ -s "$PACKAGE" ] || fail "The bundled WebView probe IPK is missing from the private installation folder."
+[ ! -L "$SDK_ROOT" ] || fail "Refusing to install through a symbolic link at the SDK root."
+[ -s "$KPPMODS_MARKER" ] || fail "The KPP Mods setup marker is missing; complete KPP Mods setup first."
+grep -Fqx 'package_version=2.0.0+git.r32.172e9a9-r1' "$KPPMODS_MARKER" ||
+  fail "The installed KPP Mods version is not the reviewed 2.0.0+git.r32.172e9a9-r1 build."
+[ -s "$PAYLOAD" ] || fail "The direct-install WebView probe payload is missing from the private installation folder."
+[ -s "$CHECKSUM" ] || fail "The WebView probe payload checksum is missing."
+command -v tar >/dev/null 2>&1 || fail "The Kindle tar utility is unavailable."
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is required to verify the probe payload."
 
 # Do not race the SDK userstore handover used by the USB overlay.
 if [ -f /var/run/eink-sdk-userstore.lock ]; then
@@ -125,11 +138,6 @@ fi
 . "$SDK_ENV"
 KPPMOD_CLI="$(command -v kppmod 2>/dev/null || :)"
 [ -n "$KPPMOD_CLI" ] && [ -x "$KPPMOD_CLI" ] || fail "The KPP Mods command is unavailable."
-"$SDK_RUN" opkg --version >/dev/null 2>&1 || fail "The SDK package runner cannot launch opkg."
-
-MODS_STATUS="$("$SDK_RUN" opkg status kppmods 2>/dev/null || :)"
-printf '%s\n' "$MODS_STATUS" | grep -Fq 'Version: 2.0.0+git.r32.172e9a9-r1' ||
-  fail "The installed KPP Mods version is not the reviewed 2.0.0+git.r32.172e9a9-r1 build."
 
 HEALTH_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1)" ||
   fail "KPP Mods did not answer its health request: $HEALTH_OUTPUT"
@@ -138,33 +146,57 @@ case "$HEALTH_OUTPUT" in
   *) fail "KPP Mods is not ready: $HEALTH_OUTPUT" ;;
 esac
 
-if command -v sha256sum >/dev/null 2>&1 && [ -s "$CHECKSUM" ]; then
-  (cd "$PROBE_DIR" && sha256sum -c "$PACKAGE_NAME.sha256") ||
-    fail "The bundled extension package failed its SHA-256 check."
-else
-  say "NOTICE: sha256sum is unavailable; package integrity relies on the KPM-delivered bundle."
-fi
+(cd "$PROBE_DIR" && sha256sum -c "$PAYLOAD_NAME.sha256") ||
+  fail "The direct-install probe payload failed its SHA-256 check."
 
-# Persist the disabled ID BEFORE opkg makes the package visible to KPP Mods.
+# The SDK opkg 'overlay_root' option does not redirect extraction: opkg still
+# writes to dest root '/'. KPP Mods discovers manifest directories in
+# $SDK_ROOT/usr/lib/kppmods/extensions, so install the two verified files there
+# directly rather than creating another stale opkg registration.
+ARCHIVE_LIST="$(tar -tzf "$PAYLOAD")" ||
+  fail "The direct-install probe payload is not a readable tar.gz archive."
+EXPECTED_MANIFEST='usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json'
+EXPECTED_MODULE='usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so'
+ENTRY_COUNT="$(printf '%s\n' "$ARCHIVE_LIST" | wc -l | tr -d ' ')"
+[ "$ENTRY_COUNT" = 2 ] || fail "The probe payload must contain exactly two files; unexpected archive entries were found."
+printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "$EXPECTED_MANIFEST" ||
+  fail "The probe payload is missing its KPP Mods manifest."
+printf '%s\n' "$ARCHIVE_LIST" | grep -Fqx "$EXPECTED_MODULE" ||
+  fail "The probe payload is missing its native module."
+
+mkdir "$STAGE_DIR" || fail "Could not create a private payload staging directory."
+STAGE_CREATED=1
+tar -xzf "$PAYLOAD" -C "$STAGE_DIR" ||
+  fail "Could not extract the verified WebView probe payload."
+STAGED_EXTENSION="$STAGE_DIR/usr/lib/kppmods/extensions/royalroad-webview-probe"
+[ -s "$STAGED_EXTENSION/manifest.json" ] ||
+  fail "The staged probe manifest is missing or empty."
+[ -s "$STAGED_EXTENSION/lib/libkppmods-rr-webview-probe.so" ] ||
+  fail "The staged probe native module is missing or empty."
+grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
+  fail "The staged manifest has an unexpected extension ID."
+grep -Fq '"version": "1.0.0-r1"' "$STAGED_EXTENSION/manifest.json" ||
+  fail "The staged manifest has an unexpected extension version."
+
+# Persist the disabled ID BEFORE making the extension visible to KPP Mods.
 # Existing disabled IDs are preserved. KPP Mods serializes this as a JSON array.
 mkdir -p "$STATE_DIR"
+[ ! -L "$STATE_DIR" ] || fail "Refusing to edit a symlink at the KPP Mods state directory."
 [ ! -L "$DISABLED_FILE" ] || fail "Refusing to edit a symlink at the disabled-state file."
 if [ -s "$DISABLED_FILE" ]; then
-  cp "$DISABLED_FILE" "$STATE_BACKUP" || fail "Could not back up the existing disabled-extension list."
-  STATE_EXISTED=1
+  # Validate the complete existing value even when this ID is already present.
+  # KPP Mods r32 uses boost::json::serialize on Disabled (std::set<string>) to write one compact JSON array.
+  ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+  if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
+     ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
+    fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
+  fi
   if ! grep -Fq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$(date '+%s')"
-    # KPP Mods r32 stores Disabled (std::set<string>) as one compact JSON array.
-    # Its boost::json::serialize output is a single line, e.g. ["fake-registration","koreader"].
-    ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
-    if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
-       ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
-      fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
-    fi
+    TEMP_STATE="$DISABLED_FILE.new.$$"
     if grep -Eq "^[[:space:]]*\\[[[:space:]]*\\][[:space:]]*$" "$DISABLED_FILE"; then
       printf '%s\n' '["royalroad-webview-probe"]' > "$TEMP_STATE"
     else
-      sed -E 's/\][[:space:]]*$/,"royalroad-webview-probe"]/' "$DISABLED_FILE" > "$TEMP_STATE"
+      sed -E 's/][[:space:]]*$/,"royalroad-webview-probe"]/' "$DISABLED_FILE" > "$TEMP_STATE"
     fi
     grep -Eq "$ARRAY_PATTERN" "$TEMP_STATE" ||
       fail "The updated disabled-state data did not pass JSON-array validation; the original was left unchanged."
@@ -172,6 +204,7 @@ if [ -s "$DISABLED_FILE" ]; then
       fail "Could not verify the disabled-extension list update."
     mv -f "$TEMP_STATE" "$DISABLED_FILE" ||
       fail "Could not save the disabled-extension list."
+    TEMP_STATE=
     say "Added royalroad-webview-probe to the existing disabled-extension set."
   else
     say "The probe ID was already present in the disabled-extension set."
@@ -191,58 +224,45 @@ for PROC in /proc/[0-9]*; do
   esac
 done
 
-INSTALLED_STATUS="$("$SDK_RUN" opkg status kppmods-royalroad-webview-probe 2>/dev/null || :)"
-NEEDS_INSTALL=1
-FORCE_REINSTALL=0
-if printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
-  if [ -s "$EXTENSION_DIR/manifest.json" ] &&
-     [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ]; then
-    NEEDS_INSTALL=0
-    say "The reviewed probe package and both payload files are already installed; refreshing its disabled state."
-  else
-    FORCE_REINSTALL=1
-    say "The package is registered but its payload is incomplete; repairing it through the SDK package runner."
-  fi
-fi
+mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension directory."
+[ ! -L "$EXTENSION_PARENT" ] || fail "Refusing to install through a symbolic link at the KPP Mods extension directory."
+[ ! -L "$EXTENSION_DIR" ] || fail "Refusing to replace a symbolic link at the WebView probe destination."
+[ ! -e "$EXTENSION_DIR" ] || [ -d "$EXTENSION_DIR" ] ||
+  fail "The WebView probe destination exists but is not a directory."
+[ ! -e "$INSTALL_STAGE" ] || fail "A previous incomplete probe staging directory exists."
+[ ! -e "$BACKUP_DIR" ] || fail "A previous probe backup directory exists."
 
-if [ "$NEEDS_INSTALL" -eq 1 ]; then
-  screen_status "Installing disabled WebView probe"
-  if [ "$FORCE_REINSTALL" -eq 1 ]; then
-    if "$SDK_RUN" opkg --force-reinstall install "$PACKAGE"; then
-      say "SDK package runner completed forced extraction."
-    else
-      OPKG_RC=$?
-      say "ERROR: SDK opkg forced extraction failed (exit $OPKG_RC)."
-      fail "Could not repair the WebView probe package. See the private install log."
-    fi
-  else
-    say "Installing the passive WebView probe IPK through the SDK package runner."
-    if "$SDK_RUN" opkg install "$PACKAGE"; then
-      say "SDK package runner completed installation."
-    else
-      OPKG_RC=$?
-      say "ERROR: SDK opkg installation failed (exit $OPKG_RC)."
-      INSTALLED_STATUS="$("$SDK_RUN" opkg status kppmods-royalroad-webview-probe 2>/dev/null || :)"
-      if ! printf '%s\n' "$INSTALLED_STATUS" | grep -Fq 'Version: 1.0.0-r1'; then
-        if [ "$STATE_EXISTED" -eq 1 ] && [ -s "$STATE_BACKUP" ]; then
-          cp "$STATE_BACKUP" "$DISABLED_FILE" || true
-        elif [ "$STATE_EXISTED" -eq 0 ]; then
-          rm -f "$DISABLED_FILE"
-        fi
-      fi
-      fail "Could not install the WebView probe. See the private install log."
-    fi
-  fi
-fi
+mkdir "$INSTALL_STAGE" || fail "Could not create the atomic probe install staging directory."
+INSTALL_STAGE_CREATED=1
+cp -R "$STAGED_EXTENSION/." "$INSTALL_STAGE/" ||
+  fail "Could not copy the verified probe payload into the SDK store."
+chmod 644 "$INSTALL_STAGE/manifest.json" ||
+  fail "Could not set the probe manifest permissions."
+chmod 755 "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ||
+  fail "Could not set the native module permissions."
+[ -s "$INSTALL_STAGE/manifest.json" ] &&
+[ -s "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ] ||
+  fail "The staged SDK extension directory failed its file checks."
 
-# opkg may register a package despite an extraction warning. Do not proceed
-# until both payload files are present in the persistent SDK package directory.
-[ -s "$EXTENSION_DIR/manifest.json" ] ||
-  fail "The probe manifest is absent from the SDK userstore package directory after installation."
+screen_status "Installing disabled WebView probe"
+if [ -e "$EXTENSION_DIR" ]; then
+  mv "$EXTENSION_DIR" "$BACKUP_DIR" ||
+    fail "Could not preserve the previous probe directory before replacement."
+  BACKUP_MOVED=1
+fi
+if ! mv "$INSTALL_STAGE" "$EXTENSION_DIR"; then
+  fail "Could not place the probe files in the KPP Mods SDK source store."
+fi
+INSTALL_STAGE_CREATED=0
+[ -s "$EXTENSION_DIR/manifest.json" ] &&
 [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
-  fail "The probe native module is absent from the SDK userstore package directory after installation."
-say "Verified the probe manifest and native module in the persistent SDK package directory."
-
+  fail "The installed SDK extension directory failed its final file checks."
+if [ "$BACKUP_MOVED" -eq 1 ]; then
+  rm -rf "$BACKUP_DIR"
+  BACKUP_MOVED=0
+fi
+say "Installed and verified the manifest and native module directly under the KPP Mods SDK source store."
+say "No opkg package registration or read-only root filesystem write was attempted."
 
 say "Preparing KPP Mods runtime cache."
 "$KPPMOD_CLI" --prepare-runtime ||
@@ -268,7 +288,7 @@ LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
   fail "Could not verify the extension list: $LIST_OUTPUT"
 PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
 [ -n "$PROBE_ENTRY" ] ||
-  fail "The probe package does not appear in kppmod list after installation."
+  fail "The probe extension directory was not discovered by kppmod list after cache refresh."
 printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
   fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
 
@@ -276,6 +296,7 @@ printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
   printf '%s\n' "installed_version=1.0.0-r1"
   printf '%s\n' "extension_id=royalroad-webview-probe"
   printf '%s\n' "enabled=false"
+  printf '%s\n' "install_method=direct-sdk-source-store"
   printf '%s\n' "native_target=kppmainapp"
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
