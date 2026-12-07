@@ -335,6 +335,10 @@ jobs:
           test -s optional/batch-prepare/kindle_batch_prepare_main.lua.gz
           ! grep -Fq "KindleBatchPrepareFix.sh" kpm/package/install.sh
           grep -Fq "cleanup_retired_files()" kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'find "$DOCS"' kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq "dropbox-test-ipload.sh" kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq "dropboc-test-ipload.sh" kpm/package/scriptlets/KPM-Update-All.sh
+          grep -Fq 'find "$DOCS"' kpm/package/install.sh
           test ! -e kpm/build_koreader_screensavers.py
           test ! -d kpm/assets
           test ! -d pc-tools
