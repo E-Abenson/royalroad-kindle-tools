@@ -251,10 +251,6 @@ if [ -e "$EXTENSION_DIR" ]; then
   BACKUP_MOVED=1
 fi
 if ! mv "$INSTALL_STAGE" "$EXTENSION_DIR"; then
-  if [ "$BACKUP_MOVED" -eq 1 ]; then
-    mv "$BACKUP_DIR" "$EXTENSION_DIR" || true
-    BACKUP_MOVED=0
-  fi
   fail "Could not place the probe files in the KPP Mods SDK source store."
 fi
 INSTALL_STAGE_CREATED=0
