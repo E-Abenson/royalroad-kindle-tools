@@ -33,8 +33,6 @@ extern void *dlsym(void *handle, const char *symbol);
 #define RR_LOG_INFO 6
 #define RR_MAX_DEPTH 32u
 #define RR_MAX_WIDGETS 2048u
-#define RR_MAX_POLLS 120u
-#define RR_POLL_INTERVAL_MS 1500u
 
 struct rr_glist {
     void *data;
@@ -43,7 +41,6 @@ struct rr_glist {
 };
 
 typedef unsigned int (*rr_idle_add_fn)(int (*)(void *), void *);
-typedef unsigned int (*rr_timeout_add_fn)(unsigned int, int (*)(void *), void *);
 typedef struct rr_glist *(*rr_window_list_fn)(void);
 typedef struct rr_glist *(*rr_children_fn)(void *);
 typedef void (*rr_list_free_fn)(struct rr_glist *);
@@ -57,7 +54,6 @@ typedef const char *(*rr_type_name_fn)(void *);
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
 
-static rr_timeout_add_fn rr_timeout_add;
 static rr_window_list_fn rr_window_list;
 static rr_children_fn rr_children;
 static rr_container_forall_fn rr_container_forall;
@@ -70,7 +66,6 @@ static rr_type_name_fn rr_type_name;
 
 static rr_gtype rr_container_type;
 static rr_gtype rr_webview_type;
-static unsigned int rr_poll_count;
 static unsigned int rr_window_count;
 static unsigned int rr_widget_count;
 static unsigned int rr_webview_count;
@@ -211,16 +206,18 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v2 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v3 result=");
     rr_text(message, &used, sizeof(message), result);
-    rr_text(message, &used, sizeof(message), " process=kppmainapp windows=");
+    rr_text(message, &used, sizeof(message), " process=");
+    rr_text(message, &used, sizeof(message),
+            rr_context && rr_context->process ? rr_context->process : "unknown");
+    rr_text(message, &used, sizeof(message), " windows=");
     rr_number(message, &used, sizeof(message), rr_window_count);
     rr_text(message, &used, sizeof(message), " widgets=");
     rr_number(message, &used, sizeof(message), rr_widget_count);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
-    rr_text(message, &used, sizeof(message), " polls=");
-    rr_number(message, &used, sizeof(message), rr_poll_count);
+    rr_text(message, &used, sizeof(message), " passes=1");
     rr_text(message, &used, sizeof(message), " truncated=");
     rr_text(message, &used, sizeof(message), rr_truncated ? "yes" : "no");
     rr_text(message, &used, sizeof(message), " child_traversal=");
@@ -372,12 +369,12 @@ static void rr_resolve_scan_apis(void) {
     if (rr_webview_type_get) rr_webview_type = rr_webview_type_get();
 }
 
+/* One bounded inventory pass only. No timer, retry loop, or polling. */
 static int rr_probe_tick(void *unused) {
     struct rr_glist *windows;
     struct rr_glist *item;
     (void)unused;
 
-    ++rr_poll_count;
     rr_window_count = 0;
     rr_widget_count = 0;
     rr_webview_count = 0;
@@ -397,15 +394,8 @@ static int rr_probe_tick(void *unused) {
     }
     if (windows && rr_list_free) rr_list_free(windows);
 
-    if (rr_webview_count) {
-        rr_log_symbols_and_scan("found");
-        return 0;
-    }
-    if (rr_poll_count >= RR_MAX_POLLS) {
-        rr_log_symbols_and_scan("not-found");
-        return 0;
-    }
-    return 1;
+    rr_log_symbols_and_scan(rr_webview_count ? "found" : "not-found");
+    return 0;
 }
 
 static int rr_start_probe(void *unused) {
@@ -417,11 +407,8 @@ static int rr_start_probe(void *unused) {
         rr_log_symbols_and_scan("gtk-api-unavailable");
         return 0;
     }
-    if (!rr_timeout_add) {
-        rr_log_symbols_and_scan("glib-timeout-unavailable");
-        return 0;
-    }
-    rr_timeout_add(RR_POLL_INTERVAL_MS, rr_probe_tick, (void *)0);
+    /* Run once on the GTK main loop and return; never poll the UI. */
+    rr_probe_tick((void *)0);
     return 0;
 }
 
@@ -438,23 +425,24 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_api = api;
     rr_context = context;
 
-    if (!context->process || !rr_equal(context->process, "kppmainapp")) {
+    if (!context->process ||
+        (!rr_equal(context->process, "kppmainapp") &&
+         !rr_equal(context->process, "webreader"))) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v2 skipped: unexpected process context");
+                    "RRWVPROBE v3 skipped: unsupported process context");
         return 0;
     }
 
     idle_add = (rr_idle_add_fn)dlsym(RR_RTLD_DEFAULT, "g_idle_add");
-    rr_timeout_add = (rr_timeout_add_fn)dlsym(RR_RTLD_DEFAULT, "g_timeout_add");
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v2 result=glib-idle-unavailable");
+                    "RRWVPROBE v3 result=glib-idle-unavailable");
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v2 initialised; passive GTK/WebKit inventory scheduled");
+                "RRWVPROBE v3 initialised; one passive GTK/WebKit snapshot scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
