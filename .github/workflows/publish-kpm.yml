@@ -131,7 +131,7 @@ jobs:
           grep -Fq 'install_private_kppmods_probe_payload()' kpm/package/install.sh
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
-          echo "Verified direct payload extraction, preservation of the user-selected enable state, runtime-cache refresh, list discovery, visible heartbeat progress, and no KPP reconciliation/restart."
+          echo "Verified the private safe-stop runtime backport, preservation of the user-selected extension state, checksum validation, and normal KPP reload path."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -687,8 +687,11 @@ jobs:
           export KPPMODS_TOOLCHAIN_ROOT="$TOOLCHAIN"
           export KPPMODS_SUBMODULE_JOBS=4
           "$SOURCE/tools/build/init-dependencies.sh"
-          cmake --preset kindlehf -DKPPMODS_BUILD_UI=OFF -S "$SOURCE"
-          cmake --build "$SOURCE/build/kindlehf" --target kppmods-runtime --parallel 4
+          (
+            cd "$SOURCE"
+            cmake --preset kindlehf -DKPPMODS_BUILD_UI=OFF
+            cmake --build --preset kindlehf --target kppmods-runtime --parallel 4
+          )
 
           OUTPUT="$SOURCE/build/kindlehf/runtime/bin/kppmod"
           test -s "$OUTPUT"
