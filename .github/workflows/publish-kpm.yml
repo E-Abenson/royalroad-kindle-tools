@@ -27,7 +27,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-kpm
+  # Keep push publication independent from pull-request validation runs. A
+  # merged commit is the single source of truth for publishing the KPM release.
+  group: publish-kpm-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -189,7 +191,7 @@ jobs:
           grep -qx 'dropbox.koplugin/pkce.lua' "$RUNNER_TEMP/dropbox-plugin-files.txt"
           test "$(wc -l < "$RUNNER_TEMP/dropbox-plugin-files.txt" | tr -d ' ')" = "3"
           tar -xzf kpm/package/files/dropbox.koplugin.tar.gz -C "$RUNNER_TEMP/dropbox-plugin"
-          sudo apt-get update -qq
+          # Avoid a network-wide package-index refresh for this single compiler.
           sudo apt-get install -y lua5.1
           luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/main.lua"
           luac5.1 -p "$RUNNER_TEMP/dropbox-plugin/dropbox.koplugin/pkce.lua"
@@ -752,7 +754,7 @@ jobs:
       - name: Publish versioned KPM release
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
-        if: github.ref == 'refs/heads/main' && github.event_name == 'pull_request' && github.event.action == 'closed'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -764,7 +766,7 @@ jobs:
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
-        if: github.ref == 'refs/heads/main' && github.event_name == 'pull_request' && github.event.action == 'closed'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
