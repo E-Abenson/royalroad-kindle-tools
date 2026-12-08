@@ -88,10 +88,11 @@ for MAPS in /proc/[0-9]*/maps; do
   esac
 
   MAP_ROWS="$(
-    awk '
+    awk -v include_x11="$IS_CANDIDATE" '
       NF >= 6 {
         low = tolower($0)
-        if (low ~ /webkit|javascriptcore|libjsc|libreactnative|libhermes|libgtk-x11|libgdk-x11|libx11[.]so|libxcb[.]so/) {
+        if (low ~ /webkit|javascriptcore|libjsc|libreactnative|libhermes/ ||
+            (include_x11 == "1" && low ~ /libgtk-x11|libgdk-x11|libx11[.]so|libxcb[.]so/)) {
           print $0
         }
       }
