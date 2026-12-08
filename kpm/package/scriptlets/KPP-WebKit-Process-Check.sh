@@ -719,7 +719,7 @@ fi
 
 # Include KPP Mods' summarized native diagnostics as a second source.
 if [ -n "$KPPMOD_CLI" ] && [ "$KPPMOD_CLI" != "unavailable" ]; then
-  KPPMOD_STATUS_OUTPUT="$(quick "$KPPMOD_CLI" status 2>&1)"
+  KPPMOD_STATUS_OUTPUT="$(quick /bin/sh -c '. "$1"; shift; exec "$@"' sh "$SDK_ENV" "$KPPMOD_CLI" status 2>&1)"
   KPPMOD_STATUS_RC=$?
   if [ -n "$KPPMOD_STATUS_OUTPUT" ]; then
     printf '%s\\n' "$KPPMOD_STATUS_OUTPUT" | sed -n '1,100p' | while IFS= read -r LINE; do
