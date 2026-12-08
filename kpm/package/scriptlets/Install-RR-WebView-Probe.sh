@@ -9,6 +9,7 @@ SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
+PROBE_VERSION=1.0.1-r1
 PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
@@ -219,7 +220,7 @@ STAGED_EXTENSION="$STAGE_DIR/usr/lib/kppmods/extensions/royalroad-webview-probe"
   fail "The staged probe native module is missing or empty."
 grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension ID."
-grep -Fq '"version": "1.0.0-r1"' "$STAGED_EXTENSION/manifest.json" ||
+grep -Fq "\"version\": \"$PROBE_VERSION\"" "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension version."
 
 screen_status "Saving disabled setting"
@@ -343,7 +344,7 @@ printf '%s\n' "$PROBE_ENTRY" | grep -Fq '"enabled":false' ||
   fail "The probe extension is not confirmed disabled; do not enable or proceed until inspected."
 
 {
-  printf '%s\n' "installed_version=1.0.0-r1"
+  printf '%s\n' "installed_version=$PROBE_VERSION"
   printf '%s\n' "extension_id=royalroad-webview-probe"
   printf '%s\n' "enabled=false"
   printf '%s\n' "install_method=direct-sdk-source-store"
