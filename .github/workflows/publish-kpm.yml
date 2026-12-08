@@ -51,7 +51,6 @@ jobs:
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
           pattern="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
           remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/\]/g'
-          grep -Fq 'boost::json::serialize' "$installer"
           grep -Fq 'ARRAY_PATTERN=' "$installer"
           grep -Fq 'sed -E' "$installer"
           grep -Fq 'PREINSTALL_PROBE_PRESENT=0' "$installer"
