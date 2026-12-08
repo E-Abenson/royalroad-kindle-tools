@@ -80,3 +80,19 @@ There is no separate cleanup launcher. Retired-artifact cleanup is built into KP
 Cleanup is limited to fixed retired files and narrow generated-file patterns. Books, EPUBs, browser history, bookmarks, other browser data, the USB overlay, and unrelated user files are left alone.
 
 Kindle-Version-Report.txt is regenerated after successful Update All and successful plugin repair.
+
+## 2026-12-08 — investigation of the zero-WebView probe result
+
+The uploaded KPP runtime snapshot from 13:03:49 shows that the native probe is loaded in KPPMainApp PID 30811, the process maps `libwebkitgtk-1.0.so.0.7.2`, the WebKit type and several WebKit/DOM symbols are present, and KPP Mods is healthy. The probe nevertheless reported `windows=4 widgets=507 webkit_views=0 truncated=no`. Its active X11 window owner at collection time was `blanket` PID 3301, so that snapshot does not prove the Royal Road browser window was foregrounded when the report was taken.
+
+Source review found that probe v1 traversed containers exclusively with `gtk_container_get_children()`. GTK documents that this returns non-internal children only; GTK also provides `gtk_container_forall()` to enumerate internal children. Thus the v1 zero-view result was a possible false negative, not evidence that the entire GTK tree lacked WebKit. The existing scan also did not report the registered WebKit GType name or a census of encountered widget classes.
+
+Probe v2 therefore prefers `gtk_container_forall()`, keeps `gtk_container_get_children()` only as a compatibility fallback, reports the actual WebKit GType name, and logs a bounded widget-type census. It remains read-only and still does not call WebKit page-reading functions or inspect page content. The extension version is now `1.0.1-r1`; KPM Update All will restore the one-time installer only when that probe version is not yet recorded. The installer replaces the module in the SDK source store, refreshes the runtime cache without `kppmod reconcile`, and leaves the extension disabled until deliberately re-enabled in KPP Mods Settings.
+
+Interpretation of the next report:
+- `child_traversal=forall` confirms that internal GTK children were included.
+- `webkit_gtype_name=WebKitWebView` confirms the exact GType registered by the loaded WebKit library.
+- A positive `webkit_views` count identifies at least one live WebKit widget in KPPMainApp.
+- A second zero count with a full type census would make the current KPPMainApp widget-tree hypothesis weaker; then inspect the foreground window/process and the other WebKit-mapped processes before attempting any page-text API.
+
+No browser action, LIPC write, JavaScript execution, URL access, cookie access, DOM read, or page-text read is part of this diagnostic.
