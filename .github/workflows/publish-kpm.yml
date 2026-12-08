@@ -358,7 +358,7 @@ jobs:
           grep -Fq 'plugwebview' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'KPP-RAW-RUNTIME-SNAPSHOT-V3' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE_X11_HELPER="/mnt/us/.royalroadtools/bin/kpp-x11-active-window"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
-          grep -Fq 'NATIVE_X11_QUERY' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
+          grep -Fq 'X11_RAW' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'install_private_x11_helper()' kpm/package/install.sh
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
