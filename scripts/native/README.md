@@ -1,37 +1,43 @@
-# Native KPP test research
+# Native KPP runtime evidence
 
-## Read-only X11 active-window probe
+## One-pass KPP WebView inventory
 
-`kpp_x11_active_window.c` and `kpp_x11_active_window_start.S` build the private ARMv7 hard-float executable `kpp-x11-active-window`. The CI workflow builds it without Kindle-side compilers and packages it with the core KPM package. The package installer places it at `/mnt/us/.royalroadtools/bin/kpp-x11-active-window`; it does not add a separate Kindle Library item.
+`rr_webview_probe.c` is a KPP Mods ABI v2 native extension for the supported
+`kppmainapp` and `webreader` jobs. It performs one bounded GTK widget-tree
+inventory on the GTK main loop when each process starts. It does not install a
+timer, poll, retry, or run a background loop. The pass is capped at 2,048
+widgets and depth 32.
 
-The helper opens the Kindle's X display `:0` and requests only:
+The snapshot records widget class counts, whether a WebKitWebView instance was
+present, the registered WebKit GType name, and the presence of selected exported
+WebKit/DOM symbols. It never calls page-reading APIs and does not read a URL,
+title, cookie, DOM node, HTML, JavaScript value, or page text.
 
-- The root window's `_NET_ACTIVE_WINDOW` property, falling back to the X input-focus window if it is unavailable.
-- The active window's `_NET_WM_PID` property.
-- The active window's `WM_CLASS` property, walking only the parent-window chain when the PID or class is absent.
+KPP Mods r32 supports native plugin injection into KPPMainApp and WebReader.
+Mesquite and Pillow are included in the system-level process snapshot instead;
+the extension is not forcibly injected into unsupported jobs.
 
-It does not query `WM_NAME`, `_NET_WM_NAME`, window titles, browser URLs, page content, DOM, cookies, process memory, or LIPC. It sends no input and performs no browser action. Its only output is the window ID, process ID, class, and whether the active-window property or input-focus fallback was used.
+## Raw process and X11 collector
 
-The binary is position-independent and dynamically linked only to the Kindle-provided `libX11.so.6`, using `/lib/ld-linux-armhf.so.3`. The build validates the ELF architecture, hard-float ABI, interpreter, runtime dependency, and exact unresolved X11 symbol list. No compiler, development headers, or Python package is installed on the Kindle.
+`KPP-WebKit-Process-Check.sh` performs one short read-only snapshot. It reads
+candidate `/proc` status/stat/maps records, mapped WebKit/GTK/X11 libraries,
+X11 client window IDs, `_NET_WM_PID`, `WM_CLASS`, and matching local X11 socket
+file descriptors. It does not inspect process memory, command lines, environment
+variables, page properties, or browser storage.
 
-## Page-text research status
+The ARMHF helper `kpp_x11_active_window.c` reads a bounded list of up to 24
+top-level X11 client identities from `_NET_CLIENT_LIST`, falling back to direct
+root-window children. It also reads the active-window/focus identity. Only
+window IDs, PIDs, and WM_CLASS are recorded; titles are never requested.
 
-The offscreen WebKit page-capture experiment and the same-tab JavaScript bookmarklet experiment are both retired. The offscreen view did not share the active KPP session; JavaScript bookmarks do not execute when tapped in this Kindle browser.
+Collection is a single pass. The report is saved locally first, then uploaded
+once through the already-configured private Dropbox helper. The Kindle does not
+perform ELF inspection, disassembly, hashing, Python analysis, or network
+discovery. Interpretation is done off-device.
 
-The native KPP and Hermes bundle inspections have not identified a supported read-only interface for the active page's DOM, HTML, or text. KPP's `invokeAction` path remains an action-dispatch route with no verified payload or demonstrated page-text result channel. No guessed payloads are sent.
+## Build
 
-The next device step is the **Royal Road WebView Probe** described below. It is installed as a separate KPP Mods extension and stays disabled until explicitly enabled in KPP Mods Settings.
-
-
-## Passive KPP WebView inventory extension
-
-`rr_webview_probe.c` implements the KPP Mods ABI v2 entry point for the `kppmainapp` process. It resolves GTK/GLib enumeration functions and schedules a bounded read-only scan on the GTK main loop. It walks top-level GTK windows and prefers `gtk_container_forall()` for every `GtkContainer`, so GTK internal child widgets are included. The older `gtk_container_get_children()` traversal remains only as a compatibility fallback. Each widget is checked against the `WebKitWebView` GType and its runtime class name is recorded in a bounded type census. The summary also reports the actual registered WebKit GType name and which traversal API was used.
-
-The module does **not** call any WebKit page-reading function. It does not evaluate JavaScript, query a URL or title, read cookies, access the DOM, or retrieve HTML or text. It logs one `RRWVPROBE v2` summary line when a WebKit view is found or the bounded scan expires. The line includes widget/window counts, poll count, truncation state, traversal method, type-census samples, and presence/absence of selected exported symbols.
-
-The build is performed in GitHub Actions with the KindleHF ARM hard-float cross-compiler. CI requires an ELF32 ARM hard-float shared object with no DT_NEEDED libraries and only one unresolved symbol, `dlsym`, and verifies that `kppmod_init_v2` is exported. The deterministic tar.gz builder packages the extension manifest and module without an opkg post-install hook; this avoids silently activating or reloading KPP during package installation.
-
-KPM Update All stages the versioned probe payload and restores **Install-RR-WebView-Probe** only when the recorded installed version is older. Running that launcher adds the probe ID to the persistent disabled set before replacing the module under the SDK source store, then refreshes the runtime cache without a `kppmod reconcile` call or deliberate KPP restart. It verifies that the extension is listed with `enabled=false` and records the installed version. The installer removes its Documents icon after success. After first install or update, enable the extension in KPP Mods Settings → Extensions to activate the current module.
-
-
-After installation, explicitly enable **Royal Road WebView Probe** in KPP Mods Settings → Extensions. Enabling a native module may cause KPP to reload; do this only when comfortable reopening the browser page. Open a Royal Road chapter after enabling, allow the bounded scan up to three minutes, then run the existing **KPP-WebKit-Process-Check** launcher once. The report includes the `RRWVPROBE` log lines and uploads through the existing Dropbox helper. These results will identify the WebKit widget and the exact available symbol names; they will not yet contain page text.
+GitHub Actions builds both native ARMHF binaries. The X11 helper links only
+against the Kindle-provided `libX11.so.6` and ARMHF dynamic loader. The KPP Mods
+module is freestanding, has no DT_NEEDED libraries, and has only `dlsym` as an
+undefined symbol. No compiler or development headers are installed on the Kindle.
