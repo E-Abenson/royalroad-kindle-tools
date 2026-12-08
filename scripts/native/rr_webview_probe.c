@@ -324,9 +324,11 @@ static void rr_scan_widget(void *widget, unsigned int depth) {
     }
     if (is_webview) {
         ++rr_webview_count;
-        rr_record_type_name(name, rr_candidate_types, rr_candidate_type_counts,
-                            &rr_candidate_type_count, RR_MAX_CANDIDATE_TYPES,
-                            (unsigned int *)0);
+        if (!rr_is_candidate_type(name)) {
+            rr_record_type_name(name, rr_candidate_types, rr_candidate_type_counts,
+                                &rr_candidate_type_count, RR_MAX_CANDIDATE_TYPES,
+                                (unsigned int *)0);
+        }
     }
 
     if (!rr_container_type || !rr_is_a ||
