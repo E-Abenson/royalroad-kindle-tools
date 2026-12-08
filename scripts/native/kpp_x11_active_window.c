@@ -43,8 +43,11 @@ static long write_stdout(const char *buffer, unsigned long length) {
     return r0;
 }
 
+#define OUTPUT_CAPACITY 4096u
+#define MAX_CLIENT_WINDOWS 24u
+
 static void append_text(char *buffer, unsigned long *length, const char *text) {
-    while (*text && *length < 240) {
+    while (*text && *length + 1u < OUTPUT_CAPACITY) {
         buffer[(*length)++] = *text++;
     }
 }
@@ -65,6 +68,7 @@ static void append_decimal(char *buffer, unsigned long *length,
             digit++;
         }
         if (digit || started || i == 9) {
+            if (*length + 1u >= OUTPUT_CAPACITY) return;
             buffer[(*length)++] = (char)('0' + digit);
             started = 1;
         }
@@ -130,8 +134,90 @@ static unsigned long read_property(Display *display, Window window,
     return result;
 }
 
+static void append_client_record(Display *display, Window window,
+                                  Window active_window, char *output,
+                                  unsigned long *output_length) {
+    char class_name[96];
+    unsigned long pid;
+    class_name[0] = 0;
+    pid = read_property(display, window, "_NET_WM_PID", 0,
+                        (char *)0, 0);
+    read_property(display, window, "WM_CLASS", 1,
+                  class_name, sizeof(class_name));
+
+    append_text(output, output_length, "X11_CLIENT id=");
+    append_decimal(output, output_length, window);
+    append_text(output, output_length, " pid=");
+    if (pid) append_decimal(output, output_length, pid);
+    else append_text(output, output_length, "unavailable");
+    append_text(output, output_length, " class=");
+    append_text(output, output_length, class_name[0] ? class_name : "unavailable");
+    append_text(output, output_length, " active=");
+    append_text(output, output_length, window == active_window ? "yes\n" : "no\n");
+}
+
+/* Read a bounded list of top-level client identities, never their titles. */
+static void append_client_inventory(Display *display, Window root_window,
+                                    Window active_window, char *output,
+                                    unsigned long *output_length) {
+    Atom property = XInternAtom(display, "_NET_CLIENT_LIST", 0);
+    Atom actual_type = 0;
+    int actual_format = 0;
+    unsigned long item_count = 0;
+    unsigned long bytes_after = 0;
+    unsigned char *data = (unsigned char *)0;
+
+    if (property &&
+        XGetWindowProperty(display, root_window, property, 0, 64, 0, 0,
+                           &actual_type, &actual_format, &item_count,
+                           &bytes_after, &data) == 0 &&
+        data && actual_format == 32 && item_count) {
+        unsigned long index;
+        unsigned long captured = item_count < MAX_CLIENT_WINDOWS
+                                     ? item_count : MAX_CLIENT_WINDOWS;
+        append_text(output, output_length, "X11_CLIENT_SOURCE=NET_CLIENT_LIST total=");
+        append_decimal(output, output_length, item_count);
+        append_text(output, output_length, " captured=");
+        append_decimal(output, output_length, captured);
+        append_text(output, output_length, "\n");
+        for (index = 0; index < captured; ++index) {
+            Window window = ((Window *)data)[index];
+            append_client_record(display, window, active_window,
+                                 output, output_length);
+        }
+        XFree(data);
+        return;
+    }
+    if (data) XFree(data);
+
+    {
+        Window tree_root = 0;
+        Window parent = 0;
+        Window *children = (Window *)0;
+        unsigned int child_count = 0;
+        if (XQueryTree(display, root_window, &tree_root, &parent,
+                       &children, &child_count)) {
+            unsigned long index;
+            unsigned long captured = child_count < MAX_CLIENT_WINDOWS
+                                         ? child_count : MAX_CLIENT_WINDOWS;
+            append_text(output, output_length, "X11_CLIENT_SOURCE=ROOT_CHILDREN total=");
+            append_decimal(output, output_length, child_count);
+            append_text(output, output_length, " captured=");
+            append_decimal(output, output_length, captured);
+            append_text(output, output_length, "\n");
+            for (index = 0; index < captured; ++index) {
+                append_client_record(display, children[index], active_window,
+                                     output, output_length);
+            }
+            if (children) XFree(children);
+            return;
+        }
+    }
+    append_text(output, output_length, "X11_CLIENT_SOURCE=unavailable\n");
+}
+
 int main(int argc, char **argv, char **environment) {
-    char output[256];
+    char output[OUTPUT_CAPACITY];
     char window_class[96];
     unsigned long output_length = 0;
     Window active_window = 0;
@@ -174,6 +260,9 @@ int main(int argc, char **argv, char **environment) {
         }
     }
 
+    append_client_inventory(display, root_window, active_window,
+                            output, &output_length);
+
     current_window = active_window;
     for (depth = 0; current_window && depth < 10; depth++) {
         if (!process_id) {
@@ -201,10 +290,13 @@ int main(int argc, char **argv, char **environment) {
             if (children) {
                 XFree(children);
             }
-            if (!parent || parent == current_window || parent == tree_root) {
+            if (!parent || parent == current_window) {
                 break;
             }
             current_window = parent;
+            if (current_window == tree_root) {
+                break;
+            }
         }
     }
 

@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXTENSION_SOURCE = REPO_ROOT / "kppmods" / "royalroad-webview-probe"
 EXPECTED_ID = "royalroad-webview-probe"
-EXPECTED_VERSION = "1.0.1-r1"
+EXPECTED_VERSION = "1.0.2-r1"
 EXPECTED_MODULE = "lib/libkppmods-rr-webview-probe.so"
 
 
@@ -50,11 +50,12 @@ def build(module: Path, output_dir: Path) -> Path:
     if manifest.get("id") != EXPECTED_ID or manifest.get("version") != EXPECTED_VERSION:
         raise ValueError("Extension manifest ID/version does not match the reviewed payload")
     modules = manifest.get("modules", [])
-    if not any(
-        item.get("process") == "kppmainapp" and item.get("path") == EXPECTED_MODULE
-        for item in modules
-    ):
-        raise ValueError("Manifest does not declare the reviewed KPPMainApp native module")
+    declared_processes = {
+        item.get("process") for item in modules
+        if item.get("path") == EXPECTED_MODULE
+    }
+    if declared_processes != {"kppmainapp", "webreader"}:
+        raise ValueError("Manifest must declare exactly the supported KPPMainApp and WebReader targets")
     if manifest.get("needs") != []:
         raise ValueError("This standalone probe payload must not introduce dependencies")
     if not module.is_file() or module.stat().st_size == 0:

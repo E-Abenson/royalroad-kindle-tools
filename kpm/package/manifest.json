@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only KPP WebKit process checks with private automatic Dropbox report uploads, an optional disabled-by-default KPP WebView inventory extension, and managed KOReader maintenance. The probe does not read page content. The Dropbox KOReader plugin provides manual file uploads; legacy Dropbox test/setup launchers are retired.",
+  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a one-pass KPPMainApp/WebReader WebView inventory, and managed KOReader maintenance. The inventory does not read page content. The Dropbox KOReader plugin provides manual file uploads; legacy Dropbox test/setup launchers are retired.",
   "version": [
     1,
     1,
