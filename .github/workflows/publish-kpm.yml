@@ -45,18 +45,25 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
-      - name: Test KPP Mods compact disabled-state JSON handling
+      - name: Test KPP Mods enable-state preservation and disabled-state JSON handling
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
           pattern="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/\]/g'
           grep -Fq 'boost::json::serialize' "$installer"
           grep -Fq 'ARRAY_PATTERN=' "$installer"
           grep -Fq 'sed -E' "$installer"
+          grep -Fq 'PREINSTALL_PROBE_PRESENT=0' "$installer"
+          grep -Fq 'PREINSTALL_PROBE_ENABLED=unknown' "$installer"
+          grep -Fq 'The existing probe is enabled; preserving the user' "$installer"
+          grep -Fq 'Removed the stale disabled marker' "$installer"
+          grep -Fq 'enabled=$PROBE_ENABLED' "$installer"
+          ! grep -Fq 'enabled":false' "$installer"
           state="$RUNNER_TEMP/kppmods-disabled-state.json"
           updated="$RUNNER_TEMP/kppmods-disabled-state.updated.json"
 
-          # Upstream's compact, no-final-newline representation.
+          # First-time installs append this ID to the upstream compact array.
           printf '%s' '["fake-registration","koreader"]' > "$state"
           test "$(awk 'END { print NR }' "$state")" = "1"
           grep -Eq "$pattern" "$state"
@@ -64,20 +71,31 @@ jobs:
           test "$(cat "$updated")" = '["fake-registration","koreader","royalroad-webview-probe"]'
           grep -Eq "$pattern" "$updated"
 
-          # Empty arrays must also be supported.
-          printf '%s' '[]' > "$state"
-          grep -Eq "$pattern" "$state"
-          printf '%s\n' '["royalroad-webview-probe"]' > "$updated"
-          test "$(cat "$updated")" = '["royalroad-webview-probe"]'
+          # Existing enabled installs remove only this probe ID, including all positions.
+          printf '%s' '["fake-registration","royalroad-webview-probe","koreader"]' > "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = '["fake-registration","koreader"]'
           grep -Eq "$pattern" "$updated"
 
-          # A different JSON root type must be rejected.
+          printf '%s' '["royalroad-webview-probe","koreader"]' > "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = '["koreader"]'
+          grep -Eq "$pattern" "$updated"
+
+          printf '%s' '["royalroad-webview-probe"]' > "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = '[]'
+          grep -Eq "$pattern" "$updated"
+
+          # Empty arrays are also valid; non-array JSON must still be rejected.
+          printf '%s' '[]' > "$state"
+          grep -Eq "$pattern" "$state"
           printf '%s' '{"disabled":[]}' > "$state"
           if grep -Eq "$pattern" "$state"; then
             echo "An object was incorrectly accepted as the disabled-ID array."
             exit 1
           fi
-          echo "Verified compact disabled-ID arrays, including non-empty and empty arrays; rejected an object."
+          echo "Verified first-install disabling, preservation of existing enabled/disabled choices, and safe compact-array editing."
       - name: Verify direct KPP Mods source-store installation
         run: |
           set -eu
@@ -96,14 +114,16 @@ jobs:
           grep -Fq 'eips 1 3 "$STATUS_TEXT"' "$installer"
           grep -Fq 'screen_status "Refreshing runtime cache"' "$installer"
           grep -Fq '"$KPPMOD_CLI" list' "$installer"
+          grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
           grep -Fq 'install_method=direct-sdk-source-store' "$installer"
-          grep -Fq '"enabled":false' "$installer"
+          grep -Fq 'enabled_before_install=$PREINSTALL_PROBE_ENABLED' "$installer"
+          ! grep -Fq 'enabled":false' "$installer"
           grep -Fq '[ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ]' kpm/package/install.sh
           grep -Fq '[ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ]' kpm/package/install.sh
           grep -Fq 'install_private_kppmods_probe_payload()' kpm/package/install.sh
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
-          echo "Verified direct payload extraction, disabled state, runtime-cache refresh, list verification, visible heartbeat progress, and no KPP reconciliation/restart."
+          echo "Verified direct payload extraction, preservation of the user-selected enable state, runtime-cache refresh, list discovery, visible heartbeat progress, and no KPP reconciliation/restart."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
