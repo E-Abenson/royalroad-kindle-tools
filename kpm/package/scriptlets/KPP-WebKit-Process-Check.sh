@@ -634,7 +634,7 @@ if [ -s "$PROBE_MARKER" ]; then
   while IFS= read -r LINE; do
     case "$LINE" in
       installed_version=*|extension_id=*|enabled=*|native_target=*|installed_at=*)
-        say "RR_WEBVIEW_PROBE $LINE"
+        say "RR_WEBVIEW_PROBE_INSTALL_MARKER $LINE"
         ;;
     esac
   done < "$PROBE_MARKER"
@@ -656,7 +656,7 @@ else
   say "RR_WEBVIEW_PROBE_INSTALL_LOG=absent"
 fi
 if [ -r /var/log/messages ]; then
-  PROBE_LOGS="$(quick tail -n 1000 /var/log/messages 2>/dev/null | grep -F 'RRWVPROBE' | tail -n 40)"
+  PROBE_LOGS="$(quick tail -n 5000 /var/log/messages 2>/dev/null | grep -F 'RRWVPROBE' | tail -n 80)"
   if [ -n "$PROBE_LOGS" ]; then
     printf '%s\n' "$PROBE_LOGS" | while IFS= read -r LINE; do
       say "RRWVPROBE_LOG $LINE"
@@ -680,6 +680,63 @@ if [ -n "$KPPMOD_CLI" ] && [ "$KPPMOD_CLI" != "unavailable" ]; then
 else
   say "RR_WEBVIEW_PROBE_PACKAGE kppmod CLI unavailable"
 fi
+
+# KPP Mods writes per-process native-extension diagnostics to transient
+# /var/run/kppmods/native/PROCESS-PID.status files. These are authoritative
+# when the module logger is not mirrored into /var/log/messages.
+say "RR_WEBVIEW_PROBE_NATIVE_DIAGNOSTICS"
+NATIVE_STATUS_DIR="/var/run/kppmods/native"
+NATIVE_STATUS_FOUND=0
+if [ -d "$NATIVE_STATUS_DIR" ]; then
+  for COMM_FILE in /proc/[0-9]*/comm; do
+    [ -r "$COMM_FILE" ] || continue
+    PROC_PID="$(printf '%s' "$COMM_FILE" | sed 's#^/proc/##; s#/comm$##')"
+    PROC_COMM="$(sed -n '1p' "$COMM_FILE" 2>/dev/null | tr -d '\\r')"
+    case "$(printf '%s' "$PROC_COMM" | tr '[:upper:]' '[:lower:]')" in
+      kppmainapp|kppmainappv2) ;;
+      *) continue ;;
+    esac
+    for STATUS_FILE in "$NATIVE_STATUS_DIR"/*-"$PROC_PID".status "$NATIVE_STATUS_DIR"/*_"$PROC_PID".status; do
+      [ -r "$STATUS_FILE" ] || continue
+      NATIVE_STATUS_FOUND=1
+      say "RR_WEBVIEW_PROBE_NATIVE_STATUS_FILE=$(basename "$STATUS_FILE")"
+      sed -n '1,120p' "$STATUS_FILE" | while IFS= read -r LINE; do
+        case "$LINE" in
+          *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
+            say "RR_WEBVIEW_PROBE_NATIVE_STATUS [sensitive-looking line suppressed]"
+            ;;
+          *) say "RR_WEBVIEW_PROBE_NATIVE_STATUS $LINE" ;;
+        esac
+      done
+    done
+  done
+  if [ "$NATIVE_STATUS_FOUND" -eq 0 ]; then
+    say "RR_WEBVIEW_PROBE_NATIVE_STATUS no status file matched a live KPPMainApp PID"
+  fi
+else
+  say "RR_WEBVIEW_PROBE_NATIVE_STATUS directory unavailable"
+fi
+
+# Include KPP Mods' summarized native diagnostics as a second source.
+if [ -n "$KPPMOD_CLI" ] && [ "$KPPMOD_CLI" != "unavailable" ]; then
+  KPPMOD_STATUS_OUTPUT="$(quick "$KPPMOD_CLI" status 2>&1)"
+  KPPMOD_STATUS_RC=$?
+  if [ -n "$KPPMOD_STATUS_OUTPUT" ]; then
+    printf '%s\\n' "$KPPMOD_STATUS_OUTPUT" | sed -n '1,100p' | while IFS= read -r LINE; do
+      case "$LINE" in
+        *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
+          say "KPPMOD_STATUS [sensitive-looking line suppressed]"
+          ;;
+        *) say "KPPMOD_STATUS $LINE" ;;
+      esac
+    done
+  else
+    say "KPPMOD_STATUS no output (exit=$KPPMOD_STATUS_RC)"
+  fi
+else
+  say "KPPMOD_STATUS kppmod CLI unavailable"
+fi
+
 say ""
 
 say "13. SUMMARY AND INTERPRETATION"
