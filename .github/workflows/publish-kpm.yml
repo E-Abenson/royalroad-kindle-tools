@@ -11,6 +11,9 @@ on:
       - "install/Install-RoyalRoadTools.sh"
       - ".github/workflows/publish-kpm.yml"
   pull_request:
+    # A merged PR is the reliable publication trigger for the GitHub-connected workflow.
+    # By default, pull_request omits the "closed" activity type.
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "kpm/package/**"
       - "scripts/**"
@@ -721,7 +724,9 @@ jobs:
             dist/SHA256SUMS
           retention-days: 7
       - name: Publish versioned KPM release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        # Publish only from a PR-merged event targeting main. A simultaneous push event
+        # remains validation-only and cannot race this release.
+        if: github.ref == 'refs/heads/main' && github.event_name == 'pull_request' && github.event.action == 'closed'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -731,7 +736,9 @@ jobs:
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
             --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. The legacy Dropbox KPM add-on is no longer indexed and is uninstalled by KPM Update All. No Dropbox setup/test scripts are installed in Documents. The existing shared credentials are preserved. Also includes the read-only KPP WebKit process check and existing maintenance tools. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        # Publish only from a PR-merged event targeting main. A simultaneous push event
+        # remains validation-only and cannot race this release.
+        if: github.ref == 'refs/heads/main' && github.event_name == 'pull_request' && github.event.action == 'closed'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
