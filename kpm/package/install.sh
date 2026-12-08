@@ -371,11 +371,11 @@ install_private_kppmods_probe_payload() {
   SAFE_CHECKSUM_SOURCE="$SAFE_SOURCE.sha256"
   DEST_DIR="$DROPBOX_ROOT/kppmods"
   DEST="$DEST_DIR/rr-webview-probe-payload.tar.gz"
-  TEMP="$DEST.new.$"
+  TEMP="$DEST.new.$(date +%s)"
   SAFE_DEST="$DEST_DIR/kppmod-safe-reload"
   SAFE_CHECKSUM_DEST="$SAFE_DEST.sha256"
-  SAFE_TEMP="$SAFE_DEST.new.$"
-  SAFE_CHECKSUM_TEMP="$SAFE_CHECKSUM_DEST.new.$"
+  SAFE_TEMP="$SAFE_DEST.new.$(date +%s)"
+  SAFE_CHECKSUM_TEMP="$SAFE_CHECKSUM_DEST.new.$(date +%s)"
 
   [ -s "$SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe payload is missing: $SOURCE"; return 1; }
   [ -s "$CHECKSUM_SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe checksum is missing: $CHECKSUM_SOURCE"; return 1; }
