@@ -9,7 +9,7 @@ SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
-PROBE_VERSION=1.0.1-r1
+PROBE_VERSION=1.0.2-r1
 PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
@@ -415,13 +415,13 @@ fi
   printf '%s\n' "enabled=$PROBE_ENABLED"
   printf '%s\n' "enabled_before_install=$PREINSTALL_PROBE_ENABLED"
   printf '%s\n' "install_method=direct-sdk-source-store"
-  printf '%s\n' "native_target=kppmainapp"
+  printf '%s\n' "native_target=kppmainapp,webreader"
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
 rm -f "$SELF"
-say "SUCCESS: WebView probe installed and discovered without restarting KPP."
-say "The user's pre-existing enable choice was preserved; enabled state is separate from installation integrity."
+say "SUCCESS: one-pass WebView snapshot extension installed and discovered without restarting KPP."
+say "The user's pre-existing enable choice was preserved. The native inventory runs once per KPPMainApp/WebReader process start; no timer or repeated polling is installed."
 say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
 if [ "$PROBE_ENABLED" = true ]; then
   screen_status "Installed - probe enabled"
