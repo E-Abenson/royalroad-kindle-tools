@@ -360,7 +360,10 @@ jobs:
           test -s scripts/native/rr_webview_probe.exports
           test -s scripts/native/build_rr_webview_probe_payload.py
           test ! -e scripts/native/build_rr_webview_probe_ipk.py
-          grep -Fq 'RRWVPROBE v1' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v2' scripts/native/rr_webview_probe.c
+          grep -Fq 'gtk_container_forall' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_gtype_name=' scripts/native/rr_webview_probe.c
+          grep -Fq 'candidate_types=' scripts/native/rr_webview_probe.c
           grep -Fq 'webkit_web_view_get_dom_document' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_dom_(node_get_text_content|element_get_inner_text)[[:space:]]*\(' scripts/native/rr_webview_probe.c
@@ -600,7 +603,7 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.0-r1"
+              assert manifest["version"] == "1.0.1-r1"
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
           PY
