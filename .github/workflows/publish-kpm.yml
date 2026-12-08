@@ -376,7 +376,8 @@ jobs:
           grep -Fq '"version": "1.0.2-r1"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
-          grep -Fq ' reconcile' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq 'kppmods-start' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq 'Reloading KPP safely' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'NATIVE_STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE SNAPSHOT STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'NATIVE_STATUS_DIR="/var/run/kppmods/native"' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
