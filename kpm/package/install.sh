@@ -27,9 +27,9 @@ install_scriptlet() {
     return 0
   fi
   if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
-     grep -Fqx 'installed_version=1.0.1-r1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
+     grep -Fqx 'installed_version=1.0.2-r1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ] &&
-     grep -Fq '"version": "1.0.1-r1"' "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" &&
+     grep -Fq '"version": "1.0.2-r1"' "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ]; then
     rm -f "$DEST"
     say "Royal Road WebView Probe files are present and verified; not reinstalling its one-time launcher."
