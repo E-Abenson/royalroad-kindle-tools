@@ -653,7 +653,7 @@ jobs:
           # Use the same KindleHF cross-toolchain generation documented by
           # KPP Mods (GCC 14.2), not the host compiler or the newer r23 runtime.
           curl -fL --retry 3 --connect-timeout 20 \
-            "https://github.com/koreader/koxtoolchain/releases/download/2025.05/kindlehf.tar.gz" \
+            "https://github.com/koreader/koxtoolchain/releases/download/2025.01/kindlehf.tar.gz" \
             -o "$TOOLCHAIN_ARCHIVE"
           tar -xzf "$TOOLCHAIN_ARCHIVE" -C "$HOME"
           test -x "$TOOLCHAIN/bin/arm-kindlehf-linux-gnueabihf-g++"
