@@ -16,9 +16,10 @@ static void test_persistent_monitor_decisions(void) {
     assert(rr_should_log_wait_notice(23u) == 0);
     assert(rr_should_log_wait_notice(24u) == 1);
     assert(rr_should_log_wait_notice(25u) == 0);
-    assert(rr_should_log_wait_notice(119u) == 0);
-    assert(rr_should_log_wait_notice(120u) == 1);
-    assert(rr_should_log_wait_notice(240u) == 1);
+    assert(rr_should_log_wait_notice(143u) == 0);
+    assert(rr_should_log_wait_notice(144u) == 1);
+    assert(rr_should_log_wait_notice(263u) == 0);
+    assert(rr_should_log_wait_notice(264u) == 1);
 }
 
 static void test_royalroad_host_matching(void) {
