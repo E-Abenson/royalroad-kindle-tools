@@ -472,8 +472,10 @@ static int rr_should_continue_probe(int sample_found, int required_apis_availabl
 }
 
 static int rr_should_log_wait_notice(unsigned int passes) {
-    return passes == RR_WAIT_NOTICE_INTERVAL_PASSES ||
-           (passes > RR_WAIT_NOTICE_INTERVAL_PASSES && passes % 120u == 0u);
+    static unsigned int next_notice_pass = RR_WAIT_NOTICE_INTERVAL_PASSES;
+    if (passes < next_notice_pass) return 0;
+    next_notice_pass += 120u;
+    return 1;
 }
 
 static void rr_scan_widget(void *widget, unsigned int depth);
