@@ -10,9 +10,17 @@ PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
 PROBE_VERSION=1.0.2-r1
+SAFE_RELOAD_PATCH=r32-c8bfe6c-fbe4cb49
+SAFE_RELOAD_NAME=kppmod-safe-reload
+SAFE_RELOAD="$PROBE_DIR/$SAFE_RELOAD_NAME"
+SAFE_RELOAD_CHECKSUM="$SAFE_RELOAD.sha256"
+SAFE_RELOAD_BACKUP="$PROBE_DIR/kppmod-r32-original"
+SAFE_RELOAD_HASH=
 PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
+SDK_KPPMOD="$SDK_ROOT/usr/bin/kppmod"
+SAFE_RELOAD_STAGE="$SDK_ROOT/usr/bin/kppmod.safe-reload.new.$(date +%s)"
 SDK_ENV="$SDK_ROOT/control/env"
 KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"
 EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"
@@ -107,6 +115,7 @@ cleanup() {
     HEARTBEAT_PID=
   fi
   [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
+  rm -f "$SAFE_RELOAD_STAGE"
   [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
   [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
   if [ "$BACKUP_MOVED" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
@@ -312,14 +321,6 @@ else
   chmod 600 "$DISABLED_FILE" 2>/dev/null || true
 fi
 
-KPP_PID_BEFORE=""
-for PROC in /proc/[0-9]*; do
-  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
-  case "$EXE" in
-    */KPPMainAppV2) KPP_PID_BEFORE="$(basename "$PROC")"; break ;;
-  esac
-done
-
 mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension directory."
 [ ! -L "$EXTENSION_PARENT" ] || fail "Refusing to install through a symbolic link at the KPP Mods extension directory."
 [ ! -L "$EXTENSION_DIR" ] || fail "Refusing to replace a symbolic link at the WebView probe destination."
@@ -360,30 +361,64 @@ fi
 say "Installed and verified the manifest and native module directly under the KPP Mods SDK source store."
 say "No opkg package registration or read-only root filesystem write was attempted."
 
-# Refresh the source-store cache so the running KPP Mods broker can discover
-# the extension. Do NOT run kppmod reconcile here: upstream reconciliation
-# can restart appmgrd/KPPMainApp, leaving the Kindle UI blank until KPP
-# re-registers with LIPC. This probe is deliberately disabled, so no runtime
-# activation or browser restart is required for installation.
-screen_status "Refreshing runtime cache"
-say "Preparing KPP Mods runtime cache without reconciling or restarting KPP."
-"$KPPMOD_CLI" --prepare-runtime ||
-  fail "KPP Mods could not refresh its runtime cache; the extension ID remains disabled."
+# Install the narrow safe-stop backport for the exact KPP Mods r32 runtime.
+# This changes only the kppmod executable; extension packages and user settings
+# remain untouched. Keep the original executable privately for recovery.
+screen_status "Verifying safe reload runtime"
+[ -s "$SAFE_RELOAD" ] ||
+  fail "The safe KPP reload runtime is missing from the private installation folder."
+[ -s "$SAFE_RELOAD_CHECKSUM" ] ||
+  fail "The safe KPP reload runtime checksum is missing."
+(cd "$PROBE_DIR" && sha256sum -c "$SAFE_RELOAD_NAME.sha256") ||
+  fail "The safe KPP reload runtime failed its SHA-256 check."
+[ -s "$SDK_KPPMOD" ] && [ -x "$SDK_KPPMOD" ] && [ ! -L "$SDK_KPPMOD" ] ||
+  fail "The installed KPP Mods runtime executable is missing or is not a regular file."
+SAFE_RELOAD_HASH="$(awk 'NR == 1 {print $1}' "$SAFE_RELOAD_CHECKSUM")"
+case "$SAFE_RELOAD_HASH" in
+  *[!0-9a-f]*|'') fail "The safe KPP reload runtime checksum has an invalid format." ;;
+esac
+[ "${#SAFE_RELOAD_HASH}" -eq 64 ] ||
+  fail "The safe KPP reload runtime checksum has an invalid length."
+
+if [ ! -e "$SAFE_RELOAD_BACKUP" ]; then
+  cp -p "$SDK_KPPMOD" "$SAFE_RELOAD_BACKUP" ||
+    fail "Could not preserve the original KPP Mods runtime executable."
+  chmod 700 "$SAFE_RELOAD_BACKUP" ||
+    fail "Could not protect the private backup of the original KPP Mods runtime."
+  say "Preserved the original r32 kppmod runtime at $SAFE_RELOAD_BACKUP."
+elif [ ! -s "$SAFE_RELOAD_BACKUP" ] || [ -L "$SAFE_RELOAD_BACKUP" ]; then
+  fail "The existing original-runtime backup is invalid; it was left untouched."
+fi
+
+if cmp -s "$SAFE_RELOAD" "$SDK_KPPMOD"; then
+  say "The safe-stop KPP Mods runtime is already installed."
+else
+  cp "$SAFE_RELOAD" "$SAFE_RELOAD_STAGE" ||
+    fail "Could not stage the safe-stop KPP Mods runtime."
+  chmod 755 "$SAFE_RELOAD_STAGE" ||
+    fail "Could not set the safe-stop KPP Mods runtime permissions."
+  "$SAFE_RELOAD_STAGE" --help >/dev/null 2>&1 ||
+    fail "The staged safe-stop KPP Mods runtime did not pass its startup check."
+  mv -f "$SAFE_RELOAD_STAGE" "$SDK_KPPMOD" ||
+    fail "Could not atomically replace the KPP Mods runtime executable."
+  cmp -s "$SAFE_RELOAD" "$SDK_KPPMOD" ||
+    fail "The installed safe-stop KPP Mods runtime failed its final file check."
+  say "Installed the r32 safe-stop backport; KPP Mods UI extensions and settings were not changed."
+fi
+
+# Use the normal KPP Mods startup path to rebuild the runtime cache, restart its
+# broker, publish the selected extension configuration, and reload KPP. The
+# replacement runtime pauses KPP before Upstart stops it, avoiding the known
+# SIGTERM/static-destructor crash in the installed r32 shutdown path.
+screen_status "Reloading KPP safely"
+say "Applying the current extension selection through kppmods-start with the safe-stop runtime."
+[ -s "$SDK_ROOT/control/run" ] ||
+  fail "The eInk SDK command runner is missing; the safe runtime was installed and the original is backed up."
+if ! /bin/sh "$SDK_ROOT/control/run" /var/run/eink-sdk/usr/bin/kppmods-start; then
+  fail "KPP Mods safe reload did not complete. The safe runtime remains installed and the original r32 executable is backed up at $SAFE_RELOAD_BACKUP."
+fi
 
 screen_status "Checking extension list"
-
-KPP_PID_AFTER=""
-for PROC in /proc/[0-9]*; do
-  EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
-  case "$EXE" in
-    */KPPMainAppV2) KPP_PID_AFTER="$(basename "$PROC")"; break ;;
-  esac
-done
-if [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ] && [ -n "$KPP_PID_AFTER" ]; then
-  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the current browser process was preserved."
-else
-  say "NOTICE: KPPMainApp PID changed (before=$KPP_PID_BEFORE after=$KPP_PID_AFTER)."
-fi
 
 LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
   fail "Could not verify the extension list: $LIST_OUTPUT"
@@ -411,6 +446,8 @@ fi
 
 {
   printf '%s\n' "installed_version=$PROBE_VERSION"
+  printf '%s\n' "safe_reload_patch=$SAFE_RELOAD_PATCH"
+  printf '%s\n' "safe_reload_sha256=$SAFE_RELOAD_HASH"
   printf '%s\n' "extension_id=royalroad-webview-probe"
   printf '%s\n' "enabled=$PROBE_ENABLED"
   printf '%s\n' "enabled_before_install=$PREINSTALL_PROBE_ENABLED"
@@ -420,7 +457,7 @@ fi
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
 rm -f "$SELF"
-say "SUCCESS: one-pass WebView snapshot extension installed and discovered without restarting KPP."
+say "SUCCESS: one-pass WebView snapshot extension installed and the safe-stop KPP Mods runtime applied the saved extension selection."
 say "The user's pre-existing enable choice was preserved. The native inventory runs once per KPPMainApp/WebReader process start; no timer or repeated polling is installed."
 say "No page URL, title, cookie, page text, JavaScript or DOM data has been read."
 if [ "$PROBE_ENABLED" = true ]; then
