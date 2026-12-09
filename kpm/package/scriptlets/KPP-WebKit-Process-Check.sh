@@ -216,7 +216,7 @@ if [ -d "$NATIVE_STATUS_DIR" ]; then
       [ -r "$STATUS" ] || continue
       STATUS_FOUND=1
       say "NATIVE_STATUS_FILE $(basename "$STATUS")"
-      sed -n '1,80p' "$STATUS" 2>/dev/null | while IFS= read -r LINE; do
+      tail -n 80 "$STATUS" 2>/dev/null | while IFS= read -r LINE; do
         case "$LINE" in
           *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
             say "NATIVE_STATUS [sensitive-looking line suppressed]"
