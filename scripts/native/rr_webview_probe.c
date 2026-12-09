@@ -667,48 +667,6 @@ static int rr_start_probe(void *unused) {
     rr_timeout_add(RR_PROBE_INTERVAL_MS, rr_probe_tick, (void *)0);
     return 0;
 }
-static int rr_probe_tick(void *unused) {
-    struct rr_glist *windows;
-    struct rr_glist *item;
-    (void)unused;
-
-    rr_window_count = 0;
-    rr_widget_count = 0;
-    rr_webview_count = 0;
-    rr_truncated = 0;
-    rr_type_sample_count = 0u;
-    rr_type_sample_overflow = 0u;
-    rr_candidate_type_count = 0u;
-
-    windows = rr_window_list ? rr_window_list() : (struct rr_glist *)0;
-    for (item = windows; item; item = item->next) {
-        ++rr_window_count;
-        rr_scan_widget(item->data, 0u);
-        if (rr_widget_count >= RR_MAX_WIDGETS) {
-            rr_truncated = 1u;
-            break;
-        }
-    }
-    if (windows && rr_list_free) rr_list_free(windows);
-
-    rr_log_symbols_and_scan(rr_webview_count ? "found" : "not-found");
-    return 0;
-}
-
-static int rr_start_probe(void *unused) {
-    (void)unused;
-    rr_resolve_scan_apis();
-    rr_used_container_forall = rr_container_forall ? 1u : 0u;
-    if (!rr_window_list || (!rr_container_forall && !rr_children) ||
-        !rr_list_free || !rr_container_type || !rr_is_a || !rr_type_name) {
-        rr_log_symbols_and_scan("gtk-api-unavailable");
-        return 0;
-    }
-    /* Run once on the GTK main loop and return; never poll the UI. */
-    rr_probe_tick((void *)0);
-    return 0;
-}
-
 __attribute__((visibility("default")))
 int kppmod_init_v2(const struct kppmod_api_v2 *api,
                    const struct kppmod_context_v2 *context) {
