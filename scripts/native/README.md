@@ -2,17 +2,22 @@
 
 ## Bounded Royal Road WebReader text sample
 
-The extension runs in `webreader` only. On the GTK main loop it makes a
-bounded check every 2.5 seconds for up to 60 seconds, looking only at visible
-and mapped WebKit views whose URI host matches `royalroad.com`. The URI is
-used only for that internal host check and is never written to the report.
+The extension runs in `webreader` only. On the GTK main loop it checks every
+2.5 seconds while the WebReader process remains alive, looking only at visible
+and mapped WebKit views whose URI host matches `royalroad.com`. This is
+deliberate because Kindle may keep the native browser process alive after Home
+is pressed; reopening the browser UI does not necessarily reload the process
+or reload the extension. The URI is used only for the internal host check and
+is never written to the report.
 
 When a matching view has a body, the extension reads the body's text content,
 normalizes whitespace, and records at most 768 UTF-8 bytes in the native status
-log. The text sample is uploaded through the existing KPP WebKit diagnostic
-report. It does not log the URL, inspect cookies, read form values, execute
-JavaScript, or modify the DOM. If no readable Royal Road body appears within
-the bounded wait, it records a reason code without page text.
+log, then stops monitoring. The sample is included in the next KPP WebKit
+diagnostic upload. It does not log the URL, inspect cookies, read form values,
+execute JavaScript, or modify the DOM. If no Royal Road page is visible, it
+keeps waiting and records a brief waiting status after the first minute and
+then every five minutes. It stops only if a required GTK/WebKit API is
+unavailable or after a successful sample.
 
 This is a diagnostic sample, not yet the complete chapter extractor. A Kindle
 run is still required to confirm that the sample contains the chapter body
@@ -26,11 +31,13 @@ main loop, capped at 2,048 widgets and depth 32, to locate visible, mapped
 WebKit views. It then internally matches the view's URI host against
 `royalroad.com` and reads the page body's text content.
 
-The page-read phase checks every 2.5 seconds and stops after a successful sample
-or 24 passes (60 seconds). It records at most 768 UTF-8 bytes after whitespace
-normalization. The URL is never logged; cookies, form values, JavaScript
-execution and DOM modification are out of scope. The diagnostic sample must be
-reviewed before it can be narrowed to a chapter-only extractor.
+The page-read phase checks every 2.5 seconds until a successful sample or an
+unavailable required API. After 24 passes it records a waiting status, then
+repeats that status at five-minute intervals without stopping the monitor. It
+records at most 768 UTF-8 bytes after whitespace normalization. The URL is
+never logged; cookies, form values, JavaScript execution and DOM modification
+are out of scope. The diagnostic sample must be reviewed before it can be
+narrowed to a chapter-only extractor.
 
 KPP Mods r32 supports native plugin injection into KPPMainApp and WebReader.
 This extension deliberately declares no KPPMainApp module; unrelated
