@@ -1,15 +1,10 @@
 {
   "schema_version": 2,
   "id": "royalroad-webview-probe",
-  "version": "1.0.2-r1",
-  "title": "Royal Road WebView Snapshot",
-  "description": "One-shot, read-only GTK/WebKit widget inventory in KPPMainApp and WebReader. One bounded pass per process start; no polling or page-content access.",
+  "version": "1.0.3-r1",
+  "title": "Royal Road Page Text Snapshot",
+  "description": "One-shot, read-only sample of up to 768 bytes of visible Royal Road page body text from WebReader only. Matches the RoyalRoad host internally, does not log the page URL, execute JavaScript, or access cookies, and stops after a bounded wait.",
   "modules": [
-    {
-      "id": "webview-probe-kpp",
-      "process": "kppmainapp",
-      "path": "lib/libkppmods-rr-webview-probe.so"
-    },
     {
       "id": "webview-probe-webreader",
       "process": "webreader",
