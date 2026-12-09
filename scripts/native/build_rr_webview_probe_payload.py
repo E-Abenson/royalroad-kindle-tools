@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXTENSION_SOURCE = REPO_ROOT / "kppmods" / "royalroad-webview-probe"
 EXPECTED_ID = "royalroad-webview-probe"
-EXPECTED_VERSION = "1.0.2-r1"
+EXPECTED_VERSION = "1.0.3-r1"
 EXPECTED_MODULE = "lib/libkppmods-rr-webview-probe.so"
 
 
@@ -54,8 +54,8 @@ def build(module: Path, output_dir: Path) -> Path:
         item.get("process") for item in modules
         if item.get("path") == EXPECTED_MODULE
     }
-    if declared_processes != {"kppmainapp", "webreader"}:
-        raise ValueError("Manifest must declare exactly the supported KPPMainApp and WebReader targets")
+    if declared_processes != {"webreader"}:
+        raise ValueError("Manifest must target WebReader only for the Royal Road page-text sample")
     if manifest.get("needs") != []:
         raise ValueError("This standalone probe payload must not introduce dependencies")
     if not module.is_file() or module.stat().st_size == 0:
