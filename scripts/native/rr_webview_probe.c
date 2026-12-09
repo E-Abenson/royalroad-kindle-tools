@@ -330,17 +330,27 @@ static int rr_starts_with(const char *value, const char *prefix) {
     return 1;
 }
 
+static int rr_starts_with_ci(const char *value, const char *prefix) {
+    unsigned int i = 0;
+    if (!value || !prefix) return 0;
+    while (prefix[i]) {
+        if (!value[i] || rr_lower(value[i]) != rr_lower(prefix[i])) return 0;
+        ++i;
+    }
+    return 1;
+}
+
 /* Match the host internally; never include the page URI in a diagnostic. */
 static int rr_is_royalroad_uri(const char *uri) {
     const char *host;
     unsigned int i;
-    if (rr_starts_with(uri, "https://")) host = uri + 8;
-    else if (rr_starts_with(uri, "http://")) host = uri + 7;
+    if (rr_starts_with_ci(uri, "https://")) host = uri + 8;
+    else if (rr_starts_with_ci(uri, "http://")) host = uri + 7;
     else return 0;
-    if (rr_starts_with(host, "www.")) host += 4;
+    if (rr_starts_with_ci(host, "www.")) host += 4;
     for (i = 0; i < 13u; ++i) {
         static const char expected[] = "royalroad.com";
-        if (!host[i] || host[i] != expected[i]) return 0;
+        if (!host[i] || rr_lower(host[i]) != expected[i]) return 0;
     }
     return host[13] == '\0' || host[13] == '/' ||
            host[13] == '?' || host[13] == '#' || host[13] == ':';
