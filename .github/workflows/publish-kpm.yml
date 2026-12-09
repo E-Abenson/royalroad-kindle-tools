@@ -398,7 +398,7 @@ jobs:
           test -s scripts/native/rr_webview_probe.exports
           test -s scripts/native/build_rr_webview_probe_payload.py
           test ! -e scripts/native/build_rr_webview_probe_ipk.py
-          grep -Fq 'RRWVPROBE v4' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v5' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_WAIT_NOTICE_INTERVAL_PASSES 24u' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_continue_probe' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_log_wait_notice' scripts/native/rr_webview_probe.c
