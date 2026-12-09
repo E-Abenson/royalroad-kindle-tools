@@ -47,6 +47,14 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
+      - name: Test WebReader Royal Road host matching and text bounds
+        run: |
+          set -eu
+          test -s scripts/native/test_rr_webview_probe.c
+          cc -std=c11 -I scripts/native \
+            scripts/native/test_rr_webview_probe.c -ldl \
+            -o "$RUNNER_TEMP/test-rr-webview-probe"
+          "$RUNNER_TEMP/test-rr-webview-probe"
       - name: Test KPP Mods enable-state preservation and disabled-state JSON handling
         run: |
           set -eu
