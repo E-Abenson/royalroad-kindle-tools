@@ -34,6 +34,11 @@ extern void *dlsym(void *handle, const char *symbol);
 #define RR_MAX_DEPTH 32u
 #define RR_MAX_WIDGETS 2048u
 
+#define RR_PROBE_INTERVAL_MS 2500u
+#define RR_MAX_PROBE_PASSES 24u
+#define RR_TEXT_SAMPLE_MAX 768u
+#define RR_MIN_BODY_BYTES 96u
+
 struct rr_glist {
     void *data;
     struct rr_glist *next;
@@ -51,6 +56,16 @@ typedef const char *(*rr_gtype_name_fn)(rr_gtype);
 typedef int (*rr_is_a_fn)(void *, rr_gtype);
 typedef const char *(*rr_type_name_fn)(void *);
 
+struct rr_allocation { int x; int y; int width; int height; };
+typedef int (*rr_widget_flag_fn)(void *);
+typedef void (*rr_widget_allocation_fn)(void *, struct rr_allocation *);
+typedef const char *(*rr_webview_uri_fn)(void *);
+typedef void *(*rr_webview_document_fn)(void *);
+typedef void *(*rr_document_body_fn)(void *);
+typedef char *(*rr_dom_text_content_fn)(void *);
+typedef void (*rr_free_fn)(void *);
+typedef unsigned int (*rr_timeout_add_fn)(unsigned int, int (*)(void *), void *);
+
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
 
@@ -63,6 +78,21 @@ static rr_type_get_fn rr_webview_type_get;
 static rr_gtype_name_fn rr_gtype_name;
 static rr_is_a_fn rr_is_a;
 static rr_type_name_fn rr_type_name;
+
+static rr_widget_flag_fn rr_widget_get_visible;
+static rr_widget_flag_fn rr_widget_get_mapped;
+static rr_widget_allocation_fn rr_widget_get_allocation;
+static rr_webview_uri_fn rr_webview_get_uri;
+static rr_webview_document_fn rr_webview_get_document;
+static rr_document_body_fn rr_document_get_body;
+static rr_dom_text_content_fn rr_dom_node_get_text;
+static rr_free_fn rr_g_free;
+static rr_timeout_add_fn rr_timeout_add;
+
+static void *rr_selected_webview;
+static unsigned int rr_visible_royalroad_views;
+static unsigned long rr_selected_area;
+static unsigned int rr_probe_passes;
 
 static rr_gtype rr_container_type;
 static rr_gtype rr_webview_type;
@@ -206,7 +236,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v3 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -287,6 +317,154 @@ static void rr_log_symbols_and_scan(const char *result) {
     rr_api->log(rr_context, RR_LOG_INFO, message);
 }
 
+
+static int rr_starts_with(const char *value, const char *prefix) {
+    unsigned int i = 0;
+    if (!value || !prefix) return 0;
+    while (prefix[i]) {
+        if (value[i] != prefix[i]) return 0;
+        ++i;
+    }
+    return 1;
+}
+
+/* Match the host internally; never include the page URI in a diagnostic. */
+static int rr_is_royalroad_uri(const char *uri) {
+    const char *host;
+    unsigned int i;
+    if (rr_starts_with(uri, "https://")) host = uri + 8;
+    else if (rr_starts_with(uri, "http://")) host = uri + 7;
+    else return 0;
+    if (rr_starts_with(host, "www.")) host += 4;
+    for (i = 0; i < 13u; ++i) {
+        static const char expected[] = "royalroad.com";
+        if (host[i] != expected[i]) return 0;
+    }
+    return host[13] == '\0' || host[13] == '/' ||
+           host[13] == '?' || host[13] == '#';
+}
+
+static void rr_consider_webview(void *widget) {
+    struct rr_allocation allocation;
+    const char *uri;
+    unsigned long area;
+    if (!widget || !rr_context || !rr_context->process ||
+        !rr_equal(rr_context->process, "webreader")) return;
+    if (!rr_widget_get_visible || !rr_widget_get_mapped ||
+        !rr_widget_get_allocation || !rr_webview_get_uri) return;
+    if (!rr_widget_get_visible(widget) || !rr_widget_get_mapped(widget)) return;
+    uri = rr_webview_get_uri(widget);
+    if (!rr_is_royalroad_uri(uri)) return;
+    ++rr_visible_royalroad_views;
+    allocation.x = allocation.y = allocation.width = allocation.height = 0;
+    rr_widget_get_allocation(widget, &allocation);
+    if (allocation.width <= 0 || allocation.height <= 0) return;
+    area = (unsigned long)allocation.width * (unsigned long)allocation.height;
+    if (!rr_selected_webview || area > rr_selected_area) {
+        rr_selected_webview = widget;
+        rr_selected_area = area;
+    }
+}
+
+static unsigned int rr_utf8_width(unsigned char first) {
+    if (first < 0x80u) return 1u;
+    if (first >= 0xc2u && first <= 0xdfu) return 2u;
+    if (first >= 0xe0u && first <= 0xefu) return 3u;
+    if (first >= 0xf0u && first <= 0xf4u) return 4u;
+    return 1u;
+}
+
+/* Collapse whitespace and keep complete UTF-8 sequences in a strict byte cap. */
+static unsigned int rr_copy_bounded_sample(char *out, unsigned int capacity,
+                                           const char *source) {
+    unsigned int i = 0u, used = 0u;
+    int pending_space = 0;
+    if (!out || capacity == 0u) return 0u;
+    out[0] = '\0';
+    if (!source) return 0u;
+    while (source[i] && used + 1u < capacity) {
+        unsigned char first = (unsigned char)source[i];
+        unsigned int width, j;
+        if (first == ' ' || first == '\t' || first == '\r' ||
+            first == '\n' || first == '\f') {
+            pending_space = used ? 1 : 0;
+            ++i;
+            continue;
+        }
+        if (first < 0x20u || first == 0x7fu) {
+            ++i;
+            continue;
+        }
+        if (first == '"' || first == '\\') {
+            if (pending_space && used + 2u < capacity) out[used++] = ' ';
+            pending_space = 0;
+            out[used++] = '\'';
+            ++i;
+            continue;
+        }
+        width = rr_utf8_width(first);
+        for (j = 1u; j < width; ++j) {
+            if (!source[i + j] ||
+                (((unsigned char)source[i + j] & 0xc0u) != 0x80u)) {
+                width = 1u;
+                break;
+            }
+        }
+        if (used + (pending_space ? 1u : 0u) + width >= capacity) break;
+        if (pending_space && used) out[used++] = ' ';
+        pending_space = 0;
+        for (j = 0u; j < width; ++j) out[used++] = source[i + j];
+        i += width;
+        out[used] = '\0';
+    }
+    out[used] = '\0';
+    return used;
+}
+
+static unsigned long rr_bounded_string_length(const char *value) {
+    unsigned long length = 0ul;
+    if (!value) return 0ul;
+    while (value[length] && length < 1000000ul) ++length;
+    return length;
+}
+
+static void rr_log_page_sample(unsigned long body_bytes,
+                               const char *sample,
+                               unsigned int sample_bytes) {
+    char message[1280];
+    unsigned int used = 0u;
+    message[0] = '\0';
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 page-text result=found process=webreader host=royalroad.com");
+    rr_text(message, &used, sizeof(message), " visible_rr_views=");
+    rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
+    rr_text(message, &used, sizeof(message), " selected_area=");
+    rr_number(message, &used, sizeof(message), rr_selected_area);
+    rr_text(message, &used, sizeof(message), " passes=");
+    rr_number(message, &used, sizeof(message), rr_probe_passes);
+    rr_text(message, &used, sizeof(message), " body_bytes=");
+    rr_number(message, &used, sizeof(message), body_bytes);
+    rr_text(message, &used, sizeof(message), " sample_bytes=");
+    rr_number(message, &used, sizeof(message), sample_bytes);
+    rr_text(message, &used, sizeof(message), " sample=");
+    rr_text(message, &used, sizeof(message), sample);
+    rr_api->log(rr_context, RR_LOG_INFO, message);
+}
+
+static void rr_log_page_not_ready(const char *reason) {
+    char message[512];
+    unsigned int used = 0u;
+    message[0] = '\0';
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 page-text result=not-ready process=webreader reason=");
+    rr_text(message, &used, sizeof(message), reason);
+    rr_text(message, &used, sizeof(message), " webkit_views=");
+    rr_number(message, &used, sizeof(message), rr_webview_count);
+    rr_text(message, &used, sizeof(message), " visible_rr_views=");
+    rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
+    rr_text(message, &used, sizeof(message), " passes=");
+    rr_number(message, &used, sizeof(message), rr_probe_passes);
+    rr_api->log(rr_context, RR_LOG_INFO, message);
+}
+
 static void rr_scan_widget(void *widget, unsigned int depth);
 
 static void rr_scan_child(void *child, void *depth_pointer) {
@@ -321,6 +499,7 @@ static void rr_scan_widget(void *widget, unsigned int depth) {
     }
     if (is_webview) {
         ++rr_webview_count;
+        rr_consider_webview(widget);
         if (!rr_is_candidate_type(name)) {
             rr_record_type_name(name, rr_candidate_types, rr_candidate_type_counts,
                                 &rr_candidate_type_count, RR_MAX_CANDIDATE_TYPES,
@@ -367,9 +546,125 @@ static void rr_resolve_scan_apis(void) {
                                            "g_type_name_from_instance");
     if (rr_container_type_get) rr_container_type = rr_container_type_get();
     if (rr_webview_type_get) rr_webview_type = rr_webview_type_get();
+
+    rr_widget_get_visible = (rr_widget_flag_fn)dlsym(
+        RR_RTLD_DEFAULT, "gtk_widget_get_visible");
+    rr_widget_get_mapped = (rr_widget_flag_fn)dlsym(
+        RR_RTLD_DEFAULT, "gtk_widget_get_mapped");
+    rr_widget_get_allocation = (rr_widget_allocation_fn)dlsym(
+        RR_RTLD_DEFAULT, "gtk_widget_get_allocation");
+    rr_webview_get_uri = (rr_webview_uri_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_web_view_get_uri");
+    rr_webview_get_document = (rr_webview_document_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_web_view_get_dom_document");
+    rr_document_get_body = (rr_document_body_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_dom_document_get_body");
+    rr_dom_node_get_text = (rr_dom_text_content_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_dom_node_get_text_content");
+    rr_g_free = (rr_free_fn)dlsym(RR_RTLD_DEFAULT, "g_free");
+    rr_timeout_add = (rr_timeout_add_fn)dlsym(RR_RTLD_DEFAULT, "g_timeout_add");
 }
 
-/* One bounded inventory pass only. No timer, retry loop, or polling. */
+/* One Royal Road-only text sample with a strict 60-second retry bound. */
+static int rr_probe_tick(void *unused) {
+    struct rr_glist *windows;
+    struct rr_glist *item;
+    void *document;
+    void *body;
+    char *body_text;
+    char sample[RR_TEXT_SAMPLE_MAX + 1u];
+    unsigned long body_bytes;
+    unsigned int sample_bytes;
+    (void)unused;
+
+    ++rr_probe_passes;
+    rr_window_count = 0u;
+    rr_widget_count = 0u;
+    rr_webview_count = 0u;
+    rr_truncated = 0u;
+    rr_type_sample_count = 0u;
+    rr_type_sample_overflow = 0u;
+    rr_candidate_type_count = 0u;
+    rr_visible_royalroad_views = 0u;
+    rr_selected_area = 0ul;
+    rr_selected_webview = (void *)0;
+
+    windows = rr_window_list ? rr_window_list() : (struct rr_glist *)0;
+    for (item = windows; item; item = item->next) {
+        ++rr_window_count;
+        rr_scan_widget(item->data, 0u);
+        if (rr_widget_count >= RR_MAX_WIDGETS) {
+            rr_truncated = 1u;
+            break;
+        }
+    }
+    if (windows && rr_list_free) rr_list_free(windows);
+
+    if (rr_selected_webview && rr_webview_get_document &&
+        rr_document_get_body && rr_dom_node_get_text && rr_g_free) {
+        document = rr_webview_get_document(rr_selected_webview);
+        body = document ? rr_document_get_body(document) : (void *)0;
+        body_text = body ? rr_dom_node_get_text(body) : (char *)0;
+        body_bytes = rr_bounded_string_length(body_text);
+        sample_bytes = rr_copy_bounded_sample(sample, sizeof(sample), body_text);
+        if (body_text) rr_g_free(body_text);
+        if (sample_bytes >= RR_MIN_BODY_BYTES) {
+            rr_log_symbols_and_scan("found");
+            rr_log_page_sample(body_bytes, sample, sample_bytes);
+            return 0;
+        }
+    }
+
+    if (rr_probe_passes < RR_MAX_PROBE_PASSES) return 1;
+
+    if (!rr_widget_get_visible || !rr_widget_get_mapped ||
+        !rr_widget_get_allocation || !rr_webview_get_uri) {
+        rr_log_symbols_and_scan("visibility-or-uri-api-unavailable");
+        rr_log_page_not_ready("required-gtk-or-uri-api-missing");
+    } else if (!rr_webview_get_document || !rr_document_get_body ||
+               !rr_dom_node_get_text || !rr_g_free) {
+        rr_log_symbols_and_scan("dom-api-unavailable");
+        rr_log_page_not_ready("required-dom-api-missing");
+    } else if (!rr_visible_royalroad_views) {
+        rr_log_symbols_and_scan("royalroad-view-not-visible");
+        rr_log_page_not_ready("no-visible-royalroad-webview");
+    } else {
+        rr_log_symbols_and_scan("royalroad-body-not-ready");
+        rr_log_page_not_ready("body-text-empty-or-too-short");
+    }
+    return 0;
+}
+
+static int rr_start_probe(void *unused) {
+    (void)unused;
+
+    if (!rr_context->process || !rr_equal(rr_context->process, "webreader")) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v4 skipped: WebReader process only");
+        return 0;
+    }
+
+    rr_resolve_scan_apis();
+    rr_used_container_forall = rr_container_forall ? 1u : 0u;
+    if (!rr_window_list || (!rr_container_forall && !rr_children) ||
+        !rr_list_free || !rr_container_type || !rr_is_a || !rr_type_name) {
+        rr_log_symbols_and_scan("gtk-api-unavailable");
+        rr_log_page_not_ready("gtk-widget-tree-api-missing");
+        return 0;
+    }
+    if (!rr_timeout_add) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v4 notice: timeout API missing; using one immediate page-text pass");
+        rr_probe_tick((void *)0);
+        return 0;
+    }
+
+    rr_probe_passes = 0u;
+    rr_api->log(rr_context, RR_LOG_INFO,
+                "RRWVPROBE v4 initialised in WebReader; waiting up to 60 seconds for a visible Royal Road page and bounded body-text sample");
+    rr_timeout_add(RR_PROBE_INTERVAL_MS, rr_probe_tick, (void *)0);
+    return 0;
+}
 static int rr_probe_tick(void *unused) {
     struct rr_glist *windows;
     struct rr_glist *item;
@@ -425,11 +720,9 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_api = api;
     rr_context = context;
 
-    if (!context->process ||
-        (!rr_equal(context->process, "kppmainapp") &&
-         !rr_equal(context->process, "webreader"))) {
+    if (!context->process || !rr_equal(context->process, "webreader")) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v3 skipped: unsupported process context");
+                    "RRWVPROBE v4 skipped: unsupported process context");
         return 0;
     }
 
@@ -437,12 +730,12 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v3 result=glib-idle-unavailable");
+                    "RRWVPROBE v4 result=glib-idle-unavailable");
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v3 initialised; one passive GTK/WebKit snapshot scheduled");
+                "RRWVPROBE v4 initialised; one passive GTK/WebKit snapshot scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
