@@ -18,22 +18,23 @@ This is a diagnostic sample, not yet the complete chapter extractor. A Kindle
 run is still required to confirm that the sample contains the chapter body
 rather than surrounding site navigation.
 
-## One-pass KPP WebView inventory
+## GTK widget-tree targeting
 
-`rr_webview_probe.c` is a KPP Mods ABI v2 native extension for the supported
-`kppmainapp` and `webreader` jobs. It performs one bounded GTK widget-tree
-inventory on the GTK main loop when each process starts. It does not install a
-timer, poll, retry, or run a background loop. The pass is capped at 2,048
-widgets and depth 32.
+`rr_webview_probe.c` is a KPP Mods ABI v2 native extension whose current
+manifest targets `webreader` only. It traverses GTK widget trees on the GTK
+main loop, capped at 2,048 widgets and depth 32, to locate visible, mapped
+WebKit views. It then internally matches the view's URI host against
+`royalroad.com` and reads the page body's text content.
 
-The snapshot records widget class counts, whether a WebKitWebView instance was
-present, the registered WebKit GType name, and the presence of selected exported
-WebKit/DOM symbols. It never calls page-reading APIs and does not read a URL,
-title, cookie, DOM node, HTML, JavaScript value, or page text.
+The page-read phase checks every 2.5 seconds and stops after a successful sample
+or 24 passes (60 seconds). It records at most 768 UTF-8 bytes after whitespace
+normalization. The URL is never logged; cookies, form values, JavaScript
+execution and DOM modification are out of scope. The diagnostic sample must be
+reviewed before it can be narrowed to a chapter-only extractor.
 
 KPP Mods r32 supports native plugin injection into KPPMainApp and WebReader.
-Mesquite and Pillow are included in the system-level process snapshot instead;
-the extension is not forcibly injected into unsupported jobs.
+This extension deliberately declares no KPPMainApp module; unrelated
+Mesquite/Pillow processes are not targeted.
 
 ## Raw process and X11 collector
 
