@@ -1,5 +1,23 @@
 # Native KPP runtime evidence
 
+## Bounded Royal Road WebReader text sample
+
+The extension runs in `webreader` only. On the GTK main loop it makes a
+bounded check every 2.5 seconds for up to 60 seconds, looking only at visible
+and mapped WebKit views whose URI host matches `royalroad.com`. The URI is
+used only for that internal host check and is never written to the report.
+
+When a matching view has a body, the extension reads the body's text content,
+normalizes whitespace, and records at most 768 UTF-8 bytes in the native status
+log. The text sample is uploaded through the existing KPP WebKit diagnostic
+report. It does not log the URL, inspect cookies, read form values, execute
+JavaScript, or modify the DOM. If no readable Royal Road body appears within
+the bounded wait, it records a reason code without page text.
+
+This is a diagnostic sample, not yet the complete chapter extractor. A Kindle
+run is still required to confirm that the sample contains the chapter body
+rather than surrounding site navigation.
+
 ## One-pass KPP WebView inventory
 
 `rr_webview_probe.c` is a KPP Mods ABI v2 native extension for the supported
