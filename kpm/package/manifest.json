@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a one-pass KPPMainApp/WebReader WebView inventory, and managed KOReader maintenance. The inventory does not read page content. The Dropbox KOReader plugin provides manual file uploads; legacy Dropbox test/setup launchers are retired.",
+  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a bounded Royal Road page-body text sample from the visible WebReader WebView, and managed KOReader maintenance. The page probe checks the RoyalRoad host internally, caps the uploaded text sample at 768 bytes, and does not log URLs, access cookies, or execute JavaScript.",
   "version": [
     1,
     1,
