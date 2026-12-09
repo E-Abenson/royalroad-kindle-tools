@@ -8,6 +8,19 @@
 #include <string.h>
 #include "rr_webview_probe.c"
 
+static void test_persistent_monitor_decisions(void) {
+    assert(rr_should_continue_probe(0, 1) == 1);
+    assert(rr_should_continue_probe(1, 1) == 0);
+    assert(rr_should_continue_probe(0, 0) == 0);
+
+    assert(rr_should_log_wait_notice(23u) == 0);
+    assert(rr_should_log_wait_notice(24u) == 1);
+    assert(rr_should_log_wait_notice(25u) == 0);
+    assert(rr_should_log_wait_notice(119u) == 0);
+    assert(rr_should_log_wait_notice(120u) == 1);
+    assert(rr_should_log_wait_notice(240u) == 1);
+}
+
 static void test_royalroad_host_matching(void) {
     assert(rr_is_royalroad_uri("https://www.royalroad.com/fiction/123"));
     assert(rr_is_royalroad_uri("https://royalroad.com/fiction/123"));
@@ -52,10 +65,11 @@ static void test_utf8_sequence_is_not_split(void) {
 }
 
 int main(void) {
+    test_persistent_monitor_decisions();
     test_royalroad_host_matching();
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
-    puts("WebReader Royal Road host and bounded text tests passed.");
+    puts("WebReader Royal Road host, persistent monitoring and bounded text tests passed.");
     return 0;
 }
