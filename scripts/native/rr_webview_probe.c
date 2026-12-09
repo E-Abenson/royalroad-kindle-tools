@@ -1,9 +1,10 @@
 /*
- * Royal Road Kindle Tools — passive KPP WebView inventory.
+ * Royal Road Kindle Tools — bounded, read-only Royal Road WebReader probe.
  *
- * This module deliberately does NOT read a URL, title, cookie, DOM node or page
- * text. It only enumerates GTK widget types on the GTK main loop and checks
- * whether selected WebKit symbols are exported in the process.
+ * This module runs in WebReader only. It checks the URI internally to select
+ * only a visible royalroad.com WebView, but never logs the URI. It reads the
+ * body text and records no more than 768 UTF-8 bytes after a bounded wait.
+ * It does not access cookies, execute JavaScript, or modify the DOM.
  *
  * The only imported symbol is dlsym(), supplied by KPP's already-loaded
  * dynamic-loader runtime. Every GTK/WebKit function is resolved dynamically.
@@ -247,7 +248,8 @@ static void rr_log_symbols_and_scan(const char *result) {
     rr_number(message, &used, sizeof(message), rr_widget_count);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
-    rr_text(message, &used, sizeof(message), " passes=1");
+    rr_text(message, &used, sizeof(message), " passes=");
+    rr_number(message, &used, sizeof(message), rr_probe_passes);
     rr_text(message, &used, sizeof(message), " truncated=");
     rr_text(message, &used, sizeof(message), rr_truncated ? "yes" : "no");
     rr_text(message, &used, sizeof(message), " child_traversal=");
@@ -338,10 +340,10 @@ static int rr_is_royalroad_uri(const char *uri) {
     if (rr_starts_with(host, "www.")) host += 4;
     for (i = 0; i < 13u; ++i) {
         static const char expected[] = "royalroad.com";
-        if (host[i] != expected[i]) return 0;
+        if (!host[i] || host[i] != expected[i]) return 0;
     }
     return host[13] == '\0' || host[13] == '/' ||
-           host[13] == '?' || host[13] == '#';
+           host[13] == '?' || host[13] == '#' || host[13] == ':';
 }
 
 static void rr_consider_webview(void *widget) {
