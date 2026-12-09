@@ -3,7 +3,7 @@
  *
  * This module runs in WebReader only. It checks the URI internally to select
  * only a visible royalroad.com WebView, but never logs the URI. It reads the
- * body text and records no more than 768 UTF-8 bytes after a bounded wait.
+ * body text and records no more than 768 UTF-8 bytes after a low-frequency wait.
  * It does not access cookies, execute JavaScript, or modify the DOM.
  *
  * The only imported symbol is dlsym(), supplied by KPP's already-loaded
@@ -36,7 +36,7 @@ extern void *dlsym(void *handle, const char *symbol);
 #define RR_MAX_WIDGETS 2048u
 
 #define RR_PROBE_INTERVAL_MS 2500u
-#define RR_MAX_PROBE_PASSES 24u
+#define RR_WAIT_NOTICE_INTERVAL_PASSES 24u
 #define RR_TEXT_SAMPLE_MAX 768u
 #define RR_MIN_BODY_BYTES 96u
 
@@ -237,7 +237,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -436,7 +436,7 @@ static void rr_log_page_sample(unsigned long body_bytes,
     char message[1280];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 page-text result=found process=webreader host=royalroad.com");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 page-text result=found process=webreader host=royalroad.com");
     rr_text(message, &used, sizeof(message), " visible_rr_views=");
     rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
     rr_text(message, &used, sizeof(message), " selected_area=");
@@ -456,7 +456,7 @@ static void rr_log_page_not_ready(const char *reason) {
     char message[512];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v4 page-text result=not-ready process=webreader reason=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 page-text result=not-ready process=webreader reason=");
     rr_text(message, &used, sizeof(message), reason);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
@@ -465,6 +465,17 @@ static void rr_log_page_not_ready(const char *reason) {
     rr_text(message, &used, sizeof(message), " passes=");
     rr_number(message, &used, sizeof(message), rr_probe_passes);
     rr_api->log(rr_context, RR_LOG_INFO, message);
+}
+
+static int rr_should_continue_probe(int sample_found, int required_apis_available) {
+    return (!sample_found && required_apis_available) ? 1 : 0;
+}
+
+static int rr_should_log_wait_notice(unsigned int passes) {
+    static unsigned int next_notice_pass = RR_WAIT_NOTICE_INTERVAL_PASSES;
+    if (passes < next_notice_pass) return 0;
+    next_notice_pass += 120u;
+    return 1;
 }
 
 static void rr_scan_widget(void *widget, unsigned int depth);
@@ -567,7 +578,7 @@ static void rr_resolve_scan_apis(void) {
     rr_timeout_add = (rr_timeout_add_fn)dlsym(RR_RTLD_DEFAULT, "g_timeout_add");
 }
 
-/* One Royal Road-only text sample with a strict 60-second retry bound. */
+/* Poll while WebReader remains alive; report waiting state every five minutes. */
 static int rr_probe_tick(void *unused) {
     struct rr_glist *windows;
     struct rr_glist *item;
@@ -617,24 +628,37 @@ static int rr_probe_tick(void *unused) {
         }
     }
 
-    if (rr_probe_passes < RR_MAX_PROBE_PASSES) return 1;
+    if (rr_probe_passes < RR_WAIT_NOTICE_INTERVAL_PASSES) return 1;
 
     if (!rr_widget_get_visible || !rr_widget_get_mapped ||
         !rr_widget_get_allocation || !rr_webview_get_uri) {
-        rr_log_symbols_and_scan("visibility-or-uri-api-unavailable");
-        rr_log_page_not_ready("required-gtk-or-uri-api-missing");
-    } else if (!rr_webview_get_document || !rr_document_get_body ||
-               !rr_dom_node_get_text || !rr_g_free) {
-        rr_log_symbols_and_scan("dom-api-unavailable");
-        rr_log_page_not_ready("required-dom-api-missing");
-    } else if (!rr_visible_royalroad_views) {
-        rr_log_symbols_and_scan("royalroad-view-not-visible");
-        rr_log_page_not_ready("no-visible-royalroad-webview");
-    } else {
-        rr_log_symbols_and_scan("royalroad-body-not-ready");
-        rr_log_page_not_ready("body-text-empty-or-too-short");
+        if (rr_should_log_wait_notice(rr_probe_passes)) {
+            rr_log_symbols_and_scan("visibility-or-uri-api-unavailable");
+            rr_log_page_not_ready("required-gtk-or-uri-api-missing");
+        }
+        return rr_should_continue_probe(0, 0);
     }
-    return 0;
+    if (!rr_webview_get_document || !rr_document_get_body ||
+        !rr_dom_node_get_text || !rr_g_free) {
+        if (rr_should_log_wait_notice(rr_probe_passes)) {
+            rr_log_symbols_and_scan("dom-api-unavailable");
+            rr_log_page_not_ready("required-dom-api-missing");
+        }
+        return rr_should_continue_probe(0, 0);
+    }
+
+    if (rr_should_log_wait_notice(rr_probe_passes)) {
+        if (!rr_visible_royalroad_views) {
+            rr_log_symbols_and_scan("royalroad-view-not-visible");
+            rr_log_page_not_ready("no-visible-royalroad-webview");
+        } else {
+            rr_log_symbols_and_scan("royalroad-body-not-ready");
+            rr_log_page_not_ready("body-text-empty-or-too-short");
+        }
+    }
+
+    /* Keep watching after the first minute: WebReader often stays alive at Home. */
+    return rr_should_continue_probe(0, 1);
 }
 
 static int rr_start_probe(void *unused) {
@@ -642,7 +666,7 @@ static int rr_start_probe(void *unused) {
 
     if (!rr_context->process || !rr_equal(rr_context->process, "webreader")) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v4 skipped: WebReader process only");
+                    "RRWVPROBE v5 skipped: WebReader process only");
         return 0;
     }
 
@@ -656,14 +680,14 @@ static int rr_start_probe(void *unused) {
     }
     if (!rr_timeout_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v4 notice: timeout API missing; using one immediate page-text pass");
+                    "RRWVPROBE v5 notice: timeout API missing; using one immediate page-text pass");
         rr_probe_tick((void *)0);
         return 0;
     }
 
     rr_probe_passes = 0u;
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v4 initialised in WebReader; waiting up to 60 seconds for a visible Royal Road page and bounded body-text sample");
+                "RRWVPROBE v5 initialised in WebReader; monitoring for a visible Royal Road page until a bounded body-text sample is captured");
     rr_timeout_add(RR_PROBE_INTERVAL_MS, rr_probe_tick, (void *)0);
     return 0;
 }
@@ -682,7 +706,7 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
 
     if (!context->process || !rr_equal(context->process, "webreader")) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v4 skipped: unsupported process context");
+                    "RRWVPROBE v5 skipped: unsupported process context");
         return 0;
     }
 
@@ -690,12 +714,12 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v4 result=glib-idle-unavailable");
+                    "RRWVPROBE v5 result=glib-idle-unavailable");
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v4 initialised; WebReader Royal Road page-text sample scheduled");
+                "RRWVPROBE v5 initialised; persistent WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }

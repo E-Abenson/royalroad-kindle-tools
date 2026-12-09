@@ -27,12 +27,12 @@ install_scriptlet() {
     return 0
   fi
   if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
-     grep -Fqx 'installed_version=1.0.3-r1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
+     grep -Fqx 'installed_version=1.0.4-r1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      grep -Fqx 'safe_reload_patch=r32-c8bfe6c-fbe4cb49' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      [ -s "$DROPBOX_ROOT/kppmods/kppmod-safe-reload" ] &&
      [ -s "$DROPBOX_ROOT/kppmods/kppmod-safe-reload.sha256" ] &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ] &&
-     grep -Fq '"version": "1.0.3-r1"' "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" &&
+     grep -Fq '"version": "1.0.4-r1"' "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ] &&
      grep -Fqx "native_target=webreader" "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null; then
     rm -f "$DEST"
