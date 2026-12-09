@@ -667,13 +667,13 @@ jobs:
           esac
 
           git clone --filter=blob:none --no-checkout https://github.com/katadelos/kppmods.git "$SOURCE"
-          git -C "$SOURCE" fetch --depth=1 origin "$BASE_COMMIT"
+          git -C "$SOURCE" fetch origin "$BASE_COMMIT"
           git -C "$SOURCE" checkout --detach FETCH_HEAD
           git -C "$SOURCE" config user.name "Royal Road Kindle Tools CI"
           git -C "$SOURCE" config user.email "actions@users.noreply.github.com"
-          git -C "$SOURCE" fetch --depth=1 origin "$SAFE_STOP_COMMIT"
+          git -C "$SOURCE" fetch origin "$SAFE_STOP_COMMIT"
           git -C "$SOURCE" cherry-pick "$SAFE_STOP_COMMIT"
-          git -C "$SOURCE" fetch --depth=1 origin "$SAFE_ACTIVATION_COMMIT"
+          git -C "$SOURCE" fetch origin "$SAFE_ACTIVATION_COMMIT"
           git -C "$SOURCE" cherry-pick "$SAFE_ACTIVATION_COMMIT"
 
           # Verify these are the only source changes: the two upstream,
