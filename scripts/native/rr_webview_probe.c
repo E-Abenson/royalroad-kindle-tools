@@ -320,16 +320,6 @@ static void rr_log_symbols_and_scan(const char *result) {
 }
 
 
-static int rr_starts_with(const char *value, const char *prefix) {
-    unsigned int i = 0;
-    if (!value || !prefix) return 0;
-    while (prefix[i]) {
-        if (value[i] != prefix[i]) return 0;
-        ++i;
-    }
-    return 1;
-}
-
 static int rr_starts_with_ci(const char *value, const char *prefix) {
     unsigned int i = 0;
     if (!value || !prefix) return 0;
@@ -705,7 +695,7 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v4 initialised; one passive GTK/WebKit snapshot scheduled");
+                "RRWVPROBE v4 initialised; WebReader Royal Road page-text sample scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
