@@ -417,7 +417,7 @@ jobs:
           grep -Fq 'native_target=webreader' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           ! grep -Fq 'kppmainapp' kppmods/royalroad-webview-probe/manifest.json
           grep -Fq 'gtk_widget_get_mapped' scripts/native/rr_webview_probe.c
-          grep -Fq 'RRWVPROBE v4 page-text result=found' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v5 page-text result=found' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_dom_(node_set_text_content|document_set_cookie)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           test -s scripts/native/kpp_x11_active_window.c
