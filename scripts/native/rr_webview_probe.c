@@ -756,11 +756,14 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
         return 0;
     }
 
+    rr_spawn_command_line_async = (rr_spawn_command_line_async_fn)dlsym(
+        RR_RTLD_DEFAULT, "g_spawn_command_line_async");
     idle_add = (rr_idle_add_fn)dlsym(RR_RTLD_DEFAULT, "g_idle_add");
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
                     "RRWVPROBE v6 result=glib-idle-unavailable");
+        rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
