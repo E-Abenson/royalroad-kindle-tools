@@ -20,7 +20,7 @@ case "$#" in
     ;;
 esac
 STAMP="$(date '+%Y%m%d-%H%M%S')"
-REPORT="$HELPER_DIR/KPP-WebKit-Process-Check-$STAMP-$.txt"
+REPORT="$HELPER_DIR/KPP-WebKit-Process-Check-$STAMP.txt"
 TEMP="$REPORT.tmp"
 umask 077
 
@@ -279,7 +279,7 @@ show_progress
 echo "Saved raw runtime snapshot: $REPORT"
 echo "Candidate processes: $CANDIDATE_COUNT; WebKit/JS-engine mapped: $WEBKIT_COUNT"
 
-REMOTE_NAME="KPP-Consolidated-Runtime-Diagnostic-$STAMP-$.txt"
+REMOTE_NAME="KPP-Consolidated-Runtime-Diagnostic-$STAMP.txt"
 if [ -x "$DROPBOX_HELPER" ]; then
   if "$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"; then
     echo "Dropbox upload: SUCCESS ($REMOTE_NAME)"
