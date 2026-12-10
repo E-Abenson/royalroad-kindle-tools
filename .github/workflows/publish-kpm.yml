@@ -413,6 +413,10 @@ jobs:
           grep -Fq 'candidate_types=' scripts/native/rr_webview_probe.c
           grep -Fq 'webkit_web_view_get_dom_document' scripts/native/rr_webview_probe.c
           grep -Fq 'webkit_dom_node_get_text_content' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_dom_document_get_elements_by_class_name' scripts/native/rr_webview_probe.c
+          grep -Fq '"chapter-content"' scripts/native/rr_webview_probe.c
+          grep -Fq 'execute_script_return_str_call=' scripts/native/rr_webview_probe.c
+          grep -Fq 'not-called-unknown-abi' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_TEXT_SAMPLE_MAX 768u' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_is_royalroad_uri' scripts/native/rr_webview_probe.c
           grep -Fq 'host=royalroad.com' scripts/native/rr_webview_probe.c
