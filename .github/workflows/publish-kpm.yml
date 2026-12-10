@@ -871,7 +871,7 @@ jobs:
       - name: Publish versioned KPM release
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true)
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -883,7 +883,7 @@ jobs:
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true)
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
