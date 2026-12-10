@@ -85,6 +85,6 @@ int main(void) {
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
-    puts("WebReader Royal Road host, persistent monitoring, auto-upload triggers and bounded text tests passed.");
+    puts("WebReader Royal Road host, persistent monitoring, automatic upload triggers and bounded text tests passed.");
     return 0;
 }

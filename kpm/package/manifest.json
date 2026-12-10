@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a bounded Royal Road page-body text sample from the visible WebReader WebView, and managed KOReader maintenance. The page probe checks the RoyalRoad host internally, caps the uploaded text sample at 768 bytes, and does not log URLs, access cookies, or execute JavaScript.",
+  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a bounded Royal Road chapter-content DOM sample (with body fallback) from the visible WebReader WebView, and managed KOReader maintenance. The page probe checks the RoyalRoad host internally, caps the uploaded text sample at 768 bytes, and does not log URLs, access cookies, or execute JavaScript; reports legacy JavaScript-return API availability without invoking an unverified ABI.",
   "version": [
     1,
     1,
