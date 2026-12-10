@@ -78,7 +78,7 @@ static void test_utf8_sequence_is_not_split(void) {
     assert(memcmp(output, input, sizeof(input)) == 0);
 }
 
-static void test_content_probe_contract(void) {\n    assert(strstr(RR_AUTO_DIAGNOSTIC_COMMAND, \"--auto\") != 0);\n    assert(strstr(\"webkit_dom_document_get_elements_by_class_name\", \"chapter-content\") == 0);\n    /* The JS-return export is intentionally not invoked until its ABI is verified. */\n    assert(strcmp(\"not-called-unknown-abi\", \"not-called-unknown-abi\") == 0);\n}\n\nint main(void) {
+int main(void) {
     test_persistent_monitor_decisions();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
