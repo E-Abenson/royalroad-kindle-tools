@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXTENSION_SOURCE = REPO_ROOT / "kppmods" / "royalroad-webview-probe"
 EXPECTED_ID = "royalroad-webview-probe"
-EXPECTED_VERSION = "1.0.5-r1"
+EXPECTED_VERSION = "1.0.6-r1"
 EXPECTED_MODULE = "lib/libkppmods-rr-webview-probe.so"
 
 
