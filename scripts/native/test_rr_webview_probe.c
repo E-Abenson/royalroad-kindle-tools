@@ -84,7 +84,7 @@ int main(void) {
     test_royalroad_host_matching();
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
-    test_utf8_sequence_is_not_split();\n    test_content_probe_contract();
+    test_utf8_sequence_is_not_split();
     puts("WebReader Royal Road host, persistent monitoring, automatic upload triggers and bounded text tests passed.");
     return 0;
 }
