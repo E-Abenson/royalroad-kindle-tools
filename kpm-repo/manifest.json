@@ -10,11 +10,11 @@
       "description": "KPM Update All, one-pass raw KPP/WebKit process snapshots, a persistent WebReader Royal Road page-text monitor, private Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.197/royalroad-kindle-tools_1.1.197_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.198/royalroad-kindle-tools_1.1.198_kindlehf.kpkg",
           "version": [
             1,
             1,
-            197
+            198
           ],
           "dependencies": [],
           "supported_platforms": [
