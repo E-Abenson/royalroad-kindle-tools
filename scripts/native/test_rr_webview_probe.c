@@ -22,6 +22,19 @@ static void test_persistent_monitor_decisions(void) {
     assert(rr_should_log_wait_notice(264u) == 1);
 }
 
+static void test_auto_upload_one_shot_guards(void) {
+    unsigned int wait_started = 0u;
+    unsigned int success_started = 0u;
+    assert(rr_claim_auto_upload(&wait_started) == 1);
+    assert(wait_started == 1u);
+    assert(rr_claim_auto_upload(&wait_started) == 0);
+    assert(rr_claim_auto_upload(&success_started) == 1);
+    assert(success_started == 1u);
+    assert(rr_claim_auto_upload(&success_started) == 0);
+    assert(strcmp(RR_AUTO_DIAGNOSTIC_COMMAND,
+                  "/bin/sh /mnt/us/documents/KPP-WebKit-Process-Check.sh --auto") == 0);
+}
+
 static void test_royalroad_host_matching(void) {
     assert(rr_is_royalroad_uri("https://www.royalroad.com/fiction/123"));
     assert(rr_is_royalroad_uri("https://royalroad.com/fiction/123"));
@@ -67,10 +80,11 @@ static void test_utf8_sequence_is_not_split(void) {
 
 int main(void) {
     test_persistent_monitor_decisions();
+    test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
-    puts("WebReader Royal Road host, persistent monitoring and bounded text tests passed.");
+    puts("WebReader Royal Road host, persistent monitoring, auto-upload triggers and bounded text tests passed.");
     return 0;
 }

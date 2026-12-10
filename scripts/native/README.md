@@ -12,12 +12,15 @@ is never written to the report.
 
 When a matching view has a body, the extension reads the body's text content,
 normalizes whitespace, and records at most 768 UTF-8 bytes in the native status
-log, then stops monitoring. The sample is included in the next KPP WebKit
-diagnostic upload. It does not log the URL, inspect cookies, read form values,
+log, then stops monitoring. The probe starts the existing KPP diagnostic collector
+in the background, which uploads the report automatically to the configured
+Dropbox folder. If no sample is ready after the first minute, it uploads one
+waiting-state report; a later successful capture triggers a second report. It does not log the URL, inspect cookies, read form values,
 execute JavaScript, or modify the DOM. If no Royal Road page is visible, it
 keeps waiting and records a brief waiting status after the first minute and
 then every five minutes. It stops only if a required GTK/WebKit API is
-unavailable or after a successful sample.
+unavailable or after a successful sample. The automatic collector runs quietly
+in the background and does not repaint the Kindle screen.
 
 This is a diagnostic sample, not yet the complete chapter extractor. A Kindle
 run is still required to confirm that the sample contains the chapter body
@@ -56,8 +59,11 @@ top-level X11 client identities from `_NET_CLIENT_LIST`, falling back to direct
 root-window children. It also reads the active-window/focus identity. Only
 window IDs, PIDs, and WM_CLASS are recorded; titles are never requested.
 
-Collection is a single pass. The report is saved locally first, then uploaded
-once through the already-configured private Dropbox helper. The Kindle does not
+Collection is a single pass. The report is saved in the private helper folder,
+then uploaded through the already-configured private Dropbox helper. WebReader
+starts this collector automatically after the first waiting status and again
+when a page-text sample is successfully captured; no manual collector launch is
+needed. The Kindle does not
 perform ELF inspection, disassembly, hashing, Python analysis, or network
 discovery. Interpretation is done off-device.
 

@@ -4,20 +4,43 @@
 # No page data, memory, command lines, environments, or browser databases are read.
 
 DOCS="/mnt/us/documents"
-REPORT="$DOCS/KPP-WebKit-Process-Check.txt"
+HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"
 DROPBOX_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
 NATIVE_X11_HELPER="/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
-TEMP="$REPORT.tmp.$$"
+AUTO_MODE=0
+case "$#" in
+  0) ;;
+  1)
+    [ "$1" = "--auto" ] || { echo "Unsupported argument." >&2; exit 2; }
+    AUTO_MODE=1
+    ;;
+  *)
+    echo "Unsupported arguments." >&2
+    exit 2
+    ;;
+esac
+STAMP="$(date '+%Y%m%d-%H%M%S')"
+REPORT="$HELPER_DIR/KPP-WebKit-Process-Check-$STAMP.txt"
+TEMP="$REPORT.tmp"
 umask 077
 
-mkdir -p "$DOCS" || {
-  echo "ERROR: Cannot access Documents."
+[ ! -L "/mnt/us/.royalroadtools" ] && [ ! -L "$HELPER_DIR" ] || {
+  echo "ERROR: Refusing to write through a symbolic-link Dropbox helper directory."
   exit 1
 }
+mkdir -p "$HELPER_DIR" || {
+  echo "ERROR: Cannot access the private diagnostic folder."
+  exit 1
+}
+chmod 700 "$HELPER_DIR" 2>/dev/null || true
 : > "$TEMP" || {
-  echo "ERROR: Cannot create the report in Documents."
+  echo "ERROR: Cannot create the private diagnostic report."
   exit 1
 }
+if [ "$AUTO_MODE" -eq 1 ]; then
+  # Let KPP Mods flush the just-recorded native status line before collection.
+  sleep 1
+fi
 trap 'rm -f "$TEMP"' EXIT HUP INT TERM
 
 say() {
@@ -25,6 +48,7 @@ say() {
 }
 
 show_progress() {
+  [ "$AUTO_MODE" -eq 0 ] || return 0
   if command -v eips >/dev/null 2>&1; then
     eips 1 1 "KPP RAW SNAPSHOT" >/dev/null 2>&1 || true
     eips 1 3 "One read-only data pass" >/dev/null 2>&1 || true
@@ -255,7 +279,7 @@ show_progress
 echo "Saved raw runtime snapshot: $REPORT"
 echo "Candidate processes: $CANDIDATE_COUNT; WebKit/JS-engine mapped: $WEBKIT_COUNT"
 
-REMOTE_NAME="KPP-Consolidated-Runtime-Diagnostic-$(date '+%Y%m%d-%H%M%S').txt"
+REMOTE_NAME="KPP-Consolidated-Runtime-Diagnostic-$STAMP.txt"
 if [ -x "$DROPBOX_HELPER" ]; then
   if "$DROPBOX_HELPER" "$REPORT" "$REMOTE_NAME"; then
     echo "Dropbox upload: SUCCESS ($REMOTE_NAME)"

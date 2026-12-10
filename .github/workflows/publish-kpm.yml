@@ -380,8 +380,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.4-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.4-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.5-r1' kpm/package/install.sh
+          grep -Fq '"version": "1.0.5-r1"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'kppmods-start' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
@@ -398,10 +398,13 @@ jobs:
           test -s scripts/native/rr_webview_probe.exports
           test -s scripts/native/build_rr_webview_probe_payload.py
           test ! -e scripts/native/build_rr_webview_probe_ipk.py
-          grep -Fq 'RRWVPROBE v5' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v6' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_WAIT_NOTICE_INTERVAL_PASSES 24u' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_continue_probe' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_log_wait_notice' scripts/native/rr_webview_probe.c
+          grep -Fq 'g_spawn_command_line_async' scripts/native/rr_webview_probe.c
+          grep -Fq 'RR_AUTO_DIAGNOSTIC_COMMAND' scripts/native/rr_webview_probe.c
+          grep -Fq -- '--auto' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'persistent WebReader Royal Road page-text monitor' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_PROBE_INTERVAL_MS 2500u' scripts/native/rr_webview_probe.c
           grep -Fq 'WebReader process only' scripts/native/rr_webview_probe.c
@@ -417,7 +420,7 @@ jobs:
           grep -Fq 'native_target=webreader' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           ! grep -Fq 'kppmainapp' kppmods/royalroad-webview-probe/manifest.json
           grep -Fq 'gtk_widget_get_mapped' scripts/native/rr_webview_probe.c
-          grep -Fq 'RRWVPROBE v5 page-text result=found' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v6 page-text result=found' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_dom_(node_set_text_content|document_set_cookie)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           test -s scripts/native/kpp_x11_active_window.c
@@ -653,7 +656,7 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.4-r1"
+              assert manifest["version"] == "1.0.5-r1"
               assert {module["process"] for module in manifest["modules"]} == {"webreader"}
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
@@ -876,7 +879,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a WebReader-only Royal Road page-text monitor that continues while the browser process remains alive until a bounded sample is captured. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a WebReader-only Royal Road page-text monitor that automatically uploads an initial wait-state report and a later sample report without user interaction. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.

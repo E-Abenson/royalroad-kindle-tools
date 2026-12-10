@@ -7,7 +7,7 @@
  * It does not access cookies, execute JavaScript, or modify the DOM.
  *
  * The only imported symbol is dlsym(), supplied by KPP's already-loaded
- * dynamic-loader runtime. Every GTK/WebKit function is resolved dynamically.
+ * dynamic-loader runtime. GTK/WebKit/GLib functions are resolved dynamically.
  */
 typedef unsigned int rr_u32;
 typedef unsigned long rr_gtype;
@@ -66,6 +66,13 @@ typedef void *(*rr_document_body_fn)(void *);
 typedef char *(*rr_dom_text_content_fn)(void *);
 typedef void (*rr_free_fn)(void *);
 typedef unsigned int (*rr_timeout_add_fn)(unsigned int, int (*)(void *), void *);
+typedef int (*rr_spawn_command_line_async_fn)(const char *, void **);
+
+#define RR_AUTO_DIAGNOSTIC_COMMAND "/bin/sh /mnt/us/documents/KPP-WebKit-Process-Check.sh --auto"
+
+static rr_spawn_command_line_async_fn rr_spawn_command_line_async;
+static unsigned int rr_wait_upload_started;
+static unsigned int rr_success_upload_started;
 
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
@@ -237,7 +244,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v6 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -436,7 +443,7 @@ static void rr_log_page_sample(unsigned long body_bytes,
     char message[1280];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 page-text result=found process=webreader host=royalroad.com");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v6 page-text result=found process=webreader host=royalroad.com");
     rr_text(message, &used, sizeof(message), " visible_rr_views=");
     rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
     rr_text(message, &used, sizeof(message), " selected_area=");
@@ -456,7 +463,7 @@ static void rr_log_page_not_ready(const char *reason) {
     char message[512];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v5 page-text result=not-ready process=webreader reason=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v6 page-text result=not-ready process=webreader reason=");
     rr_text(message, &used, sizeof(message), reason);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
@@ -476,6 +483,36 @@ static int rr_should_log_wait_notice(unsigned int passes) {
     if (passes < next_notice_pass) return 0;
     next_notice_pass += 120u;
     return 1;
+}
+
+static int rr_claim_auto_upload(unsigned int *started) {
+    if (!started || *started) return 0;
+    *started = 1u;
+    return 1;
+}
+
+/* Start the existing read-only collector without blocking WebReader's GTK loop.
+ * One initial waiting report is useful if capture has not happened after a
+ * minute; a later successful sample gets its own report containing page text.
+ */
+static void rr_start_auto_diagnostic_upload(int sample_found) {
+    unsigned int *started = sample_found
+        ? &rr_success_upload_started : &rr_wait_upload_started;
+    if (!rr_claim_auto_upload(started)) return;
+    if (!rr_spawn_command_line_async) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v6 auto-upload unavailable: GLib spawn API missing");
+        return;
+    }
+    if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    sample_found
+                    ? "RRWVPROBE v6 auto-upload scheduled: page-text sample captured"
+                    : "RRWVPROBE v6 auto-upload scheduled: initial wait-state report");
+    } else {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v6 auto-upload failed to start; manual collector remains available");
+    }
 }
 
 static void rr_scan_widget(void *widget, unsigned int depth);
@@ -576,6 +613,8 @@ static void rr_resolve_scan_apis(void) {
         RR_RTLD_DEFAULT, "webkit_dom_node_get_text_content");
     rr_g_free = (rr_free_fn)dlsym(RR_RTLD_DEFAULT, "g_free");
     rr_timeout_add = (rr_timeout_add_fn)dlsym(RR_RTLD_DEFAULT, "g_timeout_add");
+    rr_spawn_command_line_async = (rr_spawn_command_line_async_fn)dlsym(
+        RR_RTLD_DEFAULT, "g_spawn_command_line_async");
 }
 
 /* Poll while WebReader remains alive; report waiting state every five minutes. */
@@ -624,6 +663,7 @@ static int rr_probe_tick(void *unused) {
         if (sample_bytes >= RR_MIN_BODY_BYTES) {
             rr_log_symbols_and_scan("found");
             rr_log_page_sample(body_bytes, sample, sample_bytes);
+            rr_start_auto_diagnostic_upload(1);
             return 0;
         }
     }
@@ -635,6 +675,7 @@ static int rr_probe_tick(void *unused) {
         if (rr_should_log_wait_notice(rr_probe_passes)) {
             rr_log_symbols_and_scan("visibility-or-uri-api-unavailable");
             rr_log_page_not_ready("required-gtk-or-uri-api-missing");
+            rr_start_auto_diagnostic_upload(0);
         }
         return rr_should_continue_probe(0, 0);
     }
@@ -643,6 +684,7 @@ static int rr_probe_tick(void *unused) {
         if (rr_should_log_wait_notice(rr_probe_passes)) {
             rr_log_symbols_and_scan("dom-api-unavailable");
             rr_log_page_not_ready("required-dom-api-missing");
+            rr_start_auto_diagnostic_upload(0);
         }
         return rr_should_continue_probe(0, 0);
     }
@@ -655,6 +697,7 @@ static int rr_probe_tick(void *unused) {
             rr_log_symbols_and_scan("royalroad-body-not-ready");
             rr_log_page_not_ready("body-text-empty-or-too-short");
         }
+        rr_start_auto_diagnostic_upload(0);
     }
 
     /* Keep watching after the first minute: WebReader often stays alive at Home. */
@@ -666,7 +709,7 @@ static int rr_start_probe(void *unused) {
 
     if (!rr_context->process || !rr_equal(rr_context->process, "webreader")) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v5 skipped: WebReader process only");
+                    "RRWVPROBE v6 skipped: WebReader process only");
         return 0;
     }
 
@@ -676,18 +719,21 @@ static int rr_start_probe(void *unused) {
         !rr_list_free || !rr_container_type || !rr_is_a || !rr_type_name) {
         rr_log_symbols_and_scan("gtk-api-unavailable");
         rr_log_page_not_ready("gtk-widget-tree-api-missing");
+        rr_start_auto_diagnostic_upload(0);
         return 0;
     }
     if (!rr_timeout_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v5 notice: timeout API missing; using one immediate page-text pass");
+                    "RRWVPROBE v6 notice: timeout API missing; using one immediate page-text pass");
         rr_probe_tick((void *)0);
+        if (!rr_success_upload_started && !rr_wait_upload_started)
+            rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
     rr_probe_passes = 0u;
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v5 initialised in WebReader; monitoring for a visible Royal Road page until a bounded body-text sample is captured");
+                "RRWVPROBE v6 initialised in WebReader; monitoring for a visible Royal Road page until a bounded body-text sample is captured");
     rr_timeout_add(RR_PROBE_INTERVAL_MS, rr_probe_tick, (void *)0);
     return 0;
 }
@@ -706,20 +752,23 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
 
     if (!context->process || !rr_equal(context->process, "webreader")) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v5 skipped: unsupported process context");
+                    "RRWVPROBE v6 skipped: unsupported process context");
         return 0;
     }
 
+    rr_spawn_command_line_async = (rr_spawn_command_line_async_fn)dlsym(
+        RR_RTLD_DEFAULT, "g_spawn_command_line_async");
     idle_add = (rr_idle_add_fn)dlsym(RR_RTLD_DEFAULT, "g_idle_add");
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v5 result=glib-idle-unavailable");
+                    "RRWVPROBE v6 result=glib-idle-unavailable");
+        rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v5 initialised; persistent WebReader Royal Road page-text monitor scheduled");
+                "RRWVPROBE v6 initialised; persistent WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
