@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "id": "royalroad-webview-probe",
-  "version": "1.0.5-r1",
-  "title": "Royal Road Page Text Snapshot",
-  "description": "Read-only sample of up to 768 bytes of visible Royal Road page body text from WebReader only. Monitors every 2.5 seconds while WebReader remains alive. Automatically uploads one waiting-state report after the first minute if capture has not succeeded, then uploads a second report when a bounded sample is captured. Matches the RoyalRoad host internally, does not log the page URL, execute JavaScript, or access cookies.",
+  "version": "1.0.6-r1",
+  "title": "Royal Road Chapter Content Diagnostic",
+  "description": "Read-only WebReader diagnostic. Prefers a bounded sample from the .chapter-content DOM element, falls back to body text, reports DOM selector API availability, and reports whether the legacy JavaScript-return symbol is exported without calling it (its ABI is not verified). Automatically uploads a waiting-state report and a later sample report through the private Dropbox helper.",
   "modules": [
     {
       "id": "webview-probe-webreader",
