@@ -2,9 +2,10 @@
  * Royal Road Kindle Tools — bounded, read-only Royal Road WebReader probe.
  *
  * This module runs in WebReader only. It checks the URI internally to select
- * only a visible royalroad.com WebView, but never logs the URI. It reads the
- * body text and records no more than 768 UTF-8 bytes after a low-frequency wait.
- * It does not access cookies, execute JavaScript, or modify the DOM.
+ * only a visible royalroad.com WebView, but never logs the URI. It first looks
+ * for Royal Road's chapter-content element, falls back to body text, and records
+ * no more than 768 UTF-8 bytes. It never accesses cookies, executes JavaScript,
+ * or modifies the DOM.
  *
  * The only imported symbol is dlsym(), supplied by KPP's already-loaded
  * dynamic-loader runtime. GTK/WebKit/GLib functions are resolved dynamically.
@@ -64,6 +65,10 @@ typedef const char *(*rr_webview_uri_fn)(void *);
 typedef void *(*rr_webview_document_fn)(void *);
 typedef void *(*rr_document_body_fn)(void *);
 typedef char *(*rr_dom_text_content_fn)(void *);
+typedef void *(*rr_document_elements_by_class_fn)(void *, const char *);
+typedef unsigned long (*rr_collection_length_fn)(void *);
+typedef void *(*rr_collection_item_fn)(void *, unsigned long);
+typedef void (*rr_object_unref_fn)(void *);
 typedef void (*rr_free_fn)(void *);
 typedef unsigned int (*rr_timeout_add_fn)(unsigned int, int (*)(void *), void *);
 typedef int (*rr_spawn_command_line_async_fn)(const char *, void **);
@@ -94,6 +99,10 @@ static rr_webview_uri_fn rr_webview_get_uri;
 static rr_webview_document_fn rr_webview_get_document;
 static rr_document_body_fn rr_document_get_body;
 static rr_dom_text_content_fn rr_dom_node_get_text;
+static rr_document_elements_by_class_fn rr_document_get_elements_by_class;
+static rr_collection_length_fn rr_collection_get_length;
+static rr_collection_item_fn rr_collection_get_item;
+static rr_object_unref_fn rr_object_unref;
 static rr_free_fn rr_g_free;
 static rr_timeout_add_fn rr_timeout_add;
 
@@ -301,6 +310,20 @@ static void rr_log_symbols_and_scan(const char *result) {
     rr_text(message, &used, sizeof(message),
             dlsym(RR_RTLD_DEFAULT, "webkit_dom_node_get_text_content")
                 ? "present" : "missing");
+    rr_text(message, &used, sizeof(message), " dom_document_get_elements_by_class_name=");
+    rr_text(message, &used, sizeof(message),
+            dlsym(RR_RTLD_DEFAULT, "webkit_dom_document_get_elements_by_class_name")
+                ? "present" : "missing");
+    rr_text(message, &used, sizeof(message), " dom_collection_get_length=");
+    rr_text(message, &used, sizeof(message),
+            dlsym(RR_RTLD_DEFAULT, "webkit_dom_html_collection_get_length")
+                ? "present" : "missing");
+    rr_text(message, &used, sizeof(message), " dom_collection_item=");
+    rr_text(message, &used, sizeof(message),
+            dlsym(RR_RTLD_DEFAULT, "webkit_dom_html_collection_item")
+                ? "present" : "missing");
+    rr_text(message, &used, sizeof(message), " execute_script_return_str_call=");
+    rr_text(message, &used, sizeof(message), "not-called-unknown-abi");
     rr_text(message, &used, sizeof(message), " dom_element_get_inner_text=");
     rr_text(message, &used, sizeof(message),
             dlsym(RR_RTLD_DEFAULT, "webkit_dom_element_get_inner_text")
@@ -437,7 +460,9 @@ static unsigned long rr_bounded_string_length(const char *value) {
     return length;
 }
 
-static void rr_log_page_sample(unsigned long body_bytes,
+static void rr_log_page_sample(const char *source_kind,
+                               unsigned long source_bytes,
+                               unsigned long chapter_matches,
                                const char *sample,
                                unsigned int sample_bytes) {
     char message[1280];
@@ -450,8 +475,12 @@ static void rr_log_page_sample(unsigned long body_bytes,
     rr_number(message, &used, sizeof(message), rr_selected_area);
     rr_text(message, &used, sizeof(message), " passes=");
     rr_number(message, &used, sizeof(message), rr_probe_passes);
-    rr_text(message, &used, sizeof(message), " body_bytes=");
-    rr_number(message, &used, sizeof(message), body_bytes);
+    rr_text(message, &used, sizeof(message), " source=");
+    rr_text(message, &used, sizeof(message), source_kind);
+    rr_text(message, &used, sizeof(message), " source_bytes=");
+    rr_number(message, &used, sizeof(message), source_bytes);
+    rr_text(message, &used, sizeof(message), " chapter_content_matches=");
+    rr_number(message, &used, sizeof(message), chapter_matches);
     rr_text(message, &used, sizeof(message), " sample_bytes=");
     rr_number(message, &used, sizeof(message), sample_bytes);
     rr_text(message, &used, sizeof(message), " sample=");
@@ -611,6 +640,13 @@ static void rr_resolve_scan_apis(void) {
         RR_RTLD_DEFAULT, "webkit_dom_document_get_body");
     rr_dom_node_get_text = (rr_dom_text_content_fn)dlsym(
         RR_RTLD_DEFAULT, "webkit_dom_node_get_text_content");
+    rr_document_get_elements_by_class = (rr_document_elements_by_class_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_dom_document_get_elements_by_class_name");
+    rr_collection_get_length = (rr_collection_length_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_dom_html_collection_get_length");
+    rr_collection_get_item = (rr_collection_item_fn)dlsym(
+        RR_RTLD_DEFAULT, "webkit_dom_html_collection_item");
+    rr_object_unref = (rr_object_unref_fn)dlsym(RR_RTLD_DEFAULT, "g_object_unref");
     rr_g_free = (rr_free_fn)dlsym(RR_RTLD_DEFAULT, "g_free");
     rr_timeout_add = (rr_timeout_add_fn)dlsym(RR_RTLD_DEFAULT, "g_timeout_add");
     rr_spawn_command_line_async = (rr_spawn_command_line_async_fn)dlsym(
@@ -623,10 +659,14 @@ static int rr_probe_tick(void *unused) {
     struct rr_glist *item;
     void *document;
     void *body;
+    void *collection;
+    void *chapter_node;
     char *body_text;
     char sample[RR_TEXT_SAMPLE_MAX + 1u];
     unsigned long body_bytes;
+    unsigned long chapter_matches;
     unsigned int sample_bytes;
+    const char *sample_source;
     (void)unused;
 
     ++rr_probe_passes;
@@ -656,13 +696,35 @@ static int rr_probe_tick(void *unused) {
         rr_document_get_body && rr_dom_node_get_text && rr_g_free) {
         document = rr_webview_get_document(rr_selected_webview);
         body = document ? rr_document_get_body(document) : (void *)0;
-        body_text = body ? rr_dom_node_get_text(body) : (char *)0;
+        body_text = (char *)0;
+        body_bytes = 0ul;
+        chapter_matches = 0ul;
+        sample_source = "body-fallback";
+
+        /* Prefer the chapter element; keep the bounded body fallback if the
+         * Kindle's legacy WebKit does not export the collection APIs. */
+        if (document && rr_document_get_elements_by_class &&
+            rr_collection_get_length && rr_collection_get_item && rr_object_unref) {
+            collection = rr_document_get_elements_by_class(document, "chapter-content");
+            chapter_matches = collection ? rr_collection_get_length(collection) : 0ul;
+            if (chapter_matches > 0ul) {
+                chapter_node = rr_collection_get_item(collection, 0ul);
+                if (chapter_node) {
+                    body_text = rr_dom_node_get_text(chapter_node);
+                    sample_source = "chapter-content";
+                    rr_object_unref(chapter_node);
+                }
+            }
+            if (collection) rr_object_unref(collection);
+        }
+        if (!body_text && body) body_text = rr_dom_node_get_text(body);
         body_bytes = rr_bounded_string_length(body_text);
         sample_bytes = rr_copy_bounded_sample(sample, sizeof(sample), body_text);
         if (body_text) rr_g_free(body_text);
         if (sample_bytes >= RR_MIN_BODY_BYTES) {
             rr_log_symbols_and_scan("found");
-            rr_log_page_sample(body_bytes, sample, sample_bytes);
+            rr_log_page_sample(sample_source, body_bytes, chapter_matches,
+                               sample, sample_bytes);
             rr_start_auto_diagnostic_upload(1);
             return 0;
         }
