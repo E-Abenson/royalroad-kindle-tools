@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "id": "royalroad-webview-probe",
-  "version": "1.0.4-r1",
+  "version": "1.0.5-r1",
   "title": "Royal Road Page Text Snapshot",
-  "description": "Read-only sample of up to 768 bytes of visible Royal Road page body text from WebReader only. Monitors every 2.5 seconds while WebReader remains alive until a sample is captured or a required API is unavailable. Matches the RoyalRoad host internally, does not log the page URL, execute JavaScript, or access cookies.",
+  "description": "Read-only sample of up to 768 bytes of visible Royal Road page body text from WebReader only. Monitors every 2.5 seconds while WebReader remains alive. Automatically uploads one waiting-state report after the first minute if capture has not succeeded, then uploads a second report when a bounded sample is captured. Matches the RoyalRoad host internally, does not log the page URL, execute JavaScript, or access cookies.",
   "modules": [
     {
       "id": "webview-probe-webreader",
