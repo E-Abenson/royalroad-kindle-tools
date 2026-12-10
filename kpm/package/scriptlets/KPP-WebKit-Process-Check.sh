@@ -5,7 +5,7 @@
 
 DOCS="/mnt/us/documents"
 HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"
-DROPBOX_HELPER="$HELPER_DIR/dropbox-auto-upload.sh"
+DROPBOX_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
 NATIVE_X11_HELPER="/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
 AUTO_MODE=0
 case "$#" in
