@@ -4,16 +4,20 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 
 ## Kindle launchers
 
-- **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection. The WebReader probe now starts it automatically in the background and uploads reports to the configured Dropbox folder; manual launch is only a fallback.
+- **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection. The KPPMainApp/WebReader probe starts it automatically in the background and uploads reports to the configured Dropbox folder; manual launch is only a fallback.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 
-The current native probe can take a small, read-only sample of visible Royal Road page text from the Kindle's built-in browser. A complete chapter extractor is still under development.
+The current native probe can take a small, read-only sample of visible Royal Road page text from the Kindle's built-in browser, whether its live WebView is hosted in KPPMainApp or WebReader. A complete chapter extractor is still under development.
 
 ## Next native WebView step
 
 KPP Mods is now installed and responding on the Kindle. The latest uploaded runtime report confirms the `KPPMainApp` process itself maps GTK and the Kindle WebKit library. The project now includes an optional **Royal Road WebView Probe** KPP Mods extension. It is built off-device for ARM hard-float, bundled with the KPM package, and installed disabled by default. Its one-time installer records the extension ID as disabled, copies the payload directly into the KPP Mods SDK source store, refreshes the runtime cache, and verifies that `kppmod list` reports it as `enabled=false`. It deliberately does **not** run `kppmod reconcile` or restart KPP while installing a disabled extension: reconciliation can restart the Kindle browser/app manager and leave the display blank if KPP fails to re-register with LIPC. The installer keeps a visible two-line Kindle status with elapsed time and redraws it about every three seconds while the detached worker runs.
 
-The current WebReader-only probe uses `gtk_container_forall()` to find WebKit views, internally matches the visible page host against `royalroad.com`, and captures at most 768 bytes of body text. It does not log the page URL, inspect cookies, execute JavaScript, or modify the page. It keeps checking every 2.5 seconds for as long as the native browser process remains alive, because Kindle may keep that process running when you press Home and reopen the browser. It stops after a successful sample or if a required API is unavailable. After updating the KPM package, run **Install Royal Road WebView Probe** once to replace the native module while preserving its current enabled setting. Then just open a Royal Road chapter and leave it visible. The probe automatically starts the collector and uploads a waiting report after the first minute if capture has not succeeded, followed by another report when it captures page text. You do not need to press Home or run **KPP-WebKit-Process-Check** yourself.
+Probe **1.0.7-r1** targets both `KPPMainApp` and `webreader`. The December 13 reports showed that the active KPP window could belong to `KPPMainApp`, while the earlier probe was installed only in `webreader`; it therefore never examined the process hosting that active window. KPP Mods r32 supports native injection into both processes, so the same read-only module is now loaded in both and scans each process's GTK tree for a visible, mapped Royal Road WebKit view.
+
+The probe internally checks the view host against `royalroad.com`, prefers the `.chapter-content` DOM element, and falls back to body text. It records at most 768 UTF-8 bytes and does not log the page URL, inspect cookies, execute JavaScript, or modify the DOM. `KPPMainApp` owns the single initial waiting-state report to avoid duplicate reports; either process may trigger the later successful-sample report. Both use the existing private Dropbox uploader automatically.
+
+After KPM Update All installs the new package, run **Install Royal Road WebView Probe** once to replace the native module while preserving the current enabled setting. Then open a normally accessible Royal Road chapter in the Kindle browser and leave it displayed. You do not need to press Home or launch **KPP-WebKit-Process-Check** manually. This is still a diagnostic sample, not a complete chapter exporter; the next report must confirm which process sees the page and whether the captured text is useful.
 
 ## KPM package version compatibility
 
