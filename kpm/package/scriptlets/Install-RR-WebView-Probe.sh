@@ -24,7 +24,7 @@ STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$EXTENSION_PARENT/.royalroad-webview-probe.new.$$"
-BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"
+BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
 HEARTBEAT_PID=
 WORKER_MODE=0
@@ -336,7 +336,10 @@ mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension di
 [ ! -e "$EXTENSION_DIR" ] || [ -d "$EXTENSION_DIR" ] ||
   fail "The WebView probe destination exists but is not a directory."
 [ ! -e "$INSTALL_STAGE" ] || fail "A previous incomplete probe staging directory exists."
-[ ! -e "$BACKUP_DIR" ] || fail "A previous probe backup directory exists."
+case "$BACKUP_DIR" in
+  "$EXTENSION_PARENT"/*) fail "Refusing to place a rollback directory inside the KPP Mods extension scan path." ;;
+esac
+[ ! -e "$BACKUP_DIR" ] || fail "A previous private probe backup directory exists; refusing to overwrite it."
 
 mkdir "$INSTALL_STAGE" || fail "Could not create the atomic probe install staging directory."
 INSTALL_STAGE_CREATED=1

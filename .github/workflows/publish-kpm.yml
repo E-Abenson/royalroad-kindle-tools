@@ -112,6 +112,9 @@ jobs:
           grep -Fq 'PAYLOAD_NAME=rr-webview-probe-payload.tar.gz' "$installer"
           grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
           grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
+          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"' "$installer"
+          grep -Fq 'rollback directory inside the KPP Mods extension scan path' "$installer"
+          ! grep -Fq 'BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"' "$installer"
           grep -Fq 'KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"' "$installer"
           grep -Fq 'tar -xzf "$PAYLOAD" -C "$STAGE_DIR"' "$installer"
           grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
@@ -138,8 +141,8 @@ jobs:
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
           ! grep -Eq 'SAFE_SOURCE|SAFE_CHECKSUM_SOURCE|kppmod-safe-reload|safe_reload_patch' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
           echo "Verified direct source-store installation, no KPP restart/runtime replacement, preserved user enable state, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
@@ -382,8 +385,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'NATIVE_STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -662,88 +665,13 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.8-r1"
+              assert manifest["version"] == "1.0.8-r2"
               assert {module["process"] for module in manifest["modules"]} == {"KPPMainApp", "webreader"}
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
           PY
           echo "Built the disabled-by-default KPP Mods source-store payload archive: $PAYLOAD"
           echo "Native module undefined symbols: $UNDEFINED"
-      - name: Build r32 KPP Mods safe-stop runtime backport
-        run: |
-          set -eu
-          BUILD_ROOT="$RUNNER_TEMP/kppmods-safe-stop"
-          TOOLCHAIN_ARCHIVE="$RUNNER_TEMP/kindlehf-toolchain.tar.gz"
-          TOOLCHAIN="$HOME/x-tools/arm-kindlehf-linux-gnueabihf"
-          SOURCE="$BUILD_ROOT/source"
-          BASE_COMMIT="172e9a91d051d28393fe22015d16793be049b197"
-          SAFE_STOP_COMMIT="c8bfe6c87d138db99edac7c4789eee7630209ea7"
-          SAFE_ACTIVATION_COMMIT="fbe4cb49e5719c6fdb65d91e9c69cd70a597d5e7"
-          mkdir -p "$BUILD_ROOT" "$HOME/x-tools" kpm/package/files
-
-          # Use the same KindleHF cross-toolchain generation documented by
-          # KPP Mods (GCC 14.2), not the host compiler or the newer r23 runtime.
-          curl -fL --retry 3 --connect-timeout 20 \
-            "https://github.com/koreader/koxtoolchain/releases/download/2025.01/kindlehf.tar.gz" \
-            -o "$TOOLCHAIN_ARCHIVE"
-          tar -xzf "$TOOLCHAIN_ARCHIVE" -C "$HOME"
-          test -x "$TOOLCHAIN/bin/arm-kindlehf-linux-gnueabihf-g++"
-          test -x "$TOOLCHAIN/bin/arm-kindlehf-linux-gnueabihf-readelf"
-          GCC_VERSION="$("$TOOLCHAIN/bin/arm-kindlehf-linux-gnueabihf-g++" -dumpfullversion)"
-          echo "KindleHF compiler version: $GCC_VERSION"
-          case "$GCC_VERSION" in
-            14.2*) ;;
-            *) echo "Expected the reviewed GCC 14.2 KindleHF toolchain."; exit 1 ;;
-          esac
-
-          git clone --filter=blob:none --no-checkout https://github.com/katadelos/kppmods.git "$SOURCE"
-          git -C "$SOURCE" fetch origin "$BASE_COMMIT"
-          git -C "$SOURCE" checkout --detach FETCH_HEAD
-          git -C "$SOURCE" config user.name "Royal Road Kindle Tools CI"
-          git -C "$SOURCE" config user.email "actions@users.noreply.github.com"
-          git -C "$SOURCE" fetch origin "$SAFE_STOP_COMMIT"
-          git -C "$SOURCE" cherry-pick "$SAFE_STOP_COMMIT"
-          git -C "$SOURCE" fetch origin "$SAFE_ACTIVATION_COMMIT"
-          git -C "$SOURCE" cherry-pick "$SAFE_ACTIVATION_COMMIT"
-
-          # Verify these are the only source changes: the two upstream,
-          # narrowly-scoped KPP shutdown fixes applied on top of installed r32.
-          git -C "$SOURCE" diff --name-only "$BASE_COMMIT" HEAD | sort > "$BUILD_ROOT/backport-files.txt"
-          printf '%s\n' src/runtime/activation.cpp src/runtime/jobs.cpp src/runtime/jobs.hpp | sort > "$BUILD_ROOT/expected-backport-files.txt"
-          diff -u "$BUILD_ROOT/expected-backport-files.txt" "$BUILD_ROOT/backport-files.txt"
-          grep -Fq 'stopKppForReload();' "$SOURCE/src/runtime/activation.cpp"
-          grep -Fq 'KPP crash marker changed during reload' "$SOURCE/src/runtime/jobs.cpp"
-          grep -Fq 'Cannot pause KPP for reload' "$SOURCE/src/runtime/jobs.cpp"
-
-          export KPPMODS_TOOLCHAIN_ROOT="$TOOLCHAIN"
-          export KPPMODS_SUBMODULE_JOBS=4
-          "$SOURCE/tools/build/init-dependencies.sh"
-          (
-            cd "$SOURCE"
-            cmake --preset kindlehf -DKPPMODS_BUILD_UI=OFF
-            cmake --build --preset kindlehf --target kppmods-runtime --parallel 4
-          )
-
-          OUTPUT="$SOURCE/build/kindlehf/runtime/bin/kppmod"
-          test -s "$OUTPUT"
-          READELF="$TOOLCHAIN/bin/arm-kindlehf-linux-gnueabihf-readelf"
-          HEADER="$("$READELF" -h "$OUTPUT")"
-          printf '%s\n' "$HEADER" | grep -Fq 'Class:                             ELF32'
-          printf '%s\n' "$HEADER" | grep -Fq 'Machine:                           ARM'
-          printf '%s\n' "$HEADER" | grep -Fq 'hard-float ABI'
-          if "$READELF" -d "$OUTPUT" | grep -Fq 'libstdc++.so'; then
-            echo "Safe-stop runtime unexpectedly depends on a dynamic libstdc++."
-            exit 1
-          fi
-          STRINGS="$(strings "$OUTPUT")"
-          printf '%s\n' "$STRINGS" | grep -Fq 'Cannot pause KPP for reload'
-          printf '%s\n' "$STRINGS" | grep -Fq 'KPP crash marker changed during reload'
-
-          cp "$OUTPUT" kpm/package/files/kppmod-safe-reload
-          chmod 755 kpm/package/files/kppmod-safe-reload
-          (cd kpm/package/files && sha256sum kppmod-safe-reload > kppmod-safe-reload.sha256)
-          test -s kpm/package/files/kppmod-safe-reload.sha256
-          echo "Built narrow r32 safe-stop runtime backport: kpm/package/files/kppmod-safe-reload"
       - name: Calculate next package version
         id: version
         env:
@@ -812,15 +740,7 @@ jobs:
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/rr-webview-probe-payload.tar.gz' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/rr-webview-probe-payload.tar.gz.sha256' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'files/kppmod-safe-reload' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'files/kppmod-safe-reload.sha256' dist/PACKAGE-CONTENTS.txt
-          tar -xOzf "$PACKAGE" files/kppmod-safe-reload > "$RUNNER_TEMP/kppmod-safe-reload"
-          tar -xOzf "$PACKAGE" files/kppmod-safe-reload.sha256 > "$RUNNER_TEMP/kppmod-safe-reload.sha256"
-          (cd "$RUNNER_TEMP" && sha256sum -c kppmod-safe-reload.sha256)
-          arm-linux-gnueabihf-readelf -h "$RUNNER_TEMP/kppmod-safe-reload" | grep -Fq 'hard-float ABI'
-          STRINGS="$(strings "$RUNNER_TEMP/kppmod-safe-reload")"
-          printf '%s\\n' "$STRINGS" | grep -Fq 'Cannot pause KPP for reload'
-          printf '%s\\n' "$STRINGS" | grep -Fq 'KPP crash marker changed during reload'
+          ! grep -q 'kppmod-safe-reload' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" files/rr-webview-probe-payload.tar.gz > "$RUNNER_TEMP/rr-webview-probe-payload.tar.gz"
           tar -xOzf "$PACKAGE" files/rr-webview-probe-payload.tar.gz.sha256 > "$RUNNER_TEMP/rr-webview-probe-payload.tar.gz.sha256"
           (cd "$RUNNER_TEMP" && sha256sum -c rr-webview-probe-payload.tar.gz.sha256)
