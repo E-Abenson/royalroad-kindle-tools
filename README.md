@@ -69,3 +69,4 @@ The one-time importer is retained privately at `/mnt/us/.royalroadtools/dropbox-
 ## Optional Batch Preparation
 
 Batch Preparation is not part of the regular KPM package. Its optional repair script, patch helper, and compressed archive remain in `optional/batch-prepare/` in the repository only. They are not installed to Kindle Documents. An already-installed KOReader plugin is left untouched.
+The core KPM package no longer builds or ships the unused safe-stop `kppmod` replacement binary. The WebView probe installer leaves the installed KPP Mods runtime untouched; the only runtime action is `kppmod --prepare-runtime`.
