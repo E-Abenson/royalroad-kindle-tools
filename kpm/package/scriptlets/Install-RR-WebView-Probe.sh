@@ -9,7 +9,7 @@ SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
-PROBE_VERSION=1.0.6-r1
+PROBE_VERSION=1.0.7-r1
 SAFE_RELOAD_PATCH=r32-c8bfe6c-fbe4cb49
 SAFE_RELOAD_NAME=kppmod-safe-reload
 SAFE_RELOAD="$PROBE_DIR/$SAFE_RELOAD_NAME"
@@ -452,13 +452,13 @@ fi
   printf '%s\n' "enabled=$PROBE_ENABLED"
   printf '%s\n' "enabled_before_install=$PREINSTALL_PROBE_ENABLED"
   printf '%s\n' "install_method=direct-sdk-source-store"
-  printf '%s\n' "native_target=webreader"
+  printf '%s\n' "native_target=KPPMainApp+webreader"
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
 rm -f "$SELF"
-say "SUCCESS: the WebReader-only Royal Road page-text probe was installed and the saved extension selection was applied."
-say "The user's pre-existing enable choice was preserved. In WebReader, the probe keeps checking every 2.5 seconds while the browser process remains alive, until it captures at most 768 bytes of visible Royal Road chapter-content text (or body fallback)."
+say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and the saved extension selection was applied."
+say "The user's pre-existing enable choice was preserved. In KPPMainApp and WebReader, the probe keeps checking every 2.5 seconds while the browser process remains alive, until it captures at most 768 bytes of visible Royal Road chapter-content text (or body fallback)."
 say "The URL is used only for an internal royalroad.com host check and is never logged; no cookies or JavaScript execution are used."
 if [ "$PROBE_ENABLED" = true ]; then
   screen_status "Installed - probe enabled"
