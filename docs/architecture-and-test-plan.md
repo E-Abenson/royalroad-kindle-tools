@@ -21,7 +21,7 @@ The inspected Hermes bundle uses `BrowserDataProvider` for history, bookmarks, a
 
 These are scoped negative findings. They do not prove that an internal browser component cannot access its own DOM, but no supported KPP extension or invocation route for doing so has been established.
 
-## Current page-text status — no working test
+## Current page-text status — bounded dual-process diagnostic pending device confirmation
 
 Two approaches have been investigated and retired:
 
@@ -30,7 +30,7 @@ Two approaches have been investigated and retired:
 
 Static inspection of the native `invokeAction` callback shows that it forwards an action string through the `ChromeInvoke` / ChromeBar dispatch path. It is not a documented arbitrary-JavaScript interface, and there is no demonstrated result channel for returning page text. Its accepted payload remains unknown; no guessed values have been sent.
 
-There is currently no working same-tab page-text test or chapter exporter in this repository. A new approach must use a KPP-supported browser action, extension hook, or native interface that can be verified from the code before any device-side test is attempted.
+The native KPP Mods probe is now a same-tab diagnostic candidate, but it has not yet captured a chapter sample. The next package targets both supported KPP Mods processes; a device report must confirm which process sees the visible Royal Road WebView before treating capture as working. There is still no chapter exporter.
 
 ## Latest process-check result — December 3, 2026
 
@@ -96,3 +96,32 @@ Interpretation of the next report:
 - A second zero count with a full type census would make the current KPPMainApp widget-tree hypothesis weaker; then inspect the foreground window/process and the other WebKit-mapped processes before attempting any page-text API.
 
 No browser action, LIPC write, JavaScript execution, URL access, cookie access, DOM read, or page-text read is part of this diagnostic.
+
+
+## 2026-12-13 — expand probe target to both live KPP processes
+
+Two new Dropbox reports were generated on December 13 at 12:39:59 and 12:42:21.
+The first recorded KPPMainApp as a mapped WebKit process and showed an active
+window with an unavailable WM_CLASS/PID 3310. The second showed the active
+X11 window owned by KPPMainApp, while a separate `kindle_browser` Chromium
+process was present but inactive. Both reports showed the v1.0.6-r1 probe
+loaded only in WebReader, with three WebKit widgets found there but zero
+visible Royal Road views. Thus neither report tested chapter capture in the
+process that owned the active KPP window.
+
+KPP Mods r32 supports native plugin injection into both `KPPMainApp` and
+`webreader`. Probe v1.0.7-r1 therefore declares the same native module for
+both process contexts. The native code accepts only those two contexts and
+continues to match a visible, mapped WebKit view's URI internally against
+`royalroad.com`. It prefers `.chapter-content` and retains the bounded body
+fallback. The separate Chromium `kindle_browser` process, Mesquite and Pillow
+are not targeted because this package's verified KPP Mods extension point is
+for KPPMainApp and WebReader.
+
+The KPPMainApp instance owns the initial waiting-state Dropbox report to avoid
+two competing initial uploads; either process may trigger a later sample
+report. Status lines include the process name so the uploaded report can show
+which process located the WebView. The next required verification is the
+v1.0.7-r1 device report. It must show a visible Royal Road view in at least one
+target process and a page-text sample before this can be called a successful
+page-text diagnostic.
