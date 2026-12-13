@@ -142,6 +142,7 @@ jobs:
           ! grep -Fq 'SDK_RUN=' "$installer"
           ! grep -Eq 'SAFE_SOURCE|SAFE_CHECKSUM_SOURCE|kppmod-safe-reload|safe_reload_patch' kpm/package/install.sh
           grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
+          grep -Fq 'PROBE_VERSION=1.0.8-r2' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
           echo "Verified direct source-store installation, no KPP restart/runtime replacement, preserved user enable state, and detached failure uploads."
