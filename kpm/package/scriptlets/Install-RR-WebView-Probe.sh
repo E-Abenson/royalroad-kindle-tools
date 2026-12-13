@@ -9,18 +9,10 @@ SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
-PROBE_VERSION=1.0.7-r1
-SAFE_RELOAD_PATCH=r32-c8bfe6c-fbe4cb49
-SAFE_RELOAD_NAME=kppmod-safe-reload
-SAFE_RELOAD="$PROBE_DIR/$SAFE_RELOAD_NAME"
-SAFE_RELOAD_CHECKSUM="$SAFE_RELOAD.sha256"
-SAFE_RELOAD_BACKUP="$PROBE_DIR/kppmod-r32-original"
-SAFE_RELOAD_HASH=
+PROBE_VERSION=1.0.8-r1
 PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
-SDK_KPPMOD="$SDK_ROOT/usr/bin/kppmod"
-SAFE_RELOAD_STAGE="$SDK_ROOT/usr/bin/kppmod.safe-reload.new.$(date +%s)"
 SDK_ENV="$SDK_ROOT/control/env"
 KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"
 EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"
@@ -90,23 +82,35 @@ progress_heartbeat() {
     sleep 3
   done
 }
-upload_failure_log() {
-  # Release the shared SDK userstore lock before network I/O so a later USB
-  # handover is never blocked by a Dropbox upload.
+upload_failure_log_async() {
+  # Failure handling is local-first. Never wait for Dropbox network I/O here.
   exec 9<&- 2>/dev/null || true
-  screen_status "Uploading failure report"
   UPLOAD_HELPER="/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh"
-  if [ -x "$UPLOAD_HELPER" ] && [ -s "$LOG" ]; then
-    UPLOAD_STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
-    say "Uploading the private installer failure log to Dropbox."
-    if "$UPLOAD_HELPER" "$LOG" "RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"; then
-      return 0
-    fi
-    say "WARNING: Failure-log upload did not complete; the local private log was kept."
-  else
-    say "WARNING: Dropbox upload helper is unavailable; the local private log was kept."
+  if [ ! -x "$UPLOAD_HELPER" ] || [ ! -s "$LOG" ]; then
+    say "Failure log is saved locally; Dropbox helper is unavailable."; return 0
   fi
-  return 1
+  if ! command -v setsid >/dev/null 2>&1; then
+    say "Failure log is saved locally; background upload is unavailable."; return 0
+  fi
+  UPLOAD_STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
+  FAILURE_SNAPSHOT="$PROBE_DIR/RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"
+  UPLOAD_OUTPUT="$PROBE_DIR/rr-webview-probe-upload-$UPLOAD_STAMP.log"
+  UPLOAD_STATUS="$PROBE_DIR/rr-webview-probe-upload-$UPLOAD_STAMP.status"
+  REMOTE_NAME="RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"
+  cp "$LOG" "$FAILURE_SNAPSHOT" || { say "Failure log retained at $LOG; snapshot copy failed."; return 0; }
+  chmod 600 "$FAILURE_SNAPSHOT" 2>/dev/null || true
+  say "Failure report saved locally; Dropbox upload queued in the background."
+  setsid /bin/sh -c '
+    sleep 2
+    if "$1" "$2" "$3" > "$4" 2>&1; then
+      printf "%s\\n" "uploaded" > "$5"
+    else
+      rc=$?
+      printf "failed exit=%s\\n" "$rc" > "$5"
+    fi
+  ' sh "$UPLOAD_HELPER" "$FAILURE_SNAPSHOT" "$REMOTE_NAME" "$UPLOAD_OUTPUT" "$UPLOAD_STATUS" \
+    </dev/null >/dev/null 2>&1 &
+  return 0
 }
 cleanup() {
   if [ -n "$HEARTBEAT_PID" ]; then
@@ -115,7 +119,6 @@ cleanup() {
     HEARTBEAT_PID=
   fi
   [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
-  rm -f "$SAFE_RELOAD_STAGE"
   [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
   [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
   if [ "$BACKUP_MOVED" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
@@ -129,12 +132,8 @@ cleanup() {
 }
 fail() {
   say "ERROR: $*"
-  screen_status "Install failed - saving log"
-  if upload_failure_log; then
-    screen_status "Install failed - failure log uploaded"
-  else
-    screen_status "Install failed - private log retained"
-  fi
+  screen_status "Failed - local log saved"
+  upload_failure_log_async
   exit 1
 }
 trap cleanup EXIT
@@ -198,6 +197,16 @@ case "$HEALTH_OUTPUT" in
   *'"ready":true'*) ;;
   *) fail "KPP Mods is not ready: $HEALTH_OUTPUT" ;;
 esac
+
+find_kppmainapp_pid() {
+  for PROC in /proc/[0-9]*; do
+    EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+    case "$EXE" in */KPPMainAppV2) basename "$PROC"; return 0 ;; esac
+  done
+  return 0
+}
+KPP_PID_BEFORE="$(find_kppmainapp_pid)"
+say "KPPMainApp PID before installation: ${KPP_PID_BEFORE:-not-running}"
 
 screen_status "Verifying probe payload"
 (cd "$PROBE_DIR" && sha256sum -c "$PAYLOAD_NAME.sha256") ||
@@ -354,70 +363,23 @@ INSTALL_STAGE_CREATED=0
 [ -s "$EXTENSION_DIR/manifest.json" ] &&
 [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The installed SDK extension directory failed its final file checks."
-if [ "$BACKUP_MOVED" -eq 1 ]; then
-  rm -rf "$BACKUP_DIR"
-  BACKUP_MOVED=0
-fi
 say "Installed and verified the manifest and native module directly under the KPP Mods SDK source store."
 say "No opkg package registration or read-only root filesystem write was attempted."
 
-# Install the narrow safe-stop backport for the exact KPP Mods r32 runtime.
-# This changes only the kppmod executable; extension packages and user settings
-# remain untouched. Keep the original executable privately for recovery.
-screen_status "Verifying safe reload runtime"
-[ -s "$SAFE_RELOAD" ] ||
-  fail "The safe KPP reload runtime is missing from the private installation folder."
-[ -s "$SAFE_RELOAD_CHECKSUM" ] ||
-  fail "The safe KPP reload runtime checksum is missing."
-(cd "$PROBE_DIR" && sha256sum -c "$SAFE_RELOAD_NAME.sha256") ||
-  fail "The safe KPP reload runtime failed its SHA-256 check."
-[ -s "$SDK_KPPMOD" ] && [ -x "$SDK_KPPMOD" ] && [ ! -L "$SDK_KPPMOD" ] ||
-  fail "The installed KPP Mods runtime executable is missing or is not a regular file."
-SAFE_RELOAD_HASH="$(awk 'NR == 1 {print $1}' "$SAFE_RELOAD_CHECKSUM")"
-case "$SAFE_RELOAD_HASH" in
-  *[!0-9a-f]*|'') fail "The safe KPP reload runtime checksum has an invalid format." ;;
-esac
-[ "${#SAFE_RELOAD_HASH}" -eq 64 ] ||
-  fail "The safe KPP reload runtime checksum has an invalid length."
+# Refresh the KPP Mods source-store cache only. Never reconcile, restart an
+# Upstart job, replace the kppmod executable, or stop/relaunch KPPMainApp.
+screen_status "Refreshing runtime cache"
+say "Preparing KPP Mods runtime cache without restarting KPP or changing its runtime."
+PREPARE_OUTPUT="$("$KPPMOD_CLI" --prepare-runtime 2>&1)" ||
+  fail "KPP Mods could not refresh its source-store cache (no restart was requested): $PREPARE_OUTPUT"
+[ -z "$PREPARE_OUTPUT" ] || say "KPP Mods cache preparation: $PREPARE_OUTPUT"
 
-if [ ! -e "$SAFE_RELOAD_BACKUP" ]; then
-  cp -p "$SDK_KPPMOD" "$SAFE_RELOAD_BACKUP" ||
-    fail "Could not preserve the original KPP Mods runtime executable."
-  chmod 700 "$SAFE_RELOAD_BACKUP" ||
-    fail "Could not protect the private backup of the original KPP Mods runtime."
-  say "Preserved the original r32 kppmod runtime at $SAFE_RELOAD_BACKUP."
-elif [ ! -s "$SAFE_RELOAD_BACKUP" ] || [ -L "$SAFE_RELOAD_BACKUP" ]; then
-  fail "The existing original-runtime backup is invalid; it was left untouched."
-fi
-
-if cmp -s "$SAFE_RELOAD" "$SDK_KPPMOD"; then
-  say "The safe-stop KPP Mods runtime is already installed."
+KPP_PID_AFTER="$(find_kppmainapp_pid)"
+if [ -n "$KPP_PID_BEFORE" ] && [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ]; then
+  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the running browser process was preserved."
 else
-  cp "$SAFE_RELOAD" "$SAFE_RELOAD_STAGE" ||
-    fail "Could not stage the safe-stop KPP Mods runtime."
-  chmod 755 "$SAFE_RELOAD_STAGE" ||
-    fail "Could not set the safe-stop KPP Mods runtime permissions."
-  "$SAFE_RELOAD_STAGE" --help >/dev/null 2>&1 ||
-    fail "The staged safe-stop KPP Mods runtime did not pass its startup check."
-  mv -f "$SAFE_RELOAD_STAGE" "$SDK_KPPMOD" ||
-    fail "Could not atomically replace the KPP Mods runtime executable."
-  cmp -s "$SAFE_RELOAD" "$SDK_KPPMOD" ||
-    fail "The installed safe-stop KPP Mods runtime failed its final file check."
-  say "Installed the r32 safe-stop backport; KPP Mods UI extensions and settings were not changed."
+  say "NOTICE: KPPMainApp PID changed independently (before=${KPP_PID_BEFORE:-not-running} after=${KPP_PID_AFTER:-not-running}). No restart command was issued."
 fi
-
-# Use the normal KPP Mods startup path to rebuild the runtime cache, restart its
-# broker, publish the selected extension configuration, and reload KPP. The
-# replacement runtime pauses KPP before Upstart stops it, avoiding the known
-# SIGTERM/static-destructor crash in the installed r32 shutdown path.
-screen_status "Reloading KPP safely"
-say "Applying the current extension selection through kppmods-start with the safe-stop runtime."
-[ -s "$SDK_ROOT/control/run" ] ||
-  fail "The eInk SDK command runner is missing; the safe runtime was installed and the original is backed up."
-if ! /bin/sh "$SDK_ROOT/control/run" /var/run/eink-sdk/usr/bin/kppmods-start; then
-  fail "KPP Mods safe reload did not complete. The safe runtime remains installed and the original r32 executable is backed up at $SAFE_RELOAD_BACKUP."
-fi
-
 screen_status "Checking extension list"
 
 LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
@@ -441,13 +403,16 @@ if [ "$PREINSTALL_PROBE_PRESENT" -eq 1 ] &&
    [ "$PREINSTALL_PROBE_ENABLED" != unknown ] &&
    [ "$PROBE_ENABLED" != unknown ] &&
    [ "$PREINSTALL_PROBE_ENABLED" != "$PROBE_ENABLED" ]; then
-  say "WARNING: The reported enable state changed from $PREINSTALL_PROBE_ENABLED to $PROBE_ENABLED during refresh; the installer did not request this change."
+  say "WARNING: The reported enable state changed from $PREINSTALL_PROBE_ENABLED to $PROBE_ENABLED during cache preparation; the installer did not request this change."
+fi
+
+if [ "$BACKUP_MOVED" -eq 1 ]; then
+  rm -rf "$BACKUP_DIR"
+  BACKUP_MOVED=0
 fi
 
 {
   printf '%s\n' "installed_version=$PROBE_VERSION"
-  printf '%s\n' "safe_reload_patch=$SAFE_RELOAD_PATCH"
-  printf '%s\n' "safe_reload_sha256=$SAFE_RELOAD_HASH"
   printf '%s\n' "extension_id=royalroad-webview-probe"
   printf '%s\n' "enabled=$PROBE_ENABLED"
   printf '%s\n' "enabled_before_install=$PREINSTALL_PROBE_ENABLED"
@@ -457,8 +422,9 @@ fi
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
 rm -f "$SELF"
-say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and the saved extension selection was applied."
-say "The user's pre-existing enable choice was preserved. In KPPMainApp and WebReader, the probe keeps checking every 2.5 seconds while the browser process remains alive, until it captures at most 768 bytes of visible Royal Road chapter-content text (or body fallback)."
+say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and discovered without restarting KPP."
+say "The existing enable choice was preserved. No KPP service or kppmod executable was restarted or replaced."
+say "The updated module is picked up the next time KPPMainApp or WebReader starts normally; no Kindle reboot or KPP Mods reinstall is required."
 say "The URL is used only for an internal royalroad.com host check and is never logged; no cookies or JavaScript execution are used."
 if [ "$PROBE_ENABLED" = true ]; then
   screen_status "Installed - probe enabled"

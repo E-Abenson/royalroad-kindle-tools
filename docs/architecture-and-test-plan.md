@@ -125,3 +125,36 @@ which process located the WebView. The next required verification is the
 v1.0.7-r1 device report. It must show a visible Royal Road view in at least one
 target process and a page-text sample before this can be called a successful
 page-text diagnostic.
+
+
+## 2026-12-13 — probe installer recovery and no-restart correction
+
+The new probe installer uploaded
+`RR-WebView-Probe-Install-Failure-20261213-185842.txt`. The log shows that
+the payload checksum and direct copy into the KPP Mods SDK source store passed.
+The failure occurred later, when the installer replaced the KPP Mods
+`kppmod` executable with the safe-stop backport and invoked the full
+`kppmods-start` service sequence. That sequence stopped KPP Mods services and
+then reported `kppmod: Could not start Upstart job KPPMainApp`. The installer
+then entered a synchronous failure-log Dropbox upload, leaving its visible
+screen on the upload stage while the network helper could run for up to its
+configured timeout. The user restarted the Kindle successfully.
+
+Installer v1.0.8-r1 removes the entire runtime-replacement/restart path. It
+does not install or replace `kppmod`, call the SDK control runner,
+`kppmods-start`, `kppmod reconcile`, Upstart, or any KPP restart command.
+After copying the verified probe payload, it runs only
+`kppmod --prepare-runtime` and a read-only `kppmod list`. It records the
+KPPMainApp PID before and after these steps. The existing enabled/disabled
+choice is preserved; first installations remain disabled. The package
+installer no longer stages the safe-stop runtime as an input to the probe
+installer.
+
+Failure handling is now local-first: the installer writes a timestamped
+snapshot of its full log into the private project folder, immediately displays
+that it has saved the log, and starts Dropbox upload in a detached session.
+It does not wait for network activity. Upload output and completion status go
+to separate private files. A missing helper or failed upload cannot block
+the installer screen, and no failure path attempts to restart or reinstall
+KPP Mods. CI now explicitly rejects reintroduction of the old restart and
+synchronous-upload commands.

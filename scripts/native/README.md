@@ -77,3 +77,20 @@ GitHub Actions builds both native ARMHF binaries. The X11 helper links only
 against the Kindle-provided `libX11.so.6` and ARMHF dynamic loader. The KPP Mods
 module is freestanding, has no DT_NEEDED libraries, and has only `dlsym` as an
 undefined symbol. No compiler or development headers are installed on the Kindle.
+
+
+## Installer and failure containment
+
+The one-time installer updates only the extension source-store directory. It runs
+`kppmod --prepare-runtime` and `kppmod list`; it must not run
+`kppmod reconcile`, `kppmods-start`, the SDK control runner, Upstart commands,
+or replace the installed `kppmod` executable. It records the KPPMainApp PID
+before and after the cache-only operation. The current user-selected extension
+state is preserved; first-time installs remain disabled.
+
+If any step fails, the installer immediately keeps a timestamped local copy of
+the complete log and updates the Kindle status. Dropbox upload is started in a
+separate detached session. The installer never waits for OAuth refresh or
+network upload to finish and never rolls back or restarts KPP Mods. A failure
+therefore leaves the SDK runtime and running KPP process untouched; a failed
+upload leaves the local report available.
