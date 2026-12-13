@@ -860,7 +860,7 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v8 initialised; persistent WebReader Royal Road page-text monitor scheduled");
+                "RRWVPROBE v8 initialised; persistent KPPMainApp/WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
