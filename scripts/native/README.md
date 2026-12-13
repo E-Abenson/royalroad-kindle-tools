@@ -1,38 +1,41 @@
 # Native KPP runtime evidence
 
-## Bounded Royal Road WebReader text sample
+## Bounded Royal Road page-text sample
 
-The extension runs in `webreader` only. On the GTK main loop it checks every
-2.5 seconds while the WebReader process remains alive, looking only at visible
-and mapped WebKit views whose URI host matches `royalroad.com`. This is
-deliberate because Kindle may keep the native browser process alive after Home
-is pressed; reopening the browser UI does not necessarily reload the process
-or reload the extension. The URI is used only for the internal host check and
-is never written to the report.
+The extension runs independently in both `KPPMainApp` and `webreader`. Each
+instance checks every 2.5 seconds on that process's GTK main loop, looking only
+at visible and mapped WebKit views whose URI host matches `royalroad.com`.
+This covers the two KPP processes observed in the December 13 reports: the
+visible browser window was sometimes owned by KPPMainApp, while the earlier
+extension targeted only WebReader. The URI is used only for the internal host
+check and is never written to the report.
 
-When a matching view has a body, the extension reads the body's text content,
-normalizes whitespace, and records at most 768 UTF-8 bytes in the native status
-log, then stops monitoring. The probe starts the existing KPP diagnostic collector
-in the background, which uploads the report automatically to the configured
-Dropbox folder. If no sample is ready after the first minute, it uploads one
-waiting-state report; a later successful capture triggers a second report. It does not log the URL, inspect cookies, read form values,
-execute JavaScript, or modify the DOM. If no Royal Road page is visible, it
-keeps waiting and records a brief waiting status after the first minute and
-then every five minutes. It stops only if a required GTK/WebKit API is
-unavailable or after a successful sample. The automatic collector runs quietly
-in the background and does not repaint the Kindle screen.
+When a matching view has a DOM body, the extension prefers the
+`.chapter-content` element, falls back to body text, normalizes whitespace,
+and records at most 768 UTF-8 bytes in that process's native status log. The
+sampled process stops monitoring after success. KPPMainApp alone starts the
+initial waiting-state report so the two instances do not race to create
+duplicate first reports; either process can start the later success report.
+The collector runs in the background and uploads through the existing private
+Dropbox helper. It does not log the URL, inspect cookies or form values,
+execute JavaScript, modify the DOM, or read process memory.
 
-This is a diagnostic sample, not yet the complete chapter extractor. A Kindle
-run is still required to confirm that the sample contains the chapter body
-rather than surrounding site navigation.
+If no Royal Road page is visible, each process keeps waiting and records a
+brief status after the first minute and then every five minutes. It stops only
+if a required GTK/WebKit API is unavailable or after a successful sample. The
+automatic collector runs quietly and does not repaint the Kindle screen.
+
+This is a diagnostic sample, not a complete chapter extractor. A Kindle run
+is still required to confirm that the sample contains chapter text rather than
+surrounding site navigation.
 
 ## GTK widget-tree targeting
 
-`rr_webview_probe.c` is a KPP Mods ABI v2 native extension whose current
-manifest targets `webreader` only. It traverses GTK widget trees on the GTK
-main loop, capped at 2,048 widgets and depth 32, to locate visible, mapped
-WebKit views. It then internally matches the view's URI host against
-`royalroad.com` and reads the page body's text content.
+`rr_webview_probe.c` is a KPP Mods ABI v2 native extension. Its manifest
+declares the same module binary for `KPPMainApp` and `webreader`. Each
+instance traverses its own GTK widget tree on that process's main loop, capped
+at 2,048 widgets and depth 32, to locate visible, mapped WebKit views. It
+internally matches the view's URI host against `royalroad.com`.
 
 The page-read phase checks every 2.5 seconds until a successful sample or an
 unavailable required API. After 24 passes it records a waiting status, then
@@ -43,8 +46,9 @@ are out of scope. The diagnostic sample must be reviewed before it can be
 narrowed to a chapter-only extractor.
 
 KPP Mods r32 supports native plugin injection into KPPMainApp and WebReader.
-This extension deliberately declares no KPPMainApp module; unrelated
-Mesquite/Pillow processes are not targeted.
+The manifest targets both observed KPP processes and does not target the
+unrelated Mesquite/Pillow processes or the separate Chromium `kindle_browser`
+process.
 
 ## Raw process and X11 collector
 
@@ -60,12 +64,12 @@ root-window children. It also reads the active-window/focus identity. Only
 window IDs, PIDs, and WM_CLASS are recorded; titles are never requested.
 
 Collection is a single pass. The report is saved in the private helper folder,
-then uploaded through the already-configured private Dropbox helper. WebReader
-starts this collector automatically after the first waiting status and again
-when a page-text sample is successfully captured; no manual collector launch is
-needed. The Kindle does not
-perform ELF inspection, disassembly, hashing, Python analysis, or network
-discovery. Interpretation is done off-device.
+then uploaded through the already-configured private Dropbox helper. The
+KPPMainApp probe starts the initial waiting-state collector automatically;
+either process starts a collector after it captures a page-text sample. No
+manual collector launch is needed. The Kindle does not perform ELF inspection,
+disassembly, hashing, Python analysis, or network discovery. Interpretation is
+done off-device.
 
 ## Build
 
