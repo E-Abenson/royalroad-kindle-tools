@@ -1,8 +1,8 @@
 /*
  * Royal Road Kindle Tools — bounded, read-only Royal Road WebReader probe.
  *
- * This module runs in WebReader only. It checks the URI internally to select
- * only a visible royalroad.com WebView, but never logs the URI. It first looks
+ * This module runs in KPPMainApp and WebReader. It checks the URI internally
+ * to select only a visible royalroad.com WebView, but never logs the URI. It first looks
  * for Royal Road's chapter-content element, falls back to body text, and records
  * no more than 768 UTF-8 bytes. It never accesses cookies, executes JavaScript,
  * or modifies the DOM.
@@ -170,6 +170,15 @@ static int rr_equal(const char *left, const char *right) {
     return left[i] == '\0' && right[i] == '\0';
 }
 
+static int rr_is_supported_process_name(const char *process) {
+    return rr_equal(process, "KPPMainApp") || rr_equal(process, "webreader");
+}
+
+static int rr_is_wait_upload_owner(void) {
+    return rr_context && rr_context->process &&
+           rr_equal(rr_context->process, "KPPMainApp");
+}
+
 static char rr_lower(char value) {
     if (value >= 'A' && value <= 'Z') return (char)(value + ('a' - 'A'));
     return value;
@@ -253,7 +262,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v7 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -380,8 +389,8 @@ static void rr_consider_webview(void *widget) {
     struct rr_allocation allocation;
     const char *uri;
     unsigned long area;
-    if (!widget || !rr_context || !rr_context->process ||
-        !rr_equal(rr_context->process, "webreader")) return;
+    if (!widget || !rr_context ||
+        !rr_is_supported_process_name(rr_context->process)) return;
     if (!rr_widget_get_visible || !rr_widget_get_mapped ||
         !rr_widget_get_allocation || !rr_webview_get_uri) return;
     if (!rr_widget_get_visible(widget) || !rr_widget_get_mapped(widget)) return;
@@ -468,7 +477,10 @@ static void rr_log_page_sample(const char *source_kind,
     char message[1280];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v7 page-text result=found process=webreader host=royalroad.com");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 page-text result=found process=");
+    rr_text(message, &used, sizeof(message),
+            rr_context && rr_context->process ? rr_context->process : "unknown");
+    rr_text(message, &used, sizeof(message), " host=royalroad.com");
     rr_text(message, &used, sizeof(message), " visible_rr_views=");
     rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
     rr_text(message, &used, sizeof(message), " selected_area=");
@@ -492,7 +504,10 @@ static void rr_log_page_not_ready(const char *reason) {
     char message[512];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v7 page-text result=not-ready process=webreader reason=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 page-text result=not-ready process=");
+    rr_text(message, &used, sizeof(message),
+            rr_context && rr_context->process ? rr_context->process : "unknown");
+    rr_text(message, &used, sizeof(message), " reason=");
     rr_text(message, &used, sizeof(message), reason);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
@@ -520,27 +535,32 @@ static int rr_claim_auto_upload(unsigned int *started) {
     return 1;
 }
 
-/* Start the existing read-only collector without blocking WebReader's GTK loop.
- * One initial waiting report is useful if capture has not happened after a
- * minute; a later successful sample gets its own report containing page text.
+/* Start the existing read-only collector without blocking either GTK loop.
+ * KPPMainApp owns the single initial waiting-state upload, avoiding duplicate
+ * reports from the two process instances. Either process may upload a sample.
  */
 static void rr_start_auto_diagnostic_upload(int sample_found) {
     unsigned int *started = sample_found
         ? &rr_success_upload_started : &rr_wait_upload_started;
+    if (!sample_found && !rr_is_wait_upload_owner()) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v8 initial wait upload delegated to KPPMainApp");
+        return;
+    }
     if (!rr_claim_auto_upload(started)) return;
     if (!rr_spawn_command_line_async) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 auto-upload unavailable: GLib spawn API missing");
+                    "RRWVPROBE v8 auto-upload unavailable: GLib spawn API missing");
         return;
     }
     if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
         rr_api->log(rr_context, RR_LOG_INFO,
                     sample_found
-                    ? "RRWVPROBE v7 auto-upload scheduled: page-text sample captured"
-                    : "RRWVPROBE v7 auto-upload scheduled: initial wait-state report");
+                    ? "RRWVPROBE v8 auto-upload scheduled: page-text sample captured"
+                    : "RRWVPROBE v8 auto-upload scheduled: initial wait-state report");
     } else {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 auto-upload failed to start; manual collector remains available");
+                    "RRWVPROBE v8 auto-upload failed to start; manual collector remains available");
     }
 }
 
@@ -769,9 +789,10 @@ static int rr_probe_tick(void *unused) {
 static int rr_start_probe(void *unused) {
     (void)unused;
 
-    if (!rr_context->process || !rr_equal(rr_context->process, "webreader")) {
+    if (!rr_context->process ||
+        !rr_is_supported_process_name(rr_context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 skipped: WebReader process only");
+                    "RRWVPROBE v8 skipped: KPPMainApp and WebReader only");
         return 0;
     }
 
@@ -786,7 +807,7 @@ static int rr_start_probe(void *unused) {
     }
     if (!rr_timeout_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 notice: timeout API missing; using one immediate page-text pass");
+                    "RRWVPROBE v8 notice: timeout API missing; using one immediate page-text pass");
         rr_probe_tick((void *)0);
         if (!rr_success_upload_started && !rr_wait_upload_started)
             rr_start_auto_diagnostic_upload(0);
@@ -794,8 +815,17 @@ static int rr_start_probe(void *unused) {
     }
 
     rr_probe_passes = 0u;
-    rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v7 initialised in WebReader; monitoring for a visible Royal Road page until a bounded body-text sample is captured");
+    {
+        char message[256];
+        unsigned int used = 0u;
+        message[0] = '\0';
+        rr_text(message, &used, sizeof(message),
+                "RRWVPROBE v8 initialised in process=");
+        rr_text(message, &used, sizeof(message), rr_context->process);
+        rr_text(message, &used, sizeof(message),
+                "; monitoring for a visible Royal Road page-text sample");
+        rr_api->log(rr_context, RR_LOG_INFO, message);
+    }
     rr_timeout_add(RR_PROBE_INTERVAL_MS, rr_probe_tick, (void *)0);
     return 0;
 }
@@ -812,9 +842,9 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_api = api;
     rr_context = context;
 
-    if (!context->process || !rr_equal(context->process, "webreader")) {
+    if (!context->process || !rr_is_supported_process_name(context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 skipped: unsupported process context");
+                    "RRWVPROBE v8 skipped: unsupported process context");
         return 0;
     }
 
@@ -824,13 +854,13 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v7 result=glib-idle-unavailable");
+                    "RRWVPROBE v8 result=glib-idle-unavailable");
         rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v7 initialised; persistent WebReader Royal Road page-text monitor scheduled");
+                "RRWVPROBE v8 initialised; persistent WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
