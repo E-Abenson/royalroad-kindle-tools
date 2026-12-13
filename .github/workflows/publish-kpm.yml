@@ -112,6 +112,9 @@ jobs:
           grep -Fq 'PAYLOAD_NAME=rr-webview-probe-payload.tar.gz' "$installer"
           grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
           grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
+          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$"' "$installer"
+          grep -Fq 'rollback directory inside the KPP Mods extension scan path' "$installer"
+          ! grep -Fq 'BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$"' "$installer"
           grep -Fq 'KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"' "$installer"
           grep -Fq 'tar -xzf "$PAYLOAD" -C "$STAGE_DIR"' "$installer"
           grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
@@ -138,8 +141,8 @@ jobs:
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
           ! grep -Eq 'SAFE_SOURCE|SAFE_CHECKSUM_SOURCE|kppmod-safe-reload|safe_reload_patch' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
           echo "Verified direct source-store installation, no KPP restart/runtime replacement, preserved user enable state, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
@@ -382,8 +385,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'NATIVE_STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
