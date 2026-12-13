@@ -105,7 +105,7 @@ jobs:
             exit 1
           fi
           echo "Verified first-install disabling, preservation of existing enabled/disabled choices, and safe compact-array editing."
-      - name: Verify direct KPP Mods source-store installation
+      - name: Verify direct KPP Mods source-store installation without restarting KPP
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
@@ -115,31 +115,33 @@ jobs:
           grep -Fq 'KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"' "$installer"
           grep -Fq 'tar -xzf "$PAYLOAD" -C "$STAGE_DIR"' "$installer"
           grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
-          grep -Fq 'SAFE_RELOAD_PATCH=r32-c8bfe6c-fbe4cb49' "$installer"
-          grep -Fq 'sha256sum -c "$SAFE_RELOAD_NAME.sha256"' "$installer"
-          grep -Fq '"$SAFE_RELOAD_STAGE" --help' "$installer"
-          grep -Fq '/bin/sh "$SDK_ROOT/control/run" /var/run/eink-sdk/usr/bin/kppmods-start' "$installer"
-          grep -Fq 'safe_reload_patch=$SAFE_RELOAD_PATCH' "$installer"
-          grep -Fq 'The safe-stop KPP Mods runtime is already installed.' "$installer"
-          ! grep -Fq '"$KPPMOD_CLI" reconcile' "$installer"
+          grep -Fq '"$KPPMOD_CLI" --prepare-runtime' "$installer"
+          grep -Fq 'KPP_PID_BEFORE="$(find_kppmainapp_pid)"' "$installer"
+          grep -Fq 'KPP_PID_AFTER="$(find_kppmainapp_pid)"' "$installer"
+          grep -Fq 'upload_failure_log_async()' "$installer"
+          grep -Fq 'setsid /bin/sh -c' "$installer"
+          grep -Fq 'FAILURE_SNAPSHOT="$PROBE_DIR/RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"' "$installer"
+          ! grep -Fq 'kppmods-start' "$installer"
+          ! grep -Fq 'kppmod reconcile' "$installer"
+          ! grep -Fq 'control/run' "$installer"
+          ! grep -Fq 'SAFE_RELOAD' "$installer"
+          ! grep -Fq 'kppmod-safe-reload' "$installer"
+          ! grep -Fq 'Reloading KPP safely' "$installer"
+          ! grep -Fq 'if upload_failure_log; then' "$installer"
           grep -Fq 'progress_heartbeat &' "$installer"
           grep -Fq 'sleep 3' "$installer"
           grep -Fq 'eips 1 3 "$STATUS_TEXT"' "$installer"
-          grep -Fq 'screen_status "Reloading KPP safely"' "$installer"
           grep -Fq '"$KPPMOD_CLI" list' "$installer"
           grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
           grep -Fq 'install_method=direct-sdk-source-store' "$installer"
           grep -Fq 'enabled_before_install=$PREINSTALL_PROBE_ENABLED' "$installer"
-          ! grep -Fq 'enabled":false' "$installer"
-          grep -Fq 'SAFE_SOURCE="files/kppmod-safe-reload"' kpm/package/install.sh
-          grep -Fq 'SAFE_CHECKSUM_SOURCE="$SAFE_SOURCE.sha256"' kpm/package/install.sh
-          grep -Fq 'safe_reload_patch=r32-c8bfe6c-fbe4cb49' kpm/package/install.sh
-          grep -Fq '[ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ]' kpm/package/install.sh
-          grep -Fq '[ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ]' kpm/package/install.sh
-          grep -Fq 'install_private_kppmods_probe_payload()' kpm/package/install.sh
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
-          echo "Verified the private safe-stop runtime backport, preservation of the user-selected extension state, checksum validation, and normal KPP reload path."
+          ! grep -Eq 'SAFE_SOURCE|SAFE_CHECKSUM_SOURCE|kppmod-safe-reload|safe_reload_patch' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
+          grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
+          echo "Verified direct source-store installation, no KPP restart/runtime replacement, preserved user enable state, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -380,8 +382,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.7-r1' kpm/package/install.sh
-          grep -Fq '"version": "1.0.7-r1"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r1' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r1"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'kppmods-start' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
@@ -662,7 +664,7 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.7-r1"
+              assert manifest["version"] == "1.0.8-r1"
               assert {module["process"] for module in manifest["modules"]} == {"KPPMainApp", "webreader"}
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
