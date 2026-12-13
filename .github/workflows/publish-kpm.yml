@@ -665,7 +665,7 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.8-r1"
+              assert manifest["version"] == "1.0.8-r2"
               assert {module["process"] for module in manifest["modules"]} == {"KPPMainApp", "webreader"}
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
