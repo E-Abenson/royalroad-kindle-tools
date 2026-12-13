@@ -165,3 +165,8 @@ synchronous-upload commands.
 The uploaded report `RR-WebView-Probe-Install-Failure-20261213-200321.txt` shows that payload verification, source-store copy, cache preparation, and the KPPMainApp PID-preservation check all succeeded. The final `kppmod list` failed with `Extension directory mismatch: .royalroad-webview-probe.backup.12122`. The installer had temporarily moved the previous extension into a hidden backup directory *inside* the directory KPP Mods scans, then called `kppmod list` before deleting that backup. The scanner therefore rejected the installer's own rollback directory.
 
 Probe installer v1.0.8-r2 moves the rollback copy to the private project directory outside the KPP Mods extension scan path. The old extension remains recoverable there until the new extension passes discovery; failure cleanup restores it. A runtime guard refuses any backup path that resolves under the scanned extension parent, and CI asserts that the backup path remains outside it. No KPP restart, runtime replacement, or KPP Mods reinstall is introduced.
+
+
+## 2026-12-13 — probe installer version guard correction
+
+The first v1.1.205 installation report failed during staged-manifest validation: the packaged installer still declared `PROBE_VERSION=1.0.8-r1`, while the signed/checksummed payload manifest had already been bumped to `1.0.8-r2`. The payload was valid; the installer rejected it because its expected version was stale. The installer constant is now aligned to `1.0.8-r2`, and CI explicitly asserts that the packaged installer expects the same version as the payload builder and extension manifest. This is separate from the earlier backup-directory collision and is the direct cause of the latest failure.
