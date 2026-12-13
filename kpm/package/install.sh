@@ -371,7 +371,6 @@ install_private_kppmods_probe_payload() {
 
   [ -s "$SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe payload is missing: $SOURCE"; return 1; }
   [ -s "$CHECKSUM_SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe checksum is missing: $CHECKSUM_SOURCE"; return 1; }
-  [ -s "$SAFE_CHECKSUM_SOURCE" ] || { say "ERROR: Safe-stop KPP Mods runtime checksum is missing: $SAFE_CHECKSUM_SOURCE"; return 1; }
   [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install the KPP Mods probe through a symbolic link."; return 1; }
   mkdir -p "$DROPBOX_ROOT" "$DEST_DIR" || return 1
   [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a KPP Mods probe directory symlink."; return 1; }
