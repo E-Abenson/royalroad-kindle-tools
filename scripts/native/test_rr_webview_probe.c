@@ -8,6 +8,14 @@
 #include <string.h>
 #include "rr_webview_probe.c"
 
+static void test_supported_process_targets(void) {
+    assert(rr_is_supported_process_name("KPPMainApp"));
+    assert(rr_is_supported_process_name("webreader"));
+    assert(!rr_is_supported_process_name("kindle_browser"));
+    assert(!rr_is_supported_process_name("mesquite"));
+    assert(!rr_is_supported_process_name((const char *)0));
+}
+
 static void test_persistent_monitor_decisions(void) {
     assert(rr_should_continue_probe(0, 1) == 1);
     assert(rr_should_continue_probe(1, 1) == 0);
@@ -79,12 +87,13 @@ static void test_utf8_sequence_is_not_split(void) {
 }
 
 int main(void) {
+    test_supported_process_targets();
     test_persistent_monitor_decisions();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
-    puts("WebReader Royal Road host, persistent monitoring, automatic upload triggers and bounded text tests passed.");
+    puts("KPPMainApp/WebReader Royal Road targeting, persistent monitoring, automatic upload triggers and bounded text tests passed.");
     return 0;
 }
