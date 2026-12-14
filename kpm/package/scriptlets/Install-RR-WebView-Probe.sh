@@ -24,7 +24,7 @@ RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
-TOOLS_VERSION=1.1.213
+TOOLS_VERSION=1.1.214
 CURRENT_STAGE=launcher
 FAILURE_RECORDED=0
 INSTALL_SUCCEEDED=0
@@ -36,6 +36,8 @@ STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"
 BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"
 LOCK_OWNED=0
+APPMGRD_STOPPED_BY_INSTALLER=0
+RESUME_CONTEXT=app://com.lab126.booklet.home
 HEARTBEAT_PID=
 WORKER_MODE=0
 BACKUP_MOVED=0
@@ -193,6 +195,11 @@ emit_failure_diagnostics() {
     esac
   done
   say "DIAG_BROWSER_PROCESSES_END"
+  diag_command "upstart-kppmainapp-status" /sbin/initctl status kppmainapp
+  diag_command "upstart-webreader-status" /sbin/initctl status webreader
+  diag_command "upstart-appmgrd-status" /sbin/initctl status appmgrd
+  if probe_module_loaded_in_job kppmainapp; then say "DIAG_PROBE_MAPPED_KPPMAINAPP=true"; else say "DIAG_PROBE_MAPPED_KPPMAINAPP=false"; fi
+  if probe_module_loaded_in_job webreader; then say "DIAG_PROBE_MAPPED_WEBREADER=true"; else say "DIAG_PROBE_MAPPED_WEBREADER=false"; fi
   if [ -n "${KPPMOD_CLI:-}" ] && [ -x "$KPPMOD_CLI" ]; then
     diag_command "kppmod-health" "$KPPMOD_CLI" --request health
     diag_command "kppmod-list" "$KPPMOD_CLI" list
@@ -220,6 +227,11 @@ cleanup() {
 }
 fail() {
   FAILURE_RECORDED=1
+  if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+    if ! restore_appmgrd_after_reload; then
+      say "CRITICAL: appmgrd restoration did not fully complete; see the Upstart/LIPC diagnostics below."
+    fi
+  fi
   say "ERROR: $*"
   screen_status "Failed - local log saved"
   emit_failure_diagnostics "$*"
@@ -329,6 +341,11 @@ installer_exit() {
     emit_failure_diagnostics "unexpected shell exit status $EXIT_STATUS"
     upload_failure_log_async
   fi
+  if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+    if ! restore_appmgrd_after_reload; then
+      say "CRITICAL: final appmgrd recovery attempt failed; the diagnostic report will include current Upstart state."
+    fi
+  fi
   cleanup
   # Retire the one-time launcher only after the worker has finished all script commands.
   # Unlinking SELF in the main body can truncate the shell's unread input on Kindle storage.
@@ -412,6 +429,234 @@ find_kppmainapp_pid() {
   done
   return 0
 }
+find_webreader_pid() {
+  for PROC in /proc/[0-9]*; do
+    EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+    case "$EXE" in */webreader) basename "$PROC"; return 0 ;; esac
+  done
+  return 0
+}
+
+probe_module_loaded_in_job() {
+  TARGET_JOB="$1"
+  for PROC in /proc/[0-9]*; do
+    [ -r "$PROC/maps" ] || continue
+    EXE="$(readlink "$PROC/exe" 2>/dev/null || :)"
+    case "$TARGET_JOB:$EXE" in
+      kppmainapp:*/KPPMainApp|kppmainapp:*/KPPMainAppV1|kppmainapp:*/KPPMainAppV2|webreader:*/webreader) ;;
+      *) continue ;;
+    esac
+    if grep -Fq 'libkppmods-rr-webview-probe.so' "$PROC/maps" 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+wait_for_probe_in_both_targets() {
+  WAIT_COUNT=0
+  while [ "$WAIT_COUNT" -lt 60 ]; do
+    if probe_module_loaded_in_job kppmainapp &&
+       probe_module_loaded_in_job webreader; then
+      return 0
+    fi
+    sleep 1
+    WAIT_COUNT=$((WAIT_COUNT + 1))
+  done
+  return 1
+}
+
+# Mirror KPP Mods' safe reload ordering: stop appmgrd first, remember the
+# active KPP settings context, then stop/restart KPPMainApp. KPP Mods r32
+# otherwise uses a normal Upstart stop that can loop for ~90 seconds.
+prepare_appmgrd_for_reload() {
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*)
+      ACTIVE_CONTEXT="$(/usr/bin/lipc-get-prop com.lab126.appmgrd activeContext 2>&1 || :)"
+      case "$ACTIVE_CONTEXT" in
+        *KPP_SETTINGS*)
+          SAVED_CONTEXT="$(printf '%s\n' "$ACTIVE_CONTEXT" | sed -n 's/.*\(app:\/\/[^[:space:]]*\).*/\1/p' | head -n 1)"
+          [ -z "$SAVED_CONTEXT" ] || RESUME_CONTEXT="$SAVED_CONTEXT"
+          ;;
+      esac
+      say "Saved Kindle interface resume context: $RESUME_CONTEXT"
+      if /sbin/initctl stop appmgrd; then
+        APPMGRD_STOPPED_BY_INSTALLER=1
+        say "Stopped appmgrd before KPPMainApp reload."
+      else
+        fail "Could not stop appmgrd before the controlled KPPMainApp reload: $APPMGRD_STATUS"
+      fi
+      ;;
+    *stop/waiting*)
+      say "appmgrd was already stopped; installer will not claim ownership of it."
+      ;;
+    *)
+      fail "appmgrd is in an unexpected state; refusing to begin KPPMainApp reload: $APPMGRD_STATUS"
+      ;;
+  esac
+}
+
+restore_appmgrd_after_reload() {
+  [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ] || return 0
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*)
+      say "appmgrd is already running after KPP Mods activation."
+      APPMGRD_STOPPED_BY_INSTALLER=0
+      ;;
+    *)
+      if /sbin/initctl start appmgrd; then
+        APPMGRD_STOPPED_BY_INSTALLER=0
+        say "Restarted appmgrd after KPPMainApp reload."
+      else
+        say "ERROR: Could not restart appmgrd."
+        return 1
+      fi
+      ;;
+  esac
+
+  APPMGRD_READY=0
+  APPMGRD_WAIT=0
+  APPMGRD_TAB="$(printf '\t')"
+  while [ "$APPMGRD_WAIT" -lt 60 ]; do
+    APPMGRD_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
+    case "$APPMGRD_PROBE" in
+      *"$APPMGRD_TAB"go*) APPMGRD_READY=1; break ;;
+    esac
+    sleep 1
+    APPMGRD_WAIT=$((APPMGRD_WAIT + 1))
+  done
+  [ "$APPMGRD_READY" -eq 1 ] || {
+    say "ERROR: KPPMainApp did not register with LIPC after appmgrd restart: $APPMGRD_PROBE"
+    return 1
+  }
+
+  if /usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT"; then
+    say "Restored Kindle interface context: $RESUME_CONTEXT"
+    return 0
+  fi
+  say "ERROR: Could not reopen the previous Kindle interface context: $RESUME_CONTEXT"
+  return 1
+}
+
+safe_kppmainapp_stop_abort() {
+  if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
+    if [ "$SAFE_STOP_REQUESTED" -eq 1 ]; then
+      kill -KILL "$SAFE_STOP_PID" 2>/dev/null || true
+    else
+      kill -CONT "$SAFE_STOP_PID" 2>/dev/null || true
+    fi
+  fi
+  fail "$1"
+}
+
+# KPP Mods r32's restartJob() sends a normal stop to KPPMainApp. Newer upstream
+# code first pauses the exact Upstart-owned process, clears only its own crash
+# marker, then asks Upstart to stop it. Doing this here makes r32 see
+# stop/waiting and avoids its repeated stop/start timeout and crash-recovery path.
+safe_stop_kppmainapp_for_reload() {
+  SAFE_STOP_PID=
+  SAFE_STOP_PAUSED=0
+  SAFE_STOP_REQUESTED=0
+  SAFE_STOP_STATUS=
+  SAFE_STOP_DEADLINE=$(($(date '+%s' 2>/dev/null || echo 0) + 30))
+
+  while :; do
+    SAFE_STOP_STATUS="$(/sbin/initctl status kppmainapp 2>&1 || :)"
+    case "$SAFE_STOP_STATUS" in
+      *stop/waiting*)
+        say "KPPMainApp Upstart job is already stopped; safe pre-reload stop is unnecessary."
+        return 0
+        ;;
+      *start/running*) break ;;
+    esac
+    SAFE_STOP_NOW="$(date '+%s' 2>/dev/null || echo 0)"
+    [ "$SAFE_STOP_NOW" -lt "$SAFE_STOP_DEADLINE" ] ||
+      fail "KPPMainApp Upstart job did not reach a stable start/running or stop/waiting state: $SAFE_STOP_STATUS"
+    sleep 1
+  done
+
+  SAFE_STOP_PID="$(printf '%s\n' "$SAFE_STOP_STATUS" | sed -n 's/.*process \([0-9][0-9]*\).*/\1/p')"
+  case "$SAFE_STOP_PID" in
+    ''|*[!0-9]*) fail "Could not identify the Upstart-owned KPPMainApp process from: $SAFE_STOP_STATUS" ;;
+  esac
+  SAFE_STOP_PROC="/proc/$SAFE_STOP_PID"
+  SAFE_STOP_EXE="$(readlink "$SAFE_STOP_PROC/exe" 2>/dev/null || :)"
+  case "$SAFE_STOP_EXE" in
+    */KPPMainApp|*/KPPMainAppV1|*/KPPMainAppV2) ;;
+    *) fail "Refusing to stop PID $SAFE_STOP_PID: it is not the stock KPPMainApp executable ($SAFE_STOP_EXE)." ;;
+  esac
+
+  kill -STOP "$SAFE_STOP_PID" 2>/dev/null ||
+    fail "Could not safely pause the Upstart-owned KPPMainApp process."
+  SAFE_STOP_PAUSED=1
+  SAFE_STOP_COUNT=0
+  SAFE_STOP_STATE=
+  while [ "$SAFE_STOP_COUNT" -lt 5 ]; do
+    SAFE_STOP_STATE="$(sed 's/.*) //' "$SAFE_STOP_PROC/stat" 2>/dev/null | cut -d ' ' -f 1 || :)"
+    case "$SAFE_STOP_STATE" in T|t) break ;; esac
+    sleep 1
+    SAFE_STOP_COUNT=$((SAFE_STOP_COUNT + 1))
+  done
+  case "$SAFE_STOP_STATE" in
+    T|t) ;;
+    *) safe_kppmainapp_stop_abort "KPPMainApp did not enter the stopped state after SIGSTOP." ;;
+  esac
+
+  SAFE_STOP_FLAG="$(tr '\000' '\n' < "$SAFE_STOP_PROC/environ" 2>/dev/null | sed -n 's/^KPPMAINAPP_FLAG_FILE=//p' | head -n 1 || :)"
+  SAFE_STOP_MARKER_ID=
+  if [ -n "$SAFE_STOP_FLAG" ]; then
+    case "$SAFE_STOP_FLAG" in
+      /tmp/*|/var/run/*) ;;
+      *) safe_kppmainapp_stop_abort "Refusing to alter KPP's crash marker outside /tmp or /var/run." ;;
+    esac
+    case "$SAFE_STOP_FLAG" in
+      *'/../'*|*'/./'*|*/..|*/.|*'//'*) safe_kppmainapp_stop_abort "KPP's crash marker path is not normalized; refusing to alter it." ;;
+    esac
+    if [ -e "$SAFE_STOP_FLAG" ] || [ -L "$SAFE_STOP_FLAG" ]; then
+      [ -f "$SAFE_STOP_FLAG" ] && [ ! -L "$SAFE_STOP_FLAG" ] ||
+        safe_kppmainapp_stop_abort "KPP's crash marker is not a regular file; refusing to alter it."
+      SAFE_STOP_MARKER_ID="$(stat -c '%d:%i' "$SAFE_STOP_FLAG" 2>/dev/null)" ||
+        safe_kppmainapp_stop_abort "Could not safely identify KPP's crash marker."
+    fi
+  fi
+
+  if ! /sbin/initctl stop --no-wait kppmainapp; then
+    safe_kppmainapp_stop_abort "Upstart refused the safe no-wait stop request for KPPMainApp."
+  fi
+  SAFE_STOP_REQUESTED=1
+
+  if [ -n "$SAFE_STOP_MARKER_ID" ] && { [ -e "$SAFE_STOP_FLAG" ] || [ -L "$SAFE_STOP_FLAG" ]; }; then
+    SAFE_STOP_CURRENT_ID="$(stat -c '%d:%i' "$SAFE_STOP_FLAG" 2>/dev/null || :)"
+    [ "$SAFE_STOP_CURRENT_ID" = "$SAFE_STOP_MARKER_ID" ] ||
+      safe_kppmainapp_stop_abort "KPP's crash marker changed during the safe stop; it was not removed."
+    rm -f "$SAFE_STOP_FLAG" ||
+      safe_kppmainapp_stop_abort "Could not clear KPP's verified crash marker before terminating the paused process."
+    say "Cleared the verified KPPMainApp crash marker for this controlled reload."
+  fi
+
+  kill -KILL "$SAFE_STOP_PID" 2>/dev/null ||
+    [ ! -d "$SAFE_STOP_PROC" ] ||
+    safe_kppmainapp_stop_abort "Could not terminate the paused KPPMainApp process after Upstart accepted the stop."
+  SAFE_STOP_COUNT=0
+  SAFE_STOP_CONFIRMED=0
+  while [ "$SAFE_STOP_COUNT" -lt 30 ]; do
+    SAFE_STOP_STATUS="$(/sbin/initctl status kppmainapp 2>&1 || :)"
+    case "$SAFE_STOP_STATUS" in
+      *stop/waiting*) SAFE_STOP_CONFIRMED=1; break ;;
+    esac
+    sleep 1
+    SAFE_STOP_COUNT=$((SAFE_STOP_COUNT + 1))
+  done
+  [ "$SAFE_STOP_CONFIRMED" -eq 1 ] ||
+    fail "KPPMainApp did not reach stop/waiting after its controlled stop: $SAFE_STOP_STATUS"
+
+  SAFE_STOP_PAUSED=0
+  SAFE_STOP_REQUESTED=0
+  say "KPPMainApp is safely stopped under Upstart; KPP Mods can now start it with the new probe configuration."
+}
+
 KPP_PID_BEFORE="$(find_kppmainapp_pid)"
 say "KPPMainApp PID before installation: ${KPP_PID_BEFORE:-not-running}"
 
@@ -546,16 +791,71 @@ if [ "$BACKUP_MOVED" -eq 1 ]; then
 fi
 
 KPP_PID_BEFORE_ENABLE="$(find_kppmainapp_pid)"
-screen_status "Activating probe - KPP reload"
-say "Requesting activation through the supported KPP Mods command."
-say "KPP Mods will safely reload KPPMainApp and WebReader to load the native extension; this is not a Kindle reboot or KPP Mods reinstall."
-ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)" ||
-  fail "KPP Mods failed to enable/activate royalroad-webview-probe: $ACTIVATE_OUTPUT"
-[ -z "$ACTIVATE_OUTPUT" ] || say "KPP Mods activation result: $ACTIVATE_OUTPUT"
+WEBREADER_PID_BEFORE_ENABLE="$(find_webreader_pid)"
+ACTIVATION_COMMAND=enable
+ACTIVATE_RC=0
+ACTIVATE_OUTPUT=
+
+if [ "$PREINSTALL_PROBE_ENABLED" = true ]; then
+  if probe_module_loaded_in_job kppmainapp && probe_module_loaded_in_job webreader; then
+    ACTIVATE_OUTPUT="Probe was already enabled and its native module was mapped in both target processes."
+    say "$ACTIVATE_OUTPUT"
+  else
+    ACTIVATION_COMMAND=reload
+    say "The broker already has the probe enabled, but runtime verification found a missing native mapping; requesting a targeted reload."
+  fi
+else
+  say "The probe is not enabled yet; requesting broker-managed enable."
+fi
+
+if [ -z "$ACTIVATE_OUTPUT" ]; then
+  screen_status "Preparing safe KPP reload"
+  say "Stopping appmgrd and preserving its active context before the KPPMainApp reload."
+  prepare_appmgrd_for_reload
+  say "Pausing and safely stopping the current KPPMainApp before broker activation."
+  safe_stop_kppmainapp_for_reload
+
+  screen_status "Activating probe - KPP reload"
+  say "Requesting KPP Mods broker command: $ACTIVATION_COMMAND royalroad-webview-probe."
+  say "The Kindle interface will be reloaded; this does not reboot the Kindle or reinstall KPP Mods."
+  if ACTIVATE_OUTPUT="$("$KPPMOD_CLI" "$ACTIVATION_COMMAND" royalroad-webview-probe </dev/null 2>&1)"; then
+    ACTIVATE_RC=0
+    [ -z "$ACTIVATE_OUTPUT" ] || say "KPP Mods activation result: $ACTIVATE_OUTPUT"
+  else
+    ACTIVATE_RC=$?
+    say "KPP Mods returned exit code $ACTIVATE_RC during activation: $ACTIVATE_OUTPUT"
+    say "Checking committed broker state and actual native-library mappings before treating this as a failure."
+  fi
+fi
+
+if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+  screen_status "Restoring Kindle interface"
+  restore_appmgrd_after_reload ||
+    fail "The KPP broker command returned, but the Kindle interface could not be fully restored."
+fi
+
 KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"
-say "KPPMainApp PID after KPP Mods activation: ${KPP_PID_AFTER_ENABLE:-not-running} (before: ${KPP_PID_BEFORE_ENABLE:-not-running})."
+KPP_PID_AFTER="$KPP_PID_AFTER_ENABLE"
+WEBREADER_PID_AFTER_ENABLE="$(find_webreader_pid)"
+say "KPPMainApp PID after activation: ${KPP_PID_AFTER_ENABLE:-not-running} (before: ${KPP_PID_BEFORE_ENABLE:-not-running})."
+say "WebReader PID after activation: ${WEBREADER_PID_AFTER_ENABLE:-not-running} (before: ${WEBREADER_PID_BEFORE_ENABLE:-not-running})."
 
 screen_status "Verifying enabled state"
+HEALTH_AFTER_OUTPUT=
+HEALTH_AFTER_READY=0
+HEALTH_WAIT=0
+while [ "$HEALTH_WAIT" -lt 20 ]; do
+  if HEALTH_AFTER_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1)" &&
+     printf '%s\n' "$HEALTH_AFTER_OUTPUT" | grep -Fq '"ready":true'; then
+    HEALTH_AFTER_READY=1
+    break
+  fi
+  sleep 1
+  HEALTH_WAIT=$((HEALTH_WAIT + 1))
+done
+[ "$HEALTH_AFTER_READY" -eq 1 ] ||
+  fail "KPP Mods did not return to a ready state after activation: $HEALTH_AFTER_OUTPUT"
+
 LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
   fail "Could not verify the extension list after KPP Mods activation: $LIST_OUTPUT"
 PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
@@ -565,9 +865,24 @@ if printf '%s\n' "$PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*tr
   PROBE_ENABLED=true
 else
   PROBE_ENABLED=false
-  fail "KPP Mods completed the enable request but still reports royalroad-webview-probe enabled=false."
+  fail "KPP Mods does not report royalroad-webview-probe enabled=true after activation."
 fi
-say "Verified: KPP Mods reports royalroad-webview-probe enabled=true after activation."
+say "Verified: KPP Mods reports royalroad-webview-probe enabled=true."
+
+if wait_for_probe_in_both_targets; then
+  say "Verified: the native probe library is mapped in both KPPMainApp and WebReader."
+else
+  PROBE_MAINAPP_MAPPED=false
+  PROBE_WEBREADER_MAPPED=false
+  probe_module_loaded_in_job kppmainapp && PROBE_MAINAPP_MAPPED=true
+  probe_module_loaded_in_job webreader && PROBE_WEBREADER_MAPPED=true
+  fail "KPP Mods reports enabled=true, but the native probe is not loaded in both target processes (KPPMainApp=$PROBE_MAINAPP_MAPPED, WebReader=$PROBE_WEBREADER_MAPPED; activation exit=$ACTIVATE_RC; output=$ACTIVATE_OUTPUT)."
+fi
+
+if [ "$ACTIVATE_RC" -ne 0 ]; then
+  say "The broker returned an activation error, but its enabled state, ready health, and both native-library mappings are verified; treating the completed runtime state as success."
+fi
+say "Verified: KPP Mods reports royalroad-webview-probe enabled=true and both target processes have loaded the native module."
 
 {
   printf '%s\n' "installed_version=$PROBE_VERSION"
@@ -580,11 +895,10 @@ say "Verified: KPP Mods reports royalroad-webview-probe enabled=true after activ
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
-# The EXIT handler removes the launcher after the worker has finished parsing and executing it.
 INSTALL_SUCCEEDED=1
 say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and activated by KPP Mods."
-say "KPP Mods confirmed enabled=true. Its supported activation operation reloaded the affected browser processes; no Kindle reboot or KPP Mods reinstall was performed."
-say "The native probe is now active in the KPPMainApp and WebReader process configurations."
+say "KPP Mods confirmed enabled=true, healthy broker state, and the native module mapped in both target processes."
+say "The Kindle interface was reloaded without a Kindle reboot or KPP Mods reinstall."
 say "The URL is used only for an internal royalroad.com host check and is never logged; no cookies or JavaScript execution are used."
 screen_status "Installed - probe enabled"
 exit 0

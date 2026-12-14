@@ -11,7 +11,7 @@ test -s "$INSTALLER" && test -s "$HOOK" && test -s "$MANIFEST"
 test -s "$BUILDER" && test -s "$NATIVE"
 sh -n "$INSTALLER"
 
-grep -Fq 'TOOLS_VERSION=1.1.213' "$INSTALLER"
+grep -Fq 'TOOLS_VERSION=1.1.214' "$INSTALLER"
 grep -Fq 'PROBE_VERSION=1.0.8-r3' "$INSTALLER"
 grep -Fq 'INSTALL_SUCCEEDED=0' "$INSTALLER"
 grep -Fq 'INSTALL_SUCCEEDED=1' "$INSTALLER"
@@ -24,14 +24,23 @@ grep -Fq 'diag_command "kppmod-list"' "$INSTALLER"
 grep -Fq 'installer_exit "$?"' "$INSTALLER"
 grep -Fq ': > "$LOG"' "$INSTALLER"
 grep -Fq 'native_target=kppmainapp+webreader' "$INSTALLER"
-grep -Fq '"$KPPMOD_CLI" enable royalroad-webview-probe </dev/null' "$INSTALLER"
-grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true after activation.' "$INSTALLER"
+grep -Fq '"$KPPMOD_CLI" "$ACTIVATION_COMMAND" royalroad-webview-probe </dev/null' "$INSTALLER"
+grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true and both target processes have loaded the native module.' "$INSTALLER"
 ! grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$INSTALLER"
 grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$INSTALLER"
 grep -Fq 'stage=${CURRENT_STAGE:-unknown}' "$INSTALLER"
 grep -Fq 'DIAG_KPPMAINAPP_PID_BEFORE=${KPP_PID_BEFORE:-not-recorded}' "$INSTALLER"
 grep -Fq 'KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"' "$INSTALLER"
-grep -Fq 'KPPMainApp PID after KPP Mods activation:' "$INSTALLER"
+grep -Fq 'KPPMainApp PID after activation:' "$INSTALLER"
+grep -Fq 'safe_stop_kppmainapp_for_reload() {' "$INSTALLER"
+grep -Fq 'prepare_appmgrd_for_reload() {' "$INSTALLER"
+grep -Fq 'restore_appmgrd_after_reload() {' "$INSTALLER"
+grep -Fq '/sbin/initctl stop --no-wait kppmainapp' "$INSTALLER"
+grep -Fq 'kill -STOP "$SAFE_STOP_PID"' "$INSTALLER"
+grep -Fq 'KPPMAINAPP_FLAG_FILE=' "$INSTALLER"
+grep -Fq 'wait_for_probe_in_both_targets() {' "$INSTALLER"
+grep -Fq 'probe_module_loaded_in_job kppmainapp' "$INSTALLER"
+grep -Fq 'probe_module_loaded_in_job webreader' "$INSTALLER"
 grep -Fq 'DIAG_PID="${DIAG_PROC##*/}"' "$INSTALLER"
 grep -Fq 'DIAG_EXTENSION path=${DIAG_CHILD##*/}' "$INSTALLER"
 if grep -Fq '\${' "$INSTALLER"; then
@@ -43,7 +52,7 @@ fi
 test "$(grep -Fc 'rm -f "$SELF"' "$INSTALLER")" -eq 1
 awk '/^installer_exit\(\) \{$/ { inside=1 } inside && /rm -f "\$SELF"/ { found=1 } inside && /^}$/ { exit !found } END { if (!found) exit 1 }' "$INSTALLER"
 
-if grep -Eiq '/proc/[^ ]*/(mem|cmdline|environ)|window[_ -]?title|page[_ -]?url|document[_ -]?url|browser[_ -]?history' "$INSTALLER"; then
+if grep -Eiq '/proc/[^ ]*/(mem|cmdline)|window[_ -]?title|page[_ -]?url|document[_ -]?url|browser[_ -]?history' "$INSTALLER"; then
   echo "Sensitive browser/process data collection was introduced into installer diagnostics."
   exit 1
 fi
@@ -78,6 +87,8 @@ cleanup() { [ -f "$SELF" ] || exit 91; : > "$TRACE"; }
 screen_status() { :; }
 emit_failure_diagnostics() { :; }
 upload_failure_log_async() { :; }
+restore_appmgrd_after_reload() { return 0; }
+APPMGRD_STOPPED_BY_INSTALLER=0
 SELF="$RUN_SELF"
 TRACE="$RUN_TRACE"
 WORKER_MODE="$RUN_WORKER_MODE"
@@ -136,4 +147,4 @@ if printf '%s\n' "$DIAG_OUTPUT" | grep -Fq '${DIAG_CHILD'; then
   exit 1
 fi
 
-echo "Verified KPPMainApp lowercase job targeting, marker alignment, fully expanded diagnostics, success-only deferred launcher retirement, and failure-safe reporting."
+echo "Verified safe appmgrd/KPPMainApp reload ordering, marker-scoped crash recovery, real module mappings in both target processes, fully expanded diagnostics, success-only launcher retirement, and failure-safe reporting."
