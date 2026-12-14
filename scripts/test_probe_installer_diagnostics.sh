@@ -87,6 +87,8 @@ cleanup() { [ -f "$SELF" ] || exit 91; : > "$TRACE"; }
 screen_status() { :; }
 emit_failure_diagnostics() { :; }
 upload_failure_log_async() { :; }
+restore_appmgrd_after_reload() { return 0; }
+APPMGRD_STOPPED_BY_INSTALLER=0
 SELF="$RUN_SELF"
 TRACE="$RUN_TRACE"
 WORKER_MODE="$RUN_WORKER_MODE"
