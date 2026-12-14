@@ -282,7 +282,7 @@ INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {pri
 # partially completed package operation without requiring a fresh download.
 RECOVERY_ROOT=/mnt/us/.royalroadtools/kppmods-recovery
 if mkdir -p "$RECOVERY_ROOT" 2>/dev/null && [ ! -L "$RECOVERY_ROOT" ]; then
-  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$$."
+  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$$"
   set --
   set -- "$@" usr/bin/kppmod
   [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
