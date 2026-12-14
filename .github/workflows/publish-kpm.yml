@@ -59,8 +59,8 @@ jobs:
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          pattern='^[[:space:]]*\\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\\][[:space:]]*$'
-          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\\[,/[/g; s/,,/,/g; s/,\\]/]/g'
+          pattern='^[[:space:]]*\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\][[:space:]]*$'
+          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/]/g'
           grep -Fq 'ARRAY_PATTERN=' "$installer"
           grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
           grep -Fq 'screen_status "Enabling WebView probe"' "$installer"
