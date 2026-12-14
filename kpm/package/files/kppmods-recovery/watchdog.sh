@@ -111,7 +111,7 @@ while :; do
       STABLE_START="$NOW"
       UI_FAILURE_START=0
       if [ "$CHANGE_COUNT" -ge 3 ]; then
-        trigger_recovery "KPPMainApp restarted repeatedly"
+        trigger_recovery "KPP restart loop"
         INCIDENT_SEEN=1
       fi
     else
@@ -123,7 +123,7 @@ while :; do
           [ "$UI_FAILURE_START" -ne 0 ] || UI_FAILURE_START="$NOW"
           if [ "$((NOW - UI_FAILURE_START))" -ge 90 ]; then
             say "KPPMainApp has remained running without LIPC readiness for at least 90 seconds."
-            trigger_recovery "KPPMainApp LIPC did not become ready"
+            trigger_recovery "KPP LIPC not ready"
             INCIDENT_SEEN=1
           fi
           ;;
@@ -153,18 +153,12 @@ while :; do
       [ "$NO_PID_START" -ne 0 ] || NO_PID_START="$NOW"
       if [ "$((NOW - NO_PID_START))" -ge 25 ]; then
         say "KPPMainApp has no running Upstart process for at least 25 seconds: $STATUS"
-        trigger_recovery "KPPMainApp process stopped"
+        trigger_recovery "KPPMainApp not running"
         INCIDENT_SEEN=1
       fi
     fi
   fi
 
-  if [ -e "$ROOT/incident-active" ]; then
-    if [ "$INCIDENT_SEEN" -eq 1 ]; then
-      show "KPP UI RECOVERING" "Safe mode requested" "Report saved locally"
-    else
-      show "KPP RECOVERED" "Optional extensions" "remain disabled"
-    fi
-  fi
+  # Recovery launcher owns the screen after trigger_recovery().
   sleep 3
 done
