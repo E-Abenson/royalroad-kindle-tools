@@ -101,6 +101,9 @@ fail() {
 finish() {
   RC="$1"
   trap - EXIT HUP INT TERM
+  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
+    restore_appmgrd_after_reload || say "CRITICAL: appmgrd restoration failed during final cleanup."
+  fi
   cleanup
   if [ "$RC" -ne 0 ] && [ "$FAILURE_REPORTED" -eq 0 ]; then upload_log_async; fi
   exit "$RC"
@@ -407,9 +410,12 @@ done
 restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
 
 if [ "$MODE" = restore-last-good ]; then
+  rm -f "$BACKUP_ROOT/safe-mode-active"
   say "SUCCESS: the last-known-good extension choices were restored."
   screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
 else
+  : > "$BACKUP_ROOT/safe-mode-active"
+  chmod 600 "$BACKUP_ROOT/safe-mode-active" 2>/dev/null || true
   say "SUCCESS: KPPMainApp returned in safe mode; optional extensions remain installed but disabled."
   screen_status "KPP RECOVERED" "Safe mode active" "No reinstall needed"
 fi
