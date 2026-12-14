@@ -352,6 +352,17 @@ restore_webreader_after_reload() {
   say "ERROR: WebReader did not return to start/running after KPP recovery: $WEBREADER_STATUS"
   return 1
 }
+start_kppmods_from_saved_state() {
+  # A previous apply may have partially restarted KPP. Quiesce both UI
+  # processes again before kppmods-start prepares or switches the runtime cache.
+  safe_stop_kppmainapp_for_reload
+  stop_webreader_for_cache_safety
+  [ -s "$SDK_RUN" ] && [ -x "$SDK_START" ] ||
+    fail "The SDK runner or KPP Mods startup helper is unavailable."
+  say "Starting KPP Mods from the saved safe configuration with KPPMainApp and WebReader stopped."
+  /bin/sh "$SDK_RUN" "$SDK_START" >>"$LOG" 2>&1 &
+}
+
 
 safe_kppmainapp_stop_abort() {
   if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
@@ -446,16 +457,13 @@ case "$HEALTH_OUTPUT" in
     if "$KPPMOD_CLI" apply "$NEW_DISABLED" </dev/null >>"$LOG" 2>&1; then
       say "KPP Mods broker accepted the recovery configuration."
     else
-      say "WARNING: broker activation returned an error; the persistent safe configuration is saved and startup recovery will retry."
-      [ -s "$SDK_RUN" ] && [ -x "$SDK_START" ] &&
-        /bin/sh "$SDK_RUN" "$SDK_START" >>"$LOG" 2>&1 &
+      say "WARNING: broker activation returned an error; the persistent safe configuration is saved."
+      start_kppmods_from_saved_state
     fi
     ;;
   *)
     say "KPP Mods broker is not ready; requesting the normal startup sequence with the saved safe state."
-    [ -s "$SDK_RUN" ] && [ -x "$SDK_START" ] ||
-      fail "The SDK runner or KPP Mods startup helper is unavailable."
-    /bin/sh "$SDK_RUN" "$SDK_START" >>"$LOG" 2>&1 &
+    start_kppmods_from_saved_state
     ;;
 esac
 
