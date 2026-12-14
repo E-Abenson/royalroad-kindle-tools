@@ -61,6 +61,8 @@ upload_report() {
 trigger_recovery() {
   [ ! -e "$ROOT/incident-active" ] || return 0
   : > "$ROOT/incident-active"
+  : > "$ROOT/safe-mode-active"
+  chmod 600 "$ROOT/incident-active" "$ROOT/safe-mode-active" 2>/dev/null || true
   cp "$ROOT/last-good-disabled.json" "$ROOT/pre-recovery-last-good-disabled.json" 2>/dev/null || true
   say "KPPMainApp entered a repeated restart/stop condition; requesting automatic safe mode."
   show "KPP UI RESTART LOOP" "Disabling optional" "extensions safely"
@@ -81,6 +83,7 @@ WINDOW_START=0
 CHANGE_COUNT=0
 NO_PID_START=0
 STABLE_START=0
+UI_FAILURE_START=0
 INCIDENT_SEEN=0
 
 while :; do
@@ -108,9 +111,27 @@ while :; do
         INCIDENT_SEEN=1
       fi
     else
+      APP_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
+      APP_TAB="$(printf '\t')"
+      case "$APP_PROBE" in
+        *"$APP_TAB"go*) UI_FAILURE_START=0 ;;
+        *)
+          [ "$UI_FAILURE_START" -ne 0 ] || UI_FAILURE_START="$NOW"
+          if [ "$((NOW - UI_FAILURE_START))" -ge 90 ]; then
+            say "KPPMainApp has remained running without LIPC readiness for at least 90 seconds."
+            trigger_recovery
+            INCIDENT_SEEN=1
+          fi
+          ;;
+      esac
       if [ "$((NOW - STABLE_START))" -ge 120 ]; then
-        if [ -s /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json ]; then
+        # Do not overwrite the known-good settings with the all-disabled safe
+        # configuration after an automatic recovery.
+        if [ ! -e "$ROOT/safe-mode-active" ] &&
+           [ -s /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json ] &&
+           [ ! -L /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json ]; then
           cp /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json "$ROOT/last-good-disabled.json.new" 2>/dev/null &&
+            chmod 600 "$ROOT/last-good-disabled.json.new" 2>/dev/null &&
             mv -f "$ROOT/last-good-disabled.json.new" "$ROOT/last-good-disabled.json" 2>/dev/null || true
         fi
         if [ "$INCIDENT_SEEN" -eq 1 ]; then
