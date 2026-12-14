@@ -2,12 +2,10 @@
 # Exercise the exact recovery function embedded in the Kindle installer.
 set -eu
 
-ROOT="${TMPDIR:-/tmp}/rr-probe-recovery-test.$$"
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/rr-probe-recovery-test.XXXXXX")"
 INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 EXTRACTED="$ROOT/recovery-function.sh"
 trap 'rm -rf "$ROOT"' EXIT HUP INT TERM
-mkdir -p "$ROOT"
-
 awk '
   /^recover_legacy_extension_artifacts\(\) \{$/ { inside=1 }
   inside { print }
@@ -46,12 +44,15 @@ BACKUP_MOVED=0
 mkdir -p "$PROBE_DIR" "$EXTENSION_PARENT"
 make_probe "$EXTENSION_DIR"
 make_probe "$EXTENSION_PARENT/.royalroad-webview-probe.backup.12122"
+mkdir -p "$EXTENSION_PARENT/.royalroad-webview-probe.backup.12124"
+printf '%s\\n' 'incomplete backup' > "$EXTENSION_PARENT/.royalroad-webview-probe.backup.12124/partial"
 mkdir -p "$EXTENSION_PARENT/.royalroad-webview-probe.new.12123"
 printf '%s\n' 'partial stage' > "$EXTENSION_PARENT/.royalroad-webview-probe.new.12123/partial"
 recover_legacy_extension_artifacts
 assert_no_legacy_scan_entries
 [ -s "$EXTENSION_DIR/manifest.json" ]
 [ -s "$PROBE_DIR/legacy-extension-artifacts/.royalroad-webview-probe.backup.12122/lib/libkppmods-rr-webview-probe.so" ]
+[ -s "$PROBE_DIR/legacy-extension-artifacts/.royalroad-webview-probe.backup.12124/partial" ]
 [ -s "$PROBE_DIR/legacy-extension-artifacts/.royalroad-webview-probe.new.12123/partial" ]
 
 # Case 2: when no live extension exists, restore a valid backup in place so
