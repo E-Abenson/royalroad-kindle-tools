@@ -91,6 +91,7 @@ jobs:
           grep -Fq 'install_private_kppmods_recovery()' kpm/package/install.sh
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/install.sh
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'initctl start royalroad-kppmods-recovery' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'safe_stop_kppmainapp_for_reload()' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'restore_appmgrd_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'stop_webreader_for_cache_safety()' kpm/package/scriptlets/KPP-Recovery.sh
