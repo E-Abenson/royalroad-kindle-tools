@@ -30,6 +30,8 @@ grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true after 
 grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$INSTALLER"
 grep -Fq 'stage=${CURRENT_STAGE:-unknown}' "$INSTALLER"
 grep -Fq 'DIAG_KPPMAINAPP_PID_BEFORE=${KPP_PID_BEFORE:-not-recorded}' "$INSTALLER"
+grep -Fq 'KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"' "$INSTALLER"
+grep -Fq 'KPPMainApp PID after KPP Mods activation:' "$INSTALLER"
 grep -Fq 'DIAG_PID="${DIAG_PROC##*/}"' "$INSTALLER"
 grep -Fq 'DIAG_EXTENSION path=${DIAG_CHILD##*/}' "$INSTALLER"
 if grep -Fq '\${' "$INSTALLER"; then
