@@ -161,6 +161,7 @@ jobs:
           grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
           grep -Fq 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' kpm/package/install.sh
+          grep -Fq 'KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"' kpm/package/install.sh
           test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, preserved enable state, and detached failure uploads."
