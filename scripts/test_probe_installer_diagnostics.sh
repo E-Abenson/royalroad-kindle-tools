@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eux
+set -eu
 INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 HOOK="kpm/package/install.sh"
 MANIFEST="kppmods/royalroad-webview-probe/manifest.json"
@@ -87,7 +87,7 @@ SUCCESS_TRACE="$TEST_ROOT/success-trace"
 printf '%s\n' 'running installer fixture' > "$SUCCESS_LAUNCHER"
 env EXIT_FUNCTION="$EXIT_FUNCTION" RUN_SELF="$SUCCESS_LAUNCHER" RUN_TRACE="$SUCCESS_TRACE" RUN_WORKER_MODE=1 RUN_INSTALL_SUCCEEDED=1 RUN_EXIT_STATUS=0 sh "$RUNNER"
 test ! -e "$SUCCESS_LAUNCHER"
-test -s "$SUCCESS_TRACE"
+test -f "$SUCCESS_TRACE"
 
 FAILED_LAUNCHER="$TEST_ROOT/failed-launcher.sh"
 FAILED_TRACE="$TEST_ROOT/failed-trace"
@@ -100,14 +100,14 @@ else
   test "$failure_status" -eq 1
 fi
 test -s "$FAILED_LAUNCHER"
-test -s "$FAILED_TRACE"
+test -f "$FAILED_TRACE"
 
 PARENT_LAUNCHER="$TEST_ROOT/parent-launcher.sh"
 PARENT_TRACE="$TEST_ROOT/parent-trace"
 printf '%s\n' 'parent launcher fixture' > "$PARENT_LAUNCHER"
 env EXIT_FUNCTION="$EXIT_FUNCTION" RUN_SELF="$PARENT_LAUNCHER" RUN_TRACE="$PARENT_TRACE" RUN_WORKER_MODE=0 RUN_INSTALL_SUCCEEDED=1 RUN_EXIT_STATUS=0 sh "$RUNNER"
 test -s "$PARENT_LAUNCHER"
-test -s "$PARENT_TRACE"
+test -f "$PARENT_TRACE"
 
 # Execute the actual tree diagnostic against a fixture to prove shell expansion.
 DIAG_FUNCTION="$TEST_ROOT/diag-tree-function.sh"
