@@ -93,6 +93,10 @@ jobs:
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
           grep -Fq 'safe_stop_kppmainapp_for_reload()' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'restore_appmgrd_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
+          grep -Fq 'stop_webreader_for_cache_safety()' kpm/package/scriptlets/KPP-Recovery.sh
+          grep -Fq 'restore_webreader_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
+          grep -Fq 'start_kppmods_from_saved_state()' kpm/package/scriptlets/KPP-Recovery.sh
+          grep -Fq 'flock -u 8' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'runtime_cache=unchanged' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           ! grep -Eq 'kppmod[[:space:]]+(enable|reload)|--prepare-runtime|initctl[[:space:]]+stop' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           echo "Verified recovery launcher, independent watchdog, reversible safe mode and private core backup."
