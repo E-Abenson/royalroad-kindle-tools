@@ -363,6 +363,16 @@ jobs:
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/KPP-Recovery.sh
+          test -s kpm/package/files/kppmods-recovery/common.sh
+          test -s kpm/package/files/kppmods-recovery/watchdog.sh
+          test -s kpm/package/files/kppmods-recovery/royalroad-kppmods-recovery.conf
+          test -s scripts/test_kppmods_recovery.sh
+          grep -Fq 'install-launcher|KPP-Recovery.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
+          grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/install.sh
+          grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
+          grep -Fq 'deferred-activation-no-live-cache-mutation-v1' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
           grep -Fq 'installed_version=1.0.8-r3' kpm/package/install.sh
@@ -733,6 +743,10 @@ jobs:
           grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
           test "$(wc -l < "$RUNNER_TEMP/rr-webview-probe-payload-files.txt" | tr -d ' ')" = "2"
           grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/KPP-Recovery.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kppmods-recovery/common.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kppmods-recovery/watchdog.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'files/kppmods-recovery/royalroad-kppmods-recovery.conf' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kpp-x11-active-window' dist/PACKAGE-CONTENTS.txt
           tar -xOzf "$PACKAGE" files/kpp-x11-active-window > "$RUNNER_TEMP/kpp-x11-active-window"
           test -s "$RUNNER_TEMP/kpp-x11-active-window"
