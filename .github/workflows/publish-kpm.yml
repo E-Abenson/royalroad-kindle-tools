@@ -105,6 +105,10 @@ jobs:
             exit 1
           fi
           echo "Verified first-install disabling, preservation of existing enabled/disabled choices, and safe compact-array editing."
+      - name: Test recovery of legacy KPP Mods extension transaction directories
+        run: |
+          set -eu
+          sh scripts/test_probe_legacy_backup_recovery.sh
       - name: Verify direct KPP Mods source-store installation without restarting KPP
         run: |
           set -eu
@@ -112,7 +116,13 @@ jobs:
           grep -Fq 'PAYLOAD_NAME=rr-webview-probe-payload.tar.gz' "$installer"
           grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
           grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
-          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"' "$installer"
+          grep -Fq 'INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$"' "$installer"
+          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$"' "$installer"
+          grep -Fq 'recover_legacy_extension_artifacts() {' "$installer"
+          grep -Fq 'recover_legacy_extension_artifacts' "$installer"
+          grep -Fq 'for LEGACY_ARTIFACT in' "$installer"
+          grep -Fq 'Preserved legacy probe transaction directory outside the KPP Mods scan path' "$installer"
+          ! grep -Fq 'INSTALL_STAGE="$EXTENSION_PARENT/' "$installer"
           grep -Fq 'rollback directory inside the KPP Mods extension scan path' "$installer"
           ! grep -Fq 'BACKUP_DIR="$EXTENSION_PARENT/.royalroad-webview-probe.backup.$$"' "$installer"
           grep -Fq 'KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"' "$installer"
