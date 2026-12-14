@@ -219,6 +219,10 @@ printf '%s\n' "$NEW_DISABLED" > "$TEMP_STATE" || fail "Could not stage the recov
 chmod 600 "$TEMP_STATE" || fail "Could not protect the recovery extension configuration."
 mv -f "$TEMP_STATE" "$DISABLED_FILE" || fail "Could not atomically save the recovery extension configuration."
 TEMP_STATE=
+# Release the runtime settings lock before asking the broker to apply the same
+# state; the broker mirrors disabled.json under this lock.
+flock -u 8 || fail "Could not release the KPP Mods state lock after saving safe mode."
+exec 8>&-
 say "$RESTORE_LABEL."
 say "Saved disabled extension set: $NEW_DISABLED"
 
