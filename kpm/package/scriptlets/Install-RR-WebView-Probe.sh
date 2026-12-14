@@ -553,7 +553,7 @@ ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)
   fail "KPP Mods failed to enable/activate royalroad-webview-probe: $ACTIVATE_OUTPUT"
 [ -z "$ACTIVATE_OUTPUT" ] || say "KPP Mods activation result: $ACTIVATE_OUTPUT"
 KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"
-say "KPPMainApp PID after KPP Mods activation: \${KPP_PID_AFTER_ENABLE:-not-running} (before: \${KPP_PID_BEFORE_ENABLE:-not-running})."
+say "KPPMainApp PID after KPP Mods activation: ${KPP_PID_AFTER_ENABLE:-not-running} (before: ${KPP_PID_BEFORE_ENABLE:-not-running})."
 
 screen_status "Verifying enabled state"
 LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
