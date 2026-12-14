@@ -95,6 +95,9 @@ fail() {
   if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
     restore_appmgrd_after_reload || say "CRITICAL: appmgrd could not be restored automatically."
   fi
+  if [ "$WEBREADER_RESTART_REQUIRED" -eq 1 ]; then
+    restore_webreader_after_reload || say "CRITICAL: WebReader could not be restored automatically."
+  fi
   upload_log_async
   cleanup
   exit 1
@@ -104,6 +107,9 @@ finish() {
   trap - EXIT HUP INT TERM
   if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
     restore_appmgrd_after_reload || say "CRITICAL: appmgrd restoration failed during final cleanup."
+  fi
+  if [ "$WEBREADER_RESTART_REQUIRED" -eq 1 ]; then
+    restore_webreader_after_reload || say "CRITICAL: WebReader restoration failed during final cleanup."
   fi
   cleanup
   if [ "$RC" -ne 0 ] && [ "$FAILURE_REPORTED" -eq 0 ]; then upload_log_async; fi
