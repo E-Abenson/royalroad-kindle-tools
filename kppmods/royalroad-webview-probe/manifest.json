@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
   "id": "royalroad-webview-probe",
-  "version": "1.0.8-r2",
+  "version": "1.0.8-r3",
   "title": "Royal Road Chapter Content Diagnostic",
-  "description": "Read-only diagnostic for KPPMainApp and WebReader. Prefers a bounded sample from the .chapter-content DOM element, falls back to body text, reports DOM selector API availability, and reports whether the legacy JavaScript-return symbol is exported without calling it (its ABI is not verified). KPPMainApp owns the initial waiting-state Dropbox report; either process can upload a successful sample report.",
+  "description": "Read-only diagnostic for KPPMainApp and WebReader. Uses the lowercase KPP Mods process job ID kppmainapp so the module is loaded into KPPMainApp. Prefers a bounded sample from the .chapter-content DOM element, falls back to body text, reports separate WebView URI/host/visibility/mapping counts, and reports legacy JavaScript-return API availability without calling it (its ABI is not verified).",
   "modules": [
     {
       "id": "webview-probe-kppmainapp",
-      "process": "KPPMainApp",
+      "process": "kppmainapp",
       "path": "lib/libkppmods-rr-webview-probe.so"
     },
     {

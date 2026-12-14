@@ -9,7 +9,7 @@ SELF="$DOCS/Install-RR-WebView-Probe.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 PROBE_DIR="$PROJECT_ROOT/kppmods"
 PAYLOAD_NAME=rr-webview-probe-payload.tar.gz
-PROBE_VERSION=1.0.8-r2
+PROBE_VERSION=1.0.8-r3
 PAYLOAD="$PROBE_DIR/$PAYLOAD_NAME"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
@@ -20,10 +20,13 @@ EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"
 # Pinned KPP Mods r32 scans this generated runtime cache, not the SDK source tree.
 RUNTIME_EXTENSION_PARENT="/var/local/kppmods/current/lib/kppmods/extensions"
 RUNTIME_EXTENSION_DIR="$RUNTIME_EXTENSION_PARENT/royalroad-webview-probe"
-RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v1
+RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
+TOOLS_VERSION=1.1.209
+CURRENT_STAGE=launcher
+FAILURE_RECORDED=0
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
@@ -47,13 +50,15 @@ elif [ "$#" -ne 0 ]; then
 fi
 
 mkdir -p "$PROBE_DIR"
-: >> "$LOG"
+: > "$LOG"
 chmod 600 "$LOG"
 exec >>"$LOG" 2>&1
 
 say() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo now)" "$*"
 }
+say "INSTALLER_CONTEXT tools_version=$TOOLS_VERSION probe_payload_version=$PROBE_VERSION recovery_schema=$RECOVERY_SCHEMA run_id=$TXN_ID"
+say "INSTALLER_CONTEXT local_time=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown) utc_time=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unknown)"
 draw_status() {
   STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
   ELAPSED_TEXT="$2"
@@ -64,6 +69,7 @@ draw_status() {
   fi
 }
 screen_status() {
+  CURRENT_STAGE="$1"
   STATUS_TEXT="$(printf '%s\n' "$1" | awk '{print substr($0,1,28)}')"
   STATUS_STARTED="$(date '+%s' 2>/dev/null || echo 0)"
   printf '%s\n%s\n' "$STATUS_TEXT" "$STATUS_STARTED" > "$STATUS_FILE"
@@ -118,6 +124,81 @@ upload_failure_log_async() {
     </dev/null >/dev/null 2>&1 &
   return 0
 }
+
+diag_command() {
+  DIAG_LABEL="$1"
+  shift
+  if DIAG_OUTPUT="$("$@" 2>&1)"; then DIAG_RC=0; else DIAG_RC=$?; fi
+  say "DIAG_COMMAND label=$DIAG_LABEL exit_code=$DIAG_RC"
+  printf '%s\n' "$DIAG_OUTPUT" | head -c 8192
+  printf '\n'
+}
+diag_tree() {
+  DIAG_SCOPE="$1"
+  DIAG_PARENT="$2"
+  say "DIAG_TREE_BEGIN scope=$DIAG_SCOPE path=$DIAG_PARENT"
+  if [ -L "$DIAG_PARENT" ]; then say "DIAG_TREE scope=$DIAG_SCOPE result=symlink"; return 0; fi
+  if [ ! -d "$DIAG_PARENT" ]; then say "DIAG_TREE scope=$DIAG_SCOPE result=missing-or-not-directory"; return 0; fi
+  ls -lan "$DIAG_PARENT" 2>&1 | head -n 80 || true
+  for DIAG_CHILD in "$DIAG_PARENT"/* "$DIAG_PARENT"/.[!.]* "$DIAG_PARENT"/..?*; do
+    [ -d "$DIAG_CHILD" ] && [ ! -L "$DIAG_CHILD" ] || continue
+    DIAG_MANIFEST="$DIAG_CHILD/manifest.json"
+    if [ -s "$DIAG_MANIFEST" ]; then
+      say "DIAG_EXTENSION path=\${DIAG_CHILD##*/}"
+      grep -E '"(id|version|process|path)"[[:space:]]*:' "$DIAG_MANIFEST" 2>/dev/null | head -n 20 || true
+    else
+      say "DIAG_EXTENSION path=\${DIAG_CHILD##*/} manifest=missing"
+    fi
+  done
+  say "DIAG_TREE_END scope=$DIAG_SCOPE"
+}
+emit_failure_diagnostics() {
+  DIAG_REASON="$1"
+  say "FAILURE_DIAGNOSTICS_BEGIN"
+  say "DIAG_CONTEXT reason=$DIAG_REASON stage=\${CURRENT_STAGE:-unknown} tools_version=$TOOLS_VERSION probe_payload_version=$PROBE_VERSION recovery_schema=$RECOVERY_SCHEMA run_id=$TXN_ID"
+  say "DIAG_TIME local=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown) utc=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unknown)"
+  diag_command "uname" uname -a
+  diag_command "uid" id -u
+  say "DIAG_PATHS self=$SELF payload=$PAYLOAD checksum=$CHECKSUM sdk_root=$SDK_ROOT source_scan=$EXTENSION_PARENT runtime_scan=$RUNTIME_EXTENSION_PARENT probe_dir=$PROBE_DIR"
+  say "DIAG_KPPMAINAPP_PID_BEFORE=\${KPP_PID_BEFORE:-not-recorded} PID_AFTER=\${KPP_PID_AFTER:-not-recorded}"
+  if command -v sha256sum >/dev/null 2>&1; then diag_command "installer-and-payload-sha256" sha256sum "$SELF" "$PAYLOAD" "$CHECKSUM"; else say "DIAG_SHA256 unavailable"; fi
+  if [ -s "$PAYLOAD" ] && command -v tar >/dev/null 2>&1; then diag_command "payload-archive-members" tar -tzf "$PAYLOAD"; fi
+  say "DIAG_KPPMODS_SETUP_MARKER_BEGIN"
+  if [ -s "$KPPMODS_MARKER" ] && [ ! -L "$KPPMODS_MARKER" ]; then
+    grep -E '^(package_version|kppmods_version|sdk_version|setup_version)=' "$KPPMODS_MARKER" 2>/dev/null | head -n 20 || true
+  else say "DIAG_KPPMODS_SETUP_MARKER missing-or-unreadable"; fi
+  say "DIAG_KPPMODS_SETUP_MARKER_END"
+  say "DIAG_PROBE_INSTALL_MARKER_BEGIN"
+  if [ -s "$PROBE_DIR/rr-webview-probe-installed" ] && [ ! -L "$PROBE_DIR/rr-webview-probe-installed" ]; then
+    grep -E '^(installed_version|runtime_recovery_schema|extension_id|enabled|enabled_before_install|install_method|native_target|installed_at)=' "$PROBE_DIR/rr-webview-probe-installed" 2>/dev/null | head -n 20 || true
+  else say "DIAG_PROBE_INSTALL_MARKER missing-or-unreadable"; fi
+  say "DIAG_PROBE_INSTALL_MARKER_END"
+  say "DIAG_DISABLED_STATE_BEGIN"
+  if [ -s "$DISABLED_FILE" ] && [ ! -L "$DISABLED_FILE" ]; then head -c 2048 "$DISABLED_FILE" 2>/dev/null || true; printf '\n'; else say "DIAG_DISABLED_STATE missing-or-unreadable"; fi
+  say "DIAG_DISABLED_STATE_END"
+  diag_tree source "$EXTENSION_PARENT"
+  diag_tree runtime "$RUNTIME_EXTENSION_PARENT"
+  diag_tree probe-private "$PROBE_DIR"
+  say "DIAG_BROWSER_PROCESSES_BEGIN"
+  for DIAG_PROC in /proc/[0-9]*; do
+    [ -r "$DIAG_PROC/comm" ] || continue
+    DIAG_COMM="$(cat "$DIAG_PROC/comm" 2>/dev/null || :)"
+    case "$DIAG_COMM" in
+      KPPMainApp|webreader)
+        DIAG_PID="\${DIAG_PROC##*/}"
+        say "DIAG_PROCESS name=$DIAG_COMM pid=$DIAG_PID exe=$(readlink "$DIAG_PROC/exe" 2>/dev/null || echo unavailable)"
+        if [ -r "$DIAG_PROC/status" ]; then grep -E '^(Name|State|PPid|Threads|VmRSS):' "$DIAG_PROC/status" 2>/dev/null | head -n 12 || true; fi
+        ;;
+    esac
+  done
+  say "DIAG_BROWSER_PROCESSES_END"
+  if [ -n "\${KPPMOD_CLI:-}" ] && [ -x "$KPPMOD_CLI" ]; then
+    diag_command "kppmod-health" "$KPPMOD_CLI" --request health
+    diag_command "kppmod-list" "$KPPMOD_CLI" list
+  else say "DIAG_KPPMOD_CLI unavailable path=\${KPPMOD_CLI:-not-resolved}"; fi
+  say "FAILURE_DIAGNOSTICS_END"
+}
+
 cleanup() {
   if [ -n "$HEARTBEAT_PID" ]; then
     kill "$HEARTBEAT_PID" 2>/dev/null || true
@@ -137,8 +218,10 @@ cleanup() {
   fi
 }
 fail() {
+  FAILURE_RECORDED=1
   say "ERROR: $*"
   screen_status "Failed - local log saved"
+  emit_failure_diagnostics "$*"
   upload_failure_log_async
   exit 1
 }
@@ -235,7 +318,20 @@ recover_legacy_extension_artifacts() {
     say "No legacy probe transaction directories found in $RECOVERY_SCOPE scan path."
   fi
 }
-trap cleanup EXIT
+installer_exit() {
+  EXIT_STATUS="$1"
+  trap - EXIT
+  if [ "$EXIT_STATUS" -ne 0 ] && [ "$FAILURE_RECORDED" -eq 0 ]; then
+    FAILURE_RECORDED=1
+    say "ERROR: Installer exited unexpectedly with status $EXIT_STATUS."
+    screen_status "Failed - local log saved"
+    emit_failure_diagnostics "unexpected shell exit status $EXIT_STATUS"
+    upload_failure_log_async
+  fi
+  cleanup
+  exit "$EXIT_STATUS"
+}
+trap 'installer_exit "$?"' EXIT
 trap 'exit 1' HUP INT TERM
 
 if [ "$WORKER_MODE" -eq 0 ]; then
@@ -545,7 +641,7 @@ fi
   printf '%s\n' "enabled=$PROBE_ENABLED"
   printf '%s\n' "enabled_before_install=$PREINSTALL_PROBE_ENABLED"
   printf '%s\n' "install_method=direct-sdk-source-store"
-  printf '%s\n' "native_target=KPPMainApp+webreader"
+  printf '%s\n' "native_target=kppmainapp+webreader"
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 

@@ -109,6 +109,10 @@ jobs:
         run: |
           set -eu
           sh scripts/test_probe_legacy_backup_recovery.sh
+      - name: Verify comprehensive and non-sensitive probe installer failure diagnostics
+        run: |
+          set -eu
+          sh scripts/test_probe_installer_diagnostics.sh
       - name: Verify direct KPP Mods source-store installation without restarting KPP
         run: |
           set -eu
@@ -156,11 +160,11 @@ jobs:
           ! grep -Fq 'opkg install' "$installer"
           ! grep -Fq 'SDK_RUN=' "$installer"
           ! grep -Eq 'SAFE_SOURCE|SAFE_CHECKSUM_SOURCE|kppmod-safe-reload|safe_reload_patch' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
-          grep -Fq 'PROBE_VERSION=1.0.8-r2' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
-          grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
-          grep -Fq 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r3' kpm/package/install.sh
+          grep -Fq 'PROBE_VERSION=1.0.8-r3' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq '"version": "1.0.8-r3"' kpm/package/install.sh
+          grep -Fq 'native_target=kppmainapp+webreader' "$installer"
+          grep -Fq 'runtime_recovery_schema=runtime-cache-scan-cleanup-v2-kppmainapp-job-id' kpm/package/install.sh
           grep -Fq 'KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"' kpm/package/install.sh
           test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
@@ -412,8 +416,8 @@ jobs:
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'rr-webview-probe-installed' kpm/package/install.sh
-          grep -Fq 'installed_version=1.0.8-r2' kpm/package/install.sh
-          grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
+          grep -Fq 'installed_version=1.0.8-r3' kpm/package/install.sh
+          grep -Fq '"version": "1.0.8-r3"' kpm/package/install.sh
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'NATIVE_STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -428,7 +432,7 @@ jobs:
           test -s scripts/native/rr_webview_probe.exports
           test -s scripts/native/build_rr_webview_probe_payload.py
           test ! -e scripts/native/build_rr_webview_probe_ipk.py
-          grep -Fq 'RRWVPROBE v8' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v9' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_WAIT_NOTICE_INTERVAL_PASSES 24u' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_continue_probe' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_log_wait_notice' scripts/native/rr_webview_probe.c
@@ -451,12 +455,16 @@ jobs:
           grep -Fq 'rr_is_royalroad_uri' scripts/native/rr_webview_probe.c
           grep -Fq 'host=royalroad.com' scripts/native/rr_webview_probe.c
           grep -Fq 'sample_bytes=' scripts/native/rr_webview_probe.c
-          grep -Fq 'native_target=KPPMainApp+webreader' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          grep -Fq '"process": "KPPMainApp"' kppmods/royalroad-webview-probe/manifest.json
+          grep -Fq 'native_target=kppmainapp+webreader' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+          grep -Fq '"process": "kppmainapp"' kppmods/royalroad-webview-probe/manifest.json
+          grep -Fq 'RRWVPROBE v9 result=' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_uri_set=' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_royalroad_host=' scripts/native/rr_webview_probe.c
+          grep -Fq 'webkit_visible_mapped=' scripts/native/rr_webview_probe.c
           grep -Fq '"process": "webreader"' kppmods/royalroad-webview-probe/manifest.json
           grep -Fq 'rr_is_supported_process_name' scripts/native/rr_webview_probe.c
           grep -Fq 'gtk_widget_get_mapped' scripts/native/rr_webview_probe.c
-          grep -Fq 'RRWVPROBE v8 page-text result=found' scripts/native/rr_webview_probe.c
+          grep -Fq 'RRWVPROBE v9 page-text result=found' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_web_view_execute_script_return_(int|str|string)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           ! grep -Eq 'webkit_dom_(node_set_text_content|document_set_cookie)[[:space:]]*\(' scripts/native/rr_webview_probe.c
           test -s scripts/native/kpp_x11_active_window.c
@@ -692,8 +700,8 @@ jobs:
               manifest = json.load(archive.extractfile(manifest_member))
               assert manifest["schema_version"] == 2
               assert manifest["id"] == "royalroad-webview-probe"
-              assert manifest["version"] == "1.0.8-r2"
-              assert {module["process"] for module in manifest["modules"]} == {"KPPMainApp", "webreader"}
+              assert manifest["version"] == "1.0.8-r3"
+              assert {module["process"] for module in manifest["modules"]} == {"kppmainapp", "webreader"}
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
           PY

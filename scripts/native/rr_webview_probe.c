@@ -116,6 +116,12 @@ static rr_gtype rr_webview_type;
 static unsigned int rr_window_count;
 static unsigned int rr_widget_count;
 static unsigned int rr_webview_count;
+static unsigned int rr_webview_visible_count;
+static unsigned int rr_webview_mapped_count;
+static unsigned int rr_webview_visible_mapped_count;
+static unsigned int rr_webview_uri_set_count;
+static unsigned int rr_webview_royalroad_host_count;
+static unsigned int rr_webview_zero_area_count;
 static unsigned int rr_truncated;
 static unsigned int rr_used_container_forall;
 #define RR_MAX_TYPE_SAMPLES 18u
@@ -170,13 +176,20 @@ static int rr_equal(const char *left, const char *right) {
     return left[i] == '\0' && right[i] == '\0';
 }
 
+static int rr_is_kppmainapp_process_name(const char *process) {
+    return rr_equal(process, "kppmainapp") || rr_equal(process, "KPPMainApp");
+}
+
 static int rr_is_supported_process_name(const char *process) {
-    return rr_equal(process, "KPPMainApp") || rr_equal(process, "webreader");
+    return rr_is_kppmainapp_process_name(process) || rr_equal(process, "webreader");
+}
+
+static int rr_is_wait_upload_owner_for_process(const char *process) {
+    return rr_is_kppmainapp_process_name(process);
 }
 
 static int rr_is_wait_upload_owner(void) {
-    return rr_context && rr_context->process &&
-           rr_equal(rr_context->process, "KPPMainApp");
+    return rr_context && rr_is_wait_upload_owner_for_process(rr_context->process);
 }
 
 static char rr_lower(char value) {
@@ -262,7 +275,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -273,6 +286,20 @@ static void rr_log_symbols_and_scan(const char *result) {
     rr_number(message, &used, sizeof(message), rr_widget_count);
     rr_text(message, &used, sizeof(message), " webkit_views=");
     rr_number(message, &used, sizeof(message), rr_webview_count);
+    rr_text(message, &used, sizeof(message), " webkit_visible=");
+    rr_number(message, &used, sizeof(message), rr_webview_visible_count);
+    rr_text(message, &used, sizeof(message), " webkit_mapped=");
+    rr_number(message, &used, sizeof(message), rr_webview_mapped_count);
+    rr_text(message, &used, sizeof(message), " webkit_visible_mapped=");
+    rr_number(message, &used, sizeof(message), rr_webview_visible_mapped_count);
+    rr_text(message, &used, sizeof(message), " webkit_uri_set=");
+    rr_number(message, &used, sizeof(message), rr_webview_uri_set_count);
+    rr_text(message, &used, sizeof(message), " webkit_royalroad_host=");
+    rr_number(message, &used, sizeof(message), rr_webview_royalroad_host_count);
+    rr_text(message, &used, sizeof(message), " webkit_zero_area=");
+    rr_number(message, &used, sizeof(message), rr_webview_zero_area_count);
+    rr_text(message, &used, sizeof(message), " visible_rr_views=");
+    rr_number(message, &used, sizeof(message), rr_visible_royalroad_views);
     rr_text(message, &used, sizeof(message), " passes=");
     rr_number(message, &used, sizeof(message), rr_probe_passes);
     rr_text(message, &used, sizeof(message), " truncated=");
@@ -389,17 +416,34 @@ static void rr_consider_webview(void *widget) {
     struct rr_allocation allocation;
     const char *uri;
     unsigned long area;
+    unsigned int visible, mapped, royalroad;
     if (!widget || !rr_context ||
         !rr_is_supported_process_name(rr_context->process)) return;
     if (!rr_widget_get_visible || !rr_widget_get_mapped ||
         !rr_widget_get_allocation || !rr_webview_get_uri) return;
-    if (!rr_widget_get_visible(widget) || !rr_widget_get_mapped(widget)) return;
+
+    /* Count each predicate separately. A zero final match must show whether
+     * the URI was absent, the host differed, or GTK visibility/mapping failed.
+     * The URI is inspected only in memory and is never copied into a log. */
+    visible = rr_widget_get_visible(widget) ? 1u : 0u;
+    mapped = rr_widget_get_mapped(widget) ? 1u : 0u;
+    if (visible) ++rr_webview_visible_count;
+    if (mapped) ++rr_webview_mapped_count;
+    if (visible && mapped) ++rr_webview_visible_mapped_count;
+
     uri = rr_webview_get_uri(widget);
-    if (!rr_is_royalroad_uri(uri)) return;
-    ++rr_visible_royalroad_views;
+    if (uri && uri[0]) ++rr_webview_uri_set_count;
+    royalroad = rr_is_royalroad_uri(uri) ? 1u : 0u;
+    if (royalroad) ++rr_webview_royalroad_host_count;
+    if (!visible || !mapped || !royalroad) return;
+
     allocation.x = allocation.y = allocation.width = allocation.height = 0;
     rr_widget_get_allocation(widget, &allocation);
-    if (allocation.width <= 0 || allocation.height <= 0) return;
+    if (allocation.width <= 0 || allocation.height <= 0) {
+        ++rr_webview_zero_area_count;
+        return;
+    }
+    ++rr_visible_royalroad_views;
     area = (unsigned long)allocation.width * (unsigned long)allocation.height;
     if (!rr_selected_webview || area > rr_selected_area) {
         rr_selected_webview = widget;
@@ -477,7 +521,7 @@ static void rr_log_page_sample(const char *source_kind,
     char message[1280];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 page-text result=found process=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 page-text result=found process=");
     rr_text(message, &used, sizeof(message),
             rr_context && rr_context->process ? rr_context->process : "unknown");
     rr_text(message, &used, sizeof(message), " host=royalroad.com");
@@ -504,7 +548,7 @@ static void rr_log_page_not_ready(const char *reason) {
     char message[512];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v8 page-text result=not-ready process=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 page-text result=not-ready process=");
     rr_text(message, &used, sizeof(message),
             rr_context && rr_context->process ? rr_context->process : "unknown");
     rr_text(message, &used, sizeof(message), " reason=");
@@ -544,23 +588,23 @@ static void rr_start_auto_diagnostic_upload(int sample_found) {
         ? &rr_success_upload_started : &rr_wait_upload_started;
     if (!sample_found && !rr_is_wait_upload_owner()) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 initial wait upload delegated to KPPMainApp");
+                    "RRWVPROBE v9 initial wait upload delegated to KPPMainApp");
         return;
     }
     if (!rr_claim_auto_upload(started)) return;
     if (!rr_spawn_command_line_async) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 auto-upload unavailable: GLib spawn API missing");
+                    "RRWVPROBE v9 auto-upload unavailable: GLib spawn API missing");
         return;
     }
     if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
         rr_api->log(rr_context, RR_LOG_INFO,
                     sample_found
-                    ? "RRWVPROBE v8 auto-upload scheduled: page-text sample captured"
-                    : "RRWVPROBE v8 auto-upload scheduled: initial wait-state report");
+                    ? "RRWVPROBE v9 auto-upload scheduled: page-text sample captured"
+                    : "RRWVPROBE v9 auto-upload scheduled: initial wait-state report");
     } else {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 auto-upload failed to start; manual collector remains available");
+                    "RRWVPROBE v9 auto-upload failed to start; manual collector remains available");
     }
 }
 
@@ -693,6 +737,12 @@ static int rr_probe_tick(void *unused) {
     rr_window_count = 0u;
     rr_widget_count = 0u;
     rr_webview_count = 0u;
+    rr_webview_visible_count = 0u;
+    rr_webview_mapped_count = 0u;
+    rr_webview_visible_mapped_count = 0u;
+    rr_webview_uri_set_count = 0u;
+    rr_webview_royalroad_host_count = 0u;
+    rr_webview_zero_area_count = 0u;
     rr_truncated = 0u;
     rr_type_sample_count = 0u;
     rr_type_sample_overflow = 0u;
@@ -772,9 +822,18 @@ static int rr_probe_tick(void *unused) {
     }
 
     if (rr_should_log_wait_notice(rr_probe_passes)) {
-        if (!rr_visible_royalroad_views) {
-            rr_log_symbols_and_scan("royalroad-view-not-visible");
-            rr_log_page_not_ready("no-visible-royalroad-webview");
+        if (!rr_webview_count) {
+            rr_log_symbols_and_scan("no-webkit-widgets-found");
+            rr_log_page_not_ready("no-webkit-views-in-widget-tree");
+        } else if (!rr_webview_uri_set_count) {
+            rr_log_symbols_and_scan("webkit-uris-empty");
+            rr_log_page_not_ready("webkit-view-uri-empty");
+        } else if (!rr_webview_royalroad_host_count) {
+            rr_log_symbols_and_scan("no-royalroad-host-webview");
+            rr_log_page_not_ready("webkit-uris-present-but-none-match-royalroad");
+        } else if (!rr_visible_royalroad_views) {
+            rr_log_symbols_and_scan("royalroad-view-not-visible-or-unmapped");
+            rr_log_page_not_ready("royalroad-host-present-but-view-not-visible-mapped-or-sized");
         } else {
             rr_log_symbols_and_scan("royalroad-body-not-ready");
             rr_log_page_not_ready("body-text-empty-or-too-short");
@@ -792,7 +851,7 @@ static int rr_start_probe(void *unused) {
     if (!rr_context->process ||
         !rr_is_supported_process_name(rr_context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 skipped: KPPMainApp and WebReader only");
+                    "RRWVPROBE v9 skipped: KPPMainApp and WebReader only");
         return 0;
     }
 
@@ -807,7 +866,7 @@ static int rr_start_probe(void *unused) {
     }
     if (!rr_timeout_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 notice: timeout API missing; using one immediate page-text pass");
+                    "RRWVPROBE v9 notice: timeout API missing; using one immediate page-text pass");
         rr_probe_tick((void *)0);
         if (!rr_success_upload_started && !rr_wait_upload_started)
             rr_start_auto_diagnostic_upload(0);
@@ -820,7 +879,7 @@ static int rr_start_probe(void *unused) {
         unsigned int used = 0u;
         message[0] = '\0';
         rr_text(message, &used, sizeof(message),
-                "RRWVPROBE v8 initialised in process=");
+                "RRWVPROBE v9 initialised in process=");
         rr_text(message, &used, sizeof(message), rr_context->process);
         rr_text(message, &used, sizeof(message),
                 "; monitoring for a visible Royal Road page-text sample");
@@ -844,7 +903,7 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
 
     if (!context->process || !rr_is_supported_process_name(context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 skipped: unsupported process context");
+                    "RRWVPROBE v9 skipped: unsupported process context");
         return 0;
     }
 
@@ -854,13 +913,13 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v8 result=glib-idle-unavailable");
+                    "RRWVPROBE v9 result=glib-idle-unavailable");
         rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v8 initialised; persistent KPPMainApp/WebReader Royal Road page-text monitor scheduled");
+                "RRWVPROBE v9 initialised; persistent KPPMainApp/WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
