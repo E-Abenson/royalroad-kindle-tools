@@ -305,6 +305,50 @@ else
   say "WARNING: KPP Mods installed, but the private recovery directory is unavailable."
 fi
 
+
+# On a first-time KPP Mods installation the KPM package hook may have run
+# before the SDK existed. Install the recovery Upstart job now that the core
+# package and its live overlay are present.
+RECOVERY_CONF_SOURCE="$RECOVERY_ROOT/royalroad-kppmods-recovery.conf"
+SDK_CONF_DIR="$SDK_ROOT/usr/share/kppmods/upstart"
+if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
+  mkdir -p "$SDK_CONF_DIR" || fail "Could not create the KPP Mods Upstart source directory for recovery."
+  RECOVERY_CONF_TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+  cp "$RECOVERY_CONF_SOURCE" "$RECOVERY_CONF_TEMP" &&
+    chmod 644 "$RECOVERY_CONF_TEMP" &&
+    mv -f "$RECOVERY_CONF_TEMP" "$SDK_CONF_DIR/royalroad-kppmods-recovery.conf" ||
+    fail "Could not persist the independent KPP recovery Upstart definition."
+
+  RUNTIME_CONF_DIR="/var/local/kppmods/current/share/kppmods/upstart"
+  if [ -d "$RUNTIME_CONF_DIR" ] && [ ! -L "$RUNTIME_CONF_DIR" ]; then
+    RUNTIME_CONF_TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+    cp "$RECOVERY_CONF_SOURCE" "$RUNTIME_CONF_TEMP" &&
+      chmod 644 "$RUNTIME_CONF_TEMP" &&
+      mv -f "$RUNTIME_CONF_TEMP" "$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf" ||
+      say "WARNING: Recovery job saved for the next KPP Mods start; current cache copy failed."
+  fi
+
+  ACTIVE_OVERLAY="/var/run/kppmods-upstart"
+  if [ -d "$ACTIVE_OVERLAY" ] && [ -f "$ACTIVE_OVERLAY/.kppmods" ]; then
+    ACTIVE_CONF_TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$"
+    cp "$RECOVERY_CONF_SOURCE" "$ACTIVE_CONF_TEMP" &&
+      chmod 644 "$ACTIVE_CONF_TEMP" &&
+      mv -f "$ACTIVE_CONF_TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" ||
+      fail "Could not install the recovery job in the active Upstart overlay."
+    /sbin/initctl reload-configuration ||
+      fail "Could not reload Upstart configuration for the KPP recovery watchdog."
+    if ! /sbin/initctl status royalroad-kppmods-recovery 2>&1 | grep -q 'start/running'; then
+      /sbin/initctl start royalroad-kppmods-recovery ||
+        say "WARNING: Recovery watchdog will start on the next KPP Mods startup."
+    fi
+    say "Installed and started the independent KPP recovery watchdog."
+  else
+    say "KPP Mods active overlay is unavailable; recovery watchdog is saved for its next normal startup."
+  fi
+else
+  say "WARNING: Private KPP recovery Upstart definition is missing; run KPM Update All to restore recovery helpers."
+fi
+
 {
   printf 'completed_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
   printf 'sdk_root=%s\n' "$SDK_ROOT"
