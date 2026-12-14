@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 HOOK="kpm/package/install.sh"
 MANIFEST="kppmods/royalroad-webview-probe/manifest.json"
