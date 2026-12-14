@@ -24,7 +24,7 @@ RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
-TOOLS_VERSION=1.1.211
+TOOLS_VERSION=1.1.213
 CURRENT_STAGE=launcher
 FAILURE_RECORDED=0
 INSTALL_SUCCEEDED=0
@@ -475,55 +475,21 @@ RECOVERY_CACHE_OUTPUT="$("$KPPMOD_CLI" --prepare-runtime 2>&1)" ||
   fail "KPP Mods could not rebuild its active runtime cache after legacy cleanup: $RECOVERY_CACHE_OUTPUT"
 [ -z "$RECOVERY_CACHE_OUTPUT" ] || say "KPP Mods clean-cache preparation: $RECOVERY_CACHE_OUTPUT"
 
-# This installer is an explicit request to install and activate the probe.
-# Capture the prior state for the installation marker, then remove only this
-# extension's ID from KPP Mods' disabled set. Every other extension setting
-# remains untouched. Malformed state and symlinks are never rewritten.
+# Record the previous state for diagnostics only. Do not edit disabled.json:
+# KPP Mods' broker keeps the active state in memory, so changing the file alone
+# cannot enable an extension in the running runtime.
 PREINSTALL_LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
   fail "Could not inspect the existing KPP Mods extension list: $PREINSTALL_LIST_OUTPUT"
 PREINSTALL_PROBE_ENTRY="$(printf '%s\n' "$PREINSTALL_LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
-PREINSTALL_PROBE_PRESENT=0
 PREINSTALL_PROBE_ENABLED=unknown
 if [ -n "$PREINSTALL_PROBE_ENTRY" ]; then
-  PREINSTALL_PROBE_PRESENT=1
   if printf '%s\n' "$PREINSTALL_PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true'; then
     PREINSTALL_PROBE_ENABLED=true
   elif printf '%s\n' "$PREINSTALL_PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*false'; then
     PREINSTALL_PROBE_ENABLED=false
   fi
 fi
-
-screen_status "Enabling WebView probe"
-mkdir -p "$STATE_DIR" || fail "Could not access the KPP Mods state directory."
-[ ! -L "$STATE_DIR" ] || fail "Refusing to edit a symlink at the KPP Mods state directory."
-[ ! -L "$DISABLED_FILE" ] || fail "Refusing to edit a symlink at the disabled-state file."
-ARRAY_PATTERN='^[[:space:]]*\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\][[:space:]]*$'
-if [ -s "$DISABLED_FILE" ]; then
-  if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
-     ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
-    fail "The KPP Mods disabled-state file is not a valid compact JSON string array; it was left unchanged."
-  fi
-  if grep -Eq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
-    TEMP_STATE="$DISABLED_FILE.new.$$"
-    sed -E \
-      's/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/]/g' \
-      "$DISABLED_FILE" > "$TEMP_STATE" ||
-      fail "Could not prepare the updated disabled-extension list."
-    if ! grep -Eq "$ARRAY_PATTERN" "$TEMP_STATE" ||
-       grep -Eq '"royalroad-webview-probe"' "$TEMP_STATE"; then
-      fail "The updated disabled-extension list failed validation; the original was left unchanged."
-    fi
-    chmod 600 "$TEMP_STATE" 2>/dev/null || true
-    mv -f "$TEMP_STATE" "$DISABLED_FILE" ||
-      fail "Could not atomically save the enabled-extension state."
-    TEMP_STATE=
-    say "Removed royalroad-webview-probe from the disabled-extension set."
-  else
-    say "The probe is already absent from the disabled-extension set."
-  fi
-else
-  say "No disabled-extension state file exists; the probe will use the enabled default."
-fi
+say "KPP Mods previously reported probe enabled=$PREINSTALL_PROBE_ENABLED."
 
 [ ! -e "$INSTALL_STAGE" ] || fail "A previous incomplete private probe staging directory exists."
 case "$INSTALL_STAGE" in
@@ -546,7 +512,7 @@ chmod 755 "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ||
 [ -s "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The staged SDK extension directory failed its file checks."
 
-screen_status "Copying disabled probe"
+screen_status "Installing WebView probe"
 if [ -e "$EXTENSION_DIR" ]; then
   mv "$EXTENSION_DIR" "$BACKUP_DIR" ||
     fail "Could not preserve the previous probe directory before replacement."
@@ -562,48 +528,46 @@ INSTALL_STAGE_CREATED=0
 say "Installed and verified the manifest and native module directly under the KPP Mods SDK source store."
 say "No opkg package registration or read-only root filesystem write was attempted."
 
-# Refresh the KPP Mods source-store cache only. Never reconcile, restart an
-# Upstart job, replace the kppmod executable, or stop/relaunch KPPMainApp.
+# Prepare the generated KPP cache before the broker handles the official
+# enable request. At this point source and runtime copies are verified.
 screen_status "Refreshing runtime cache"
-say "Preparing KPP Mods runtime cache without restarting KPP or changing its runtime."
 PREPARE_OUTPUT="$("$KPPMOD_CLI" --prepare-runtime 2>&1)" ||
-  fail "KPP Mods could not refresh its source-store cache (no restart was requested): $PREPARE_OUTPUT"
+  fail "KPP Mods could not refresh its source-store cache: $PREPARE_OUTPUT"
 [ -z "$PREPARE_OUTPUT" ] || say "KPP Mods cache preparation: $PREPARE_OUTPUT"
 
-KPP_PID_AFTER="$(find_kppmainapp_pid)"
-if [ -n "$KPP_PID_BEFORE" ] && [ "$KPP_PID_BEFORE" = "$KPP_PID_AFTER" ]; then
-  say "KPPMainApp PID unchanged ($KPP_PID_AFTER); the running browser process was preserved."
-else
-  say "NOTICE: KPPMainApp PID changed independently (before=${KPP_PID_BEFORE:-not-running} after=${KPP_PID_AFTER:-not-running}). No restart command was issued."
-fi
-screen_status "Checking extension list"
-
-LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
-  fail "Could not verify the extension list: $LIST_OUTPUT"
-PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
-[ -n "$PROBE_ENTRY" ] ||
-  fail "The probe extension directory was not discovered by kppmod list after cache refresh."
-
-PROBE_ENABLED=unknown
-if printf '%s\n' "$PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true'; then
-  PROBE_ENABLED=true
-elif printf '%s\n' "$PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*false'; then
-  PROBE_ENABLED=false
-fi
-if [ "$PROBE_ENABLED" = unknown ]; then
-  say "NOTICE: KPP Mods discovered the probe but did not expose a boolean enabled state; this does not invalidate file installation."
-else
-  say "KPP Mods reports the probe enabled=$PROBE_ENABLED."
-fi
-if [ "$PROBE_ENABLED" != true ]; then
-  fail "The probe was installed but KPP Mods did not report it enabled after the state update."
-fi
-say "Verified: KPP Mods reports royalroad-webview-probe enabled=true."
-
+# The source/runtime payload is now committed. Do not roll it back after the
+# broker accepts an enable request: upstream publishes the new configuration
+# before applying process activation, so on activation error the new payload
+# must remain available for diagnosis and a safe retry.
 if [ "$BACKUP_MOVED" -eq 1 ]; then
   rm -rf "$BACKUP_DIR"
   BACKUP_MOVED=0
+  say "Committed the verified probe payload before requesting activation."
 fi
+
+KPP_PID_BEFORE_ENABLE="$(find_kppmainapp_pid)"
+screen_status "Activating probe - KPP reload"
+say "Requesting activation through the supported KPP Mods command."
+say "KPP Mods will safely reload KPPMainApp and WebReader to load the native extension; this is not a Kindle reboot or KPP Mods reinstall."
+ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)" ||
+  fail "KPP Mods failed to enable/activate royalroad-webview-probe: $ACTIVATE_OUTPUT"
+[ -z "$ACTIVATE_OUTPUT" ] || say "KPP Mods activation result: $ACTIVATE_OUTPUT"
+KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"
+say "KPPMainApp PID after KPP Mods activation: \${KPP_PID_AFTER_ENABLE:-not-running} (before: \${KPP_PID_BEFORE_ENABLE:-not-running})."
+
+screen_status "Verifying enabled state"
+LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not verify the extension list after KPP Mods activation: $LIST_OUTPUT"
+PROBE_ENTRY="$(printf '%s\n' "$LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+[ -n "$PROBE_ENTRY" ] ||
+  fail "KPP Mods did not list the installed Royal Road probe after activation."
+if printf '%s\n' "$PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true'; then
+  PROBE_ENABLED=true
+else
+  PROBE_ENABLED=false
+  fail "KPP Mods completed the enable request but still reports royalroad-webview-probe enabled=false."
+fi
+say "Verified: KPP Mods reports royalroad-webview-probe enabled=true after activation."
 
 {
   printf '%s\n' "installed_version=$PROBE_VERSION"
@@ -618,16 +582,9 @@ fi
 
 # The EXIT handler removes the launcher after the worker has finished parsing and executing it.
 INSTALL_SUCCEEDED=1
-say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and discovered without restarting KPP."
-say "The existing enable choice was preserved. No KPP service or kppmod executable was restarted or replaced."
-say "The updated module is picked up the next time KPPMainApp or WebReader starts normally; no Kindle reboot or KPP Mods reinstall is required."
+say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and activated by KPP Mods."
+say "KPP Mods confirmed enabled=true. Its supported activation operation reloaded the affected browser processes; no Kindle reboot or KPP Mods reinstall was performed."
+say "The native probe is now active in the KPPMainApp and WebReader process configurations."
 say "The URL is used only for an internal royalroad.com host check and is never logged; no cookies or JavaScript execution are used."
-if [ "$PROBE_ENABLED" = true ]; then
-  screen_status "Installed - probe enabled"
-elif [ "$PROBE_ENABLED" = false ]; then
-  say "Next action, only if desired: enable Royal Road WebView Probe in KPP Mods Settings > Extensions."
-  screen_status "Installed - still disabled"
-else
-  screen_status "Installed - state unknown"
-fi
+screen_status "Installed - probe enabled"
 exit 0
