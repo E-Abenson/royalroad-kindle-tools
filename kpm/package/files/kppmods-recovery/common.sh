@@ -16,7 +16,7 @@ build_safe_mode_disabled_json() {
     esac
     manifest="$extension_dir/manifest.json"
     [ -s "$manifest" ] || continue
-    grep -Fq "\"id\": \"$extension_id\"" "$manifest" || continue
+    grep -Eq "\"id\"[[:space:]]*:[[:space:]]*\"$extension_id\"" "$manifest" || continue
     result="$result$separator\"$extension_id\""
     separator=,
   done
