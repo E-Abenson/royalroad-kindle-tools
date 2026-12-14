@@ -74,6 +74,7 @@ screen_status() { :; }
 emit_failure_diagnostics() { :; }
 upload_failure_log_async() { :; }
 SELF="$RUN_SELF"
+TRACE="$RUN_TRACE"
 WORKER_MODE="$RUN_WORKER_MODE"
 INSTALL_SUCCEEDED="$RUN_INSTALL_SUCCEEDED"
 FAILURE_RECORDED=0
