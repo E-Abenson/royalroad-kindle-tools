@@ -36,6 +36,8 @@ STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"
 BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"
 LOCK_OWNED=0
+APPMGRD_STOPPED_BY_INSTALLER=0
+RESUME_CONTEXT=app://com.lab126.booklet.home
 HEARTBEAT_PID=
 WORKER_MODE=0
 BACKUP_MOVED=0
@@ -225,6 +227,11 @@ cleanup() {
 }
 fail() {
   FAILURE_RECORDED=1
+  if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+    if ! restore_appmgrd_after_reload; then
+      say "CRITICAL: appmgrd restoration did not fully complete; see the Upstart/LIPC diagnostics below."
+    fi
+  fi
   say "ERROR: $*"
   screen_status "Failed - local log saved"
   emit_failure_diagnostics "$*"
@@ -333,6 +340,11 @@ installer_exit() {
     screen_status "Failed - local log saved"
     emit_failure_diagnostics "unexpected shell exit status $EXIT_STATUS"
     upload_failure_log_async
+  fi
+  if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+    if ! restore_appmgrd_after_reload; then
+      say "CRITICAL: final appmgrd recovery attempt failed; the diagnostic report will include current Upstart state."
+    fi
   fi
   cleanup
   # Retire the one-time launcher only after the worker has finished all script commands.
@@ -454,6 +466,80 @@ wait_for_probe_in_both_targets() {
   return 1
 }
 
+# Mirror KPP Mods' safe reload ordering: stop appmgrd first, remember the
+# active KPP settings context, then stop/restart KPPMainApp. KPP Mods r32
+# otherwise uses a normal Upstart stop that can loop for ~90 seconds.
+prepare_appmgrd_for_reload() {
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*)
+      ACTIVE_CONTEXT="$(/usr/bin/lipc-get-prop com.lab126.appmgrd activeContext 2>&1 || :)"
+      case "$ACTIVE_CONTEXT" in
+        *KPP_SETTINGS*)
+          SAVED_CONTEXT="$(printf '%s\n' "$ACTIVE_CONTEXT" | sed -n 's/.*\(app:\/\/[^[:space:]]*\).*/\1/p' | head -n 1)"
+          [ -z "$SAVED_CONTEXT" ] || RESUME_CONTEXT="$SAVED_CONTEXT"
+          ;;
+      esac
+      say "Saved Kindle interface resume context: $RESUME_CONTEXT"
+      if /sbin/initctl stop appmgrd; then
+        APPMGRD_STOPPED_BY_INSTALLER=1
+        say "Stopped appmgrd before KPPMainApp reload."
+      else
+        fail "Could not stop appmgrd before the controlled KPPMainApp reload: $APPMGRD_STATUS"
+      fi
+      ;;
+    *stop/waiting*)
+      say "appmgrd was already stopped; installer will not claim ownership of it."
+      ;;
+    *)
+      fail "appmgrd is in an unexpected state; refusing to begin KPPMainApp reload: $APPMGRD_STATUS"
+      ;;
+  esac
+}
+
+restore_appmgrd_after_reload() {
+  [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ] || return 0
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*)
+      say "appmgrd is already running after KPP Mods activation."
+      APPMGRD_STOPPED_BY_INSTALLER=0
+      ;;
+    *)
+      if /sbin/initctl start appmgrd; then
+        APPMGRD_STOPPED_BY_INSTALLER=0
+        say "Restarted appmgrd after KPPMainApp reload."
+      else
+        say "ERROR: Could not restart appmgrd."
+        return 1
+      fi
+      ;;
+  esac
+
+  APPMGRD_READY=0
+  APPMGRD_WAIT=0
+  APPMGRD_TAB="$(printf '\t')"
+  while [ "$APPMGRD_WAIT" -lt 60 ]; do
+    APPMGRD_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
+    case "$APPMGRD_PROBE" in
+      *"$APPMGRD_TAB"go*) APPMGRD_READY=1; break ;;
+    esac
+    sleep 1
+    APPMGRD_WAIT=$((APPMGRD_WAIT + 1))
+  done
+  [ "$APPMGRD_READY" -eq 1 ] || {
+    say "ERROR: KPPMainApp did not register with LIPC after appmgrd restart: $APPMGRD_PROBE"
+    return 1
+  }
+
+  if /usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT"; then
+    say "Restored Kindle interface context: $RESUME_CONTEXT"
+    return 0
+  fi
+  say "ERROR: Could not reopen the previous Kindle interface context: $RESUME_CONTEXT"
+  return 1
+}
+
 safe_kppmainapp_stop_abort() {
   if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
     if [ "$SAFE_STOP_REQUESTED" -eq 1 ]; then
@@ -507,10 +593,10 @@ safe_stop_kppmainapp_for_reload() {
   SAFE_STOP_PAUSED=1
   SAFE_STOP_COUNT=0
   SAFE_STOP_STATE=
-  while [ "$SAFE_STOP_COUNT" -lt 500 ]; do
-    SAFE_STOP_STATE="$(awk '{print $3}' "$SAFE_STOP_PROC/stat" 2>/dev/null || :)"
+  while [ "$SAFE_STOP_COUNT" -lt 5 ]; do
+    SAFE_STOP_STATE="$(sed 's/.*) //' "$SAFE_STOP_PROC/stat" 2>/dev/null | cut -d ' ' -f 1 || :)"
     case "$SAFE_STOP_STATE" in T|t) break ;; esac
-    sleep 0.01
+    sleep 1
     SAFE_STOP_COUNT=$((SAFE_STOP_COUNT + 1))
   done
   case "$SAFE_STOP_STATE" in
@@ -724,6 +810,8 @@ fi
 
 if [ -z "$ACTIVATE_OUTPUT" ]; then
   screen_status "Preparing safe KPP reload"
+  say "Stopping appmgrd and preserving its active context before the KPPMainApp reload."
+  prepare_appmgrd_for_reload
   say "Pausing and safely stopping the current KPPMainApp before broker activation."
   safe_stop_kppmainapp_for_reload
 
@@ -740,10 +828,17 @@ if [ -z "$ACTIVATE_OUTPUT" ]; then
   fi
 fi
 
+if [ "$APPMGRD_STOPPED_BY_INSTALLER" -eq 1 ]; then
+  screen_status "Restoring Kindle interface"
+  restore_appmgrd_after_reload ||
+    fail "The KPP broker command returned, but the Kindle interface could not be fully restored."
+fi
+
 KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"
+KPP_PID_AFTER="$KPP_PID_AFTER_ENABLE"
 WEBREADER_PID_AFTER_ENABLE="$(find_webreader_pid)"
-say "KPPMainApp PID after activation: $KPP_PID_AFTER_ENABLE (before: $KPP_PID_BEFORE_ENABLE)."
-say "WebReader PID after activation: $WEBREADER_PID_AFTER_ENABLE (before: $WEBREADER_PID_BEFORE_ENABLE)."
+say "KPPMainApp PID after activation: ${KPP_PID_AFTER_ENABLE:-not-running} (before: ${KPP_PID_BEFORE_ENABLE:-not-running})."
+say "WebReader PID after activation: ${WEBREADER_PID_AFTER_ENABLE:-not-running} (before: ${WEBREADER_PID_BEFORE_ENABLE:-not-running})."
 
 screen_status "Verifying enabled state"
 HEALTH_AFTER_OUTPUT=
