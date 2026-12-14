@@ -36,6 +36,7 @@ upload_report() {
   SNAPSHOT="$ROOT/KPP-Recovery-Watchdog-$STAMP.txt"
   {
     printf 'KPP recovery watchdog incident\n'
+    printf 'reason=%s\n' "$RECOVERY_REASON"
     printf 'time=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown)"
     printf 'kppmainapp=%s\n' "$(job_status)"
     printf 'appmgrd=%s\n' "$(/sbin/initctl status appmgrd 2>&1 || true)"
@@ -59,13 +60,14 @@ upload_report() {
     </dev/null >/dev/null 2>&1 &
 }
 trigger_recovery() {
+  RECOVERY_REASON="${1:-Repeated KPPMainApp startup failure}"
   [ ! -e "$ROOT/incident-active" ] || return 0
   : > "$ROOT/incident-active"
   : > "$ROOT/safe-mode-active"
   chmod 600 "$ROOT/incident-active" "$ROOT/safe-mode-active" 2>/dev/null || true
   cp "$ROOT/last-good-disabled.json" "$ROOT/pre-recovery-last-good-disabled.json" 2>/dev/null || true
-  say "KPPMainApp entered a repeated restart/stop condition; requesting automatic safe mode."
-  show "KPP UI RESTART LOOP" "Disabling optional" "extensions safely"
+  say "KPP recovery cause: $RECOVERY_REASON; requesting automatic safe mode."
+  show "KPP UI FAILED" "$RECOVERY_REASON" "Safe mode starting"
   upload_report
   if [ -x "$RECOVERY" ] && command -v setsid >/dev/null 2>&1; then
     setsid /bin/sh "$RECOVERY" --safe-mode \
@@ -109,7 +111,7 @@ while :; do
       STABLE_START="$NOW"
       UI_FAILURE_START=0
       if [ "$CHANGE_COUNT" -ge 3 ]; then
-        trigger_recovery
+        trigger_recovery "KPPMainApp restarted repeatedly"
         INCIDENT_SEEN=1
       fi
     else
@@ -121,7 +123,7 @@ while :; do
           [ "$UI_FAILURE_START" -ne 0 ] || UI_FAILURE_START="$NOW"
           if [ "$((NOW - UI_FAILURE_START))" -ge 90 ]; then
             say "KPPMainApp has remained running without LIPC readiness for at least 90 seconds."
-            trigger_recovery
+            trigger_recovery "KPPMainApp LIPC did not become ready"
             INCIDENT_SEEN=1
           fi
           ;;
@@ -151,7 +153,7 @@ while :; do
       [ "$NO_PID_START" -ne 0 ] || NO_PID_START="$NOW"
       if [ "$((NOW - NO_PID_START))" -ge 25 ]; then
         say "KPPMainApp has no running Upstart process for at least 25 seconds: $STATUS"
-        trigger_recovery
+        trigger_recovery "KPPMainApp process stopped"
         INCIDENT_SEEN=1
       fi
     fi
