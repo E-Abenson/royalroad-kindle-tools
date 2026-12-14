@@ -55,33 +55,26 @@ jobs:
             scripts/native/test_rr_webview_probe.c -ldl \
             -o "$RUNNER_TEMP/test-rr-webview-probe"
           "$RUNNER_TEMP/test-rr-webview-probe"
-      - name: Test KPP Mods enable-state preservation and disabled-state JSON handling
+      - name: Test automatic KPP Mods probe enabling and disabled-state JSON handling
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          pattern="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
-          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/\]/g'
+          pattern='^[[:space:]]*\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\][[:space:]]*$'
+          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/]/g'
           grep -Fq 'ARRAY_PATTERN=' "$installer"
-          grep -Fq 'sed -E' "$installer"
-          grep -Fq 'PREINSTALL_PROBE_PRESENT=0' "$installer"
-          grep -Fq 'PREINSTALL_PROBE_ENABLED=unknown' "$installer"
-          grep -Fq 'The existing probe is enabled; preserving the user' "$installer"
-          grep -Fq 'Removed the stale disabled marker' "$installer"
-          grep -Fq 'enabled=$PROBE_ENABLED' "$installer"
-          ! grep -Fq 'enabled":false' "$installer"
+          grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
+          grep -Fq 'screen_status "Enabling WebView probe"' "$installer"
+          grep -Fq 'Removed royalroad-webview-probe from the disabled-extension set.' "$installer"
+          grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true.' "$installer"
+          grep -Fq 'enabled_before_install=$PREINSTALL_PROBE_ENABLED' "$installer"
+          ! grep -Fq 'first installation: keep the optional extension disabled' "$installer"
+          ! grep -Fq 'preserving the user' "$installer"
           state="$RUNNER_TEMP/kppmods-disabled-state.json"
           updated="$RUNNER_TEMP/kppmods-disabled-state.updated.json"
 
-          # First-time installs append this ID to the upstream compact array.
-          printf '%s' '["fake-registration","koreader"]' > "$state"
-          test "$(awk 'END { print NR }' "$state")" = "1"
-          grep -Eq "$pattern" "$state"
-          sed -E 's/\][[:space:]]*$/,"royalroad-webview-probe"]/' "$state" > "$updated"
-          test "$(cat "$updated")" = '["fake-registration","koreader","royalroad-webview-probe"]'
-          grep -Eq "$pattern" "$updated"
-
-          # Existing enabled installs remove only this probe ID, including all positions.
+          # Enabling removes only this exact ID from the compact disabled array.
           printf '%s' '["fake-registration","royalroad-webview-probe","koreader"]' > "$state"
+          grep -Eq "$pattern" "$state"
           sed -E "$remove_probe" "$state" > "$updated"
           test "$(cat "$updated")" = '["fake-registration","koreader"]'
           grep -Eq "$pattern" "$updated"
@@ -91,12 +84,22 @@ jobs:
           test "$(cat "$updated")" = '["koreader"]'
           grep -Eq "$pattern" "$updated"
 
+          printf '%s' '["koreader","royalroad-webview-probe"]' > "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = '["koreader"]'
+          grep -Eq "$pattern" "$updated"
+
           printf '%s' '["royalroad-webview-probe"]' > "$state"
           sed -E "$remove_probe" "$state" > "$updated"
           test "$(cat "$updated")" = '[]'
           grep -Eq "$pattern" "$updated"
 
-          # Empty arrays are also valid; non-array JSON must still be rejected.
+          # An already-enabled probe and unrelated disabled IDs remain unchanged.
+          printf '%s' '["fake-registration","koreader"]' > "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = '["fake-registration","koreader"]'
+
+          # Empty arrays are valid; non-array JSON must be rejected without edits.
           printf '%s' '[]' > "$state"
           grep -Eq "$pattern" "$state"
           printf '%s' '{"disabled":[]}' > "$state"
@@ -104,7 +107,7 @@ jobs:
             echo "An object was incorrectly accepted as the disabled-ID array."
             exit 1
           fi
-          echo "Verified first-install disabling, preservation of existing enabled/disabled choices, and safe compact-array editing."
+          echo "Verified automatic probe enablement and safe preservation of all other disabled extension IDs."
       - name: Test KPP Mods active runtime-cache and source-store recovery end to end
         run: |
           set -eu
@@ -168,7 +171,7 @@ jobs:
           grep -Fq 'KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"' kpm/package/install.sh
           test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
-          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, preserved enable state, and detached failure uploads."
+          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, automatic probe enablement, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -705,7 +708,7 @@ jobs:
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
           PY
-          echo "Built the disabled-by-default KPP Mods source-store payload archive: $PAYLOAD"
+          echo "Built the KPP Mods source-store payload archive: $PAYLOAD"
           echo "Native module undefined symbols: $UNDEFINED"
       - name: Calculate next package version
         id: version
