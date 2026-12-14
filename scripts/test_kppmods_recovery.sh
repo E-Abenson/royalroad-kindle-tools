@@ -81,5 +81,7 @@ grep -Fq 'install_private_kppmods_recovery' "$HOOK"
 grep -Fq 'kppmods-core-backup.tar.gz' "$HOOK"
 grep -Fq 'kppmods-core-backup.tar.gz' "$SETUP"
 grep -Fq 'backup_kppmods_core' "$HOOK"
+grep -Fq 'royalroad-kppmods-recovery.conf' "$SETUP"
+grep -Fq 'initctl start royalroad-kppmods-recovery' "$SETUP"
 
 echo "Verified no-restart probe installation, safe KPP/appmgrd reload order, reversible optional-extension safe mode, watchdog diagnostics and core-file recovery backup."
