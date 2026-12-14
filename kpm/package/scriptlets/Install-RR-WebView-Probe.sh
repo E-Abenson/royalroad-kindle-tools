@@ -23,9 +23,9 @@ LOG="$PROBE_DIR/rr-webview-probe-install.log"
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
+BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$"
 # Keep every transaction directory outside the directory KPP Mods scans.
 INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.${BACKUP_DIR##*.backup.}"
-BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
 HEARTBEAT_PID=
 WORKER_MODE=0
@@ -159,14 +159,13 @@ recover_legacy_extension_artifacts() {
         case "$LEGACY_SUFFIX" in
           ''|*[!0-9]*) fail "A legacy probe backup has an unexpected name; refusing to alter it: $LEGACY_NAME" ;;
         esac
-        [ -s "$LEGACY_ARTIFACT/manifest.json" ] &&
-        grep -Fq '"id": "royalroad-webview-probe"' "$LEGACY_ARTIFACT/manifest.json" &&
-        [ -s "$LEGACY_ARTIFACT/lib/libkppmods-rr-webview-probe.so" ] ||
-          fail "A legacy probe backup is incomplete or does not identify the Royal Road probe; preserving it for inspection: $LEGACY_ARTIFACT"
-
-        # If the live extension is missing, restore one valid backup in place
-        # first. This lets kppmod list read the actual prior enabled state.
-        if [ ! -e "$EXTENSION_DIR" ] && [ ! -L "$EXTENSION_DIR" ]; then
+        # Restore only a complete backup that positively identifies this
+        # extension. An incomplete transaction directory is still moved out
+        # of the scan root, but is preserved for inspection rather than loaded.
+        if [ -s "$LEGACY_ARTIFACT/manifest.json" ] &&
+           grep -Fq '"id": "royalroad-webview-probe"' "$LEGACY_ARTIFACT/manifest.json" &&
+           [ -s "$LEGACY_ARTIFACT/lib/libkppmods-rr-webview-probe.so" ] &&
+           [ ! -e "$EXTENSION_DIR" ] && [ ! -L "$EXTENSION_DIR" ]; then
           mv "$LEGACY_ARTIFACT" "$EXTENSION_DIR" ||
             fail "Could not restore the previous probe from its legacy backup."
           say "Restored the previous probe from legacy backup $LEGACY_NAME so its saved enable state can be inspected."
