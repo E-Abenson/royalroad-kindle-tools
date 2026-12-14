@@ -24,6 +24,12 @@ HELPER=/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh
 MODE=manual
 WORKER=0
 LOCK_OWNED=0
+FAILURE_REPORTED=0
+APPMGRD_RESTORE_REQUIRED=0
+RESUME_CONTEXT=app://com.lab126.booklet.home
+SAFE_STOP_PID=
+SAFE_STOP_PAUSED=0
+SAFE_STOP_REQUESTED=0
 TEMP_DIR=
 TEMP_STATE=
 STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
@@ -69,13 +75,25 @@ upload_log_async() {
     </dev/null >/dev/null 2>&1 &
 }
 cleanup() {
+  if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
+    if [ "$SAFE_STOP_REQUESTED" -eq 1 ]; then
+      kill -KILL "$SAFE_STOP_PID" 2>/dev/null || true
+    else
+      kill -CONT "$SAFE_STOP_PID" 2>/dev/null || true
+    fi
+    SAFE_STOP_PAUSED=0
+  fi
   [ -z "$TEMP_STATE" ] || rm -f "$TEMP_STATE"
   [ -z "$TEMP_DIR" ] || rm -rf "$TEMP_DIR"
   if [ "$LOCK_OWNED" -eq 1 ]; then rmdir "$LOCK" 2>/dev/null || true; fi
 }
 fail() {
+  FAILURE_REPORTED=1
   say "ERROR: $*"
   screen_status "Recovery failed" "KPP Mods files kept" "See Dropbox report"
+  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
+    restore_appmgrd_after_reload || say "CRITICAL: appmgrd could not be restored automatically."
+  fi
   upload_log_async
   cleanup
   exit 1
@@ -84,7 +102,7 @@ finish() {
   RC="$1"
   trap - EXIT HUP INT TERM
   cleanup
-  if [ "$RC" -ne 0 ]; then upload_log_async; fi
+  if [ "$RC" -ne 0 ] && [ "$FAILURE_REPORTED" -eq 0 ]; then upload_log_async; fi
   exit "$RC"
 }
 
@@ -186,8 +204,8 @@ printf '%s\n' "$NEW_DISABLED" |
 
 [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] ||
   fail "KPP Mods persistent state directory is missing."
-[ -d "$RUNTIME_STATE_DIR" ] && [ ! -L "$RUNTIME_STATE_DIR" ] ||
-  fail "KPP Mods runtime state directory is missing."
+[ ! -L "$RUNTIME_STATE_DIR" ] || fail "KPP Mods runtime state directory is a symbolic link."
+mkdir -p "$RUNTIME_STATE_DIR" || fail "Could not create KPP Mods runtime state directory."
 STATE_LOCK="$RUNTIME_STATE_DIR/state.lock"
 [ ! -L "$STATE_LOCK" ] || fail "KPP Mods state lock is a symbolic link."
 : >> "$STATE_LOCK" || fail "Could not open KPP Mods state lock."
@@ -201,7 +219,151 @@ TEMP_STATE=
 say "$RESTORE_LABEL."
 say "Saved disabled extension set: $NEW_DISABLED"
 
+prepare_appmgrd_for_reload() {
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*)
+      ACTIVE_CONTEXT="$(/usr/bin/lipc-get-prop com.lab126.appmgrd activeContext 2>&1 || :)"
+      case "$ACTIVE_CONTEXT" in
+        *KPP_SETTINGS*)
+          SAVED_CONTEXT="$(printf '%s\n' "$ACTIVE_CONTEXT" | sed -n 's/.*\(app:\/\/[^[:space:]]*\).*/\1/p' | head -n 1)"
+          [ -z "$SAVED_CONTEXT" ] || RESUME_CONTEXT="$SAVED_CONTEXT"
+          ;;
+      esac
+      /sbin/initctl stop appmgrd ||
+        fail "Could not stop appmgrd before the controlled recovery reload: $APPMGRD_STATUS"
+      APPMGRD_RESTORE_REQUIRED=1
+      say "Stopped appmgrd and saved the Kindle UI context."
+      ;;
+    *stop/waiting*)
+      APPMGRD_RESTORE_REQUIRED=1
+      say "appmgrd was already stopped; recovery will restore the Kindle interface after KPP starts."
+      ;;
+    *)
+      fail "appmgrd is in an unexpected state; refusing a controlled KPP recovery: $APPMGRD_STATUS"
+      ;;
+  esac
+}
+
+restore_appmgrd_after_reload() {
+  [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ] || return 0
+  APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+  case "$APPMGRD_STATUS" in
+    *start/running*) ;;
+    *)
+      /sbin/initctl start appmgrd || {
+        say "ERROR: Could not restart appmgrd."
+        return 1
+      }
+      ;;
+  esac
+  APPMGRD_TAB="$(printf '\t')"
+  APPMGRD_READY=0
+  APPMGRD_WAIT=0
+  while [ "$APPMGRD_WAIT" -lt 60 ]; do
+    APPMGRD_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
+    case "$APPMGRD_PROBE" in *"$APPMGRD_TAB"go*) APPMGRD_READY=1; break ;; esac
+    sleep 1
+    APPMGRD_WAIT=$((APPMGRD_WAIT + 1))
+  done
+  [ "$APPMGRD_READY" -eq 1 ] || {
+    say "ERROR: KPPMainApp did not register with LIPC after appmgrd restart: $APPMGRD_PROBE"
+    return 1
+  }
+  /usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT" || {
+    say "ERROR: Could not reopen Kindle interface context: $RESUME_CONTEXT"
+    return 1
+  }
+  APPMGRD_RESTORE_REQUIRED=0
+  say "Restored Kindle interface context: $RESUME_CONTEXT"
+  return 0
+}
+
+safe_kppmainapp_stop_abort() {
+  if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
+    if [ "$SAFE_STOP_REQUESTED" -eq 1 ]; then
+      kill -KILL "$SAFE_STOP_PID" 2>/dev/null || true
+    else
+      kill -CONT "$SAFE_STOP_PID" 2>/dev/null || true
+    fi
+    SAFE_STOP_PAUSED=0
+  fi
+  fail "$1"
+}
+
+# Match the r32-compatible stop sequence already tested by the probe reload
+# helper: pause only the Upstart-owned stock KPPMainApp PID, validate its crash
+# marker, issue a no-wait Upstart stop, then terminate the paused PID.
+safe_stop_kppmainapp_for_reload() {
+  SAFE_STOP_STATUS="$(/sbin/initctl status kppmainapp 2>&1 || :)"
+  case "$SAFE_STOP_STATUS" in
+    *stop/waiting*) say "KPPMainApp is already stopped."; return 0 ;;
+    *start/running*) ;;
+    *) fail "KPPMainApp has an unexpected Upstart state: $SAFE_STOP_STATUS" ;;
+  esac
+  SAFE_STOP_PID="$(printf '%s\n' "$SAFE_STOP_STATUS" | sed -n 's/.*process \([0-9][0-9]*\).*/\1/p')"
+  case "$SAFE_STOP_PID" in ''|*[!0-9]*) fail "Could not identify Upstart's KPPMainApp PID." ;; esac
+  SAFE_STOP_PROC="/proc/$SAFE_STOP_PID"
+  SAFE_STOP_EXE="$(readlink "$SAFE_STOP_PROC/exe" 2>/dev/null || :)"
+  case "$SAFE_STOP_EXE" in */KPPMainApp|*/KPPMainAppV1|*/KPPMainAppV2) ;;
+    *) fail "Refusing to stop non-stock KPPMainApp process $SAFE_STOP_PID ($SAFE_STOP_EXE)." ;;
+  esac
+  kill -STOP "$SAFE_STOP_PID" 2>/dev/null ||
+    fail "Could not safely pause the Upstart-owned KPPMainApp process."
+  SAFE_STOP_PAUSED=1
+  SAFE_STOP_COUNT=0
+  SAFE_STOP_STATE=
+  while [ "$SAFE_STOP_COUNT" -lt 5 ]; do
+    SAFE_STOP_STATE="$(sed 's/.*) //' "$SAFE_STOP_PROC/stat" 2>/dev/null | cut -d ' ' -f 1 || :)"
+    case "$SAFE_STOP_STATE" in T|t) break ;; esac
+    sleep 1
+    SAFE_STOP_COUNT=$((SAFE_STOP_COUNT + 1))
+  done
+  case "$SAFE_STOP_STATE" in T|t) ;; *) safe_kppmainapp_stop_abort "KPPMainApp did not pause after SIGSTOP." ;; esac
+
+  SAFE_STOP_FLAG="$(tr '\000' '\n' < "$SAFE_STOP_PROC/environ" 2>/dev/null | sed -n 's/^KPPMAINAPP_FLAG_FILE=//p' | head -n 1 || :)"
+  SAFE_STOP_MARKER_ID=
+  if [ -n "$SAFE_STOP_FLAG" ]; then
+    case "$SAFE_STOP_FLAG" in /tmp/*|/var/run/*) ;; *) safe_kppmainapp_stop_abort "Refusing to alter KPP crash marker outside /tmp or /var/run." ;; esac
+    case "$SAFE_STOP_FLAG" in *'/../'*|*'/./'*|*/..|*/.|*'//'*) safe_kppmainapp_stop_abort "KPP crash marker path is not normalized." ;; esac
+    if [ -e "$SAFE_STOP_FLAG" ] || [ -L "$SAFE_STOP_FLAG" ]; then
+      [ -f "$SAFE_STOP_FLAG" ] && [ ! -L "$SAFE_STOP_FLAG" ] ||
+        safe_kppmainapp_stop_abort "KPP crash marker is not a regular file."
+      SAFE_STOP_MARKER_ID="$(stat -c '%d:%i' "$SAFE_STOP_FLAG" 2>/dev/null)" ||
+        safe_kppmainapp_stop_abort "Could not identify KPP crash marker."
+    fi
+  fi
+  /sbin/initctl stop --no-wait kppmainapp ||
+    safe_kppmainapp_stop_abort "Upstart refused the no-wait KPPMainApp stop."
+  SAFE_STOP_REQUESTED=1
+  if [ -n "$SAFE_STOP_MARKER_ID" ] && { [ -e "$SAFE_STOP_FLAG" ] || [ -L "$SAFE_STOP_FLAG" ]; }; then
+    SAFE_STOP_CURRENT_ID="$(stat -c '%d:%i' "$SAFE_STOP_FLAG" 2>/dev/null || :)"
+    [ "$SAFE_STOP_CURRENT_ID" = "$SAFE_STOP_MARKER_ID" ] ||
+      safe_kppmainapp_stop_abort "KPP crash marker changed during safe stop; it was not removed."
+    rm -f "$SAFE_STOP_FLAG" || safe_kppmainapp_stop_abort "Could not clear the verified KPP crash marker."
+    say "Cleared only the verified crash marker belonging to the paused KPPMainApp PID."
+  fi
+  kill -KILL "$SAFE_STOP_PID" 2>/dev/null ||
+    [ ! -d "$SAFE_STOP_PROC" ] ||
+    safe_kppmainapp_stop_abort "Could not terminate paused KPPMainApp."
+  SAFE_STOP_COUNT=0
+  SAFE_STOP_CONFIRMED=0
+  while [ "$SAFE_STOP_COUNT" -lt 30 ]; do
+    SAFE_STOP_STATUS="$(/sbin/initctl status kppmainapp 2>&1 || :)"
+    case "$SAFE_STOP_STATUS" in *stop/waiting*) SAFE_STOP_CONFIRMED=1; break ;; esac
+    sleep 1
+    SAFE_STOP_COUNT=$((SAFE_STOP_COUNT + 1))
+  done
+  [ "$SAFE_STOP_CONFIRMED" -eq 1 ] ||
+    fail "KPPMainApp did not reach stop/waiting after controlled stop: $SAFE_STOP_STATUS"
+  SAFE_STOP_PAUSED=0
+  SAFE_STOP_REQUESTED=0
+  say "KPPMainApp is safely stopped under Upstart for recovery."
+}
+
 screen_status "Restarting KPP safely" "Optional extensions off" "KPP Mods not removed"
+prepare_appmgrd_for_reload
+safe_stop_kppmainapp_for_reload
 HEALTH_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1 || :)"
 case "$HEALTH_OUTPUT" in
   *'"ready":true'*)
@@ -241,6 +403,8 @@ while [ "$WAIT" -lt 150 ]; do
 done
 [ "$READY_COUNT" -ge 5 ] ||
   fail "KPPMainApp did not become LIPC-ready within 150 seconds. KPP Mods and user data were preserved; see the report."
+
+restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
 
 if [ "$MODE" = restore-last-good ]; then
   say "SUCCESS: the last-known-good extension choices were restored."
