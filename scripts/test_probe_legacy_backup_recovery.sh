@@ -40,7 +40,7 @@ simulate_kppmods_scan() {
     dirname="${candidate##*/}"
     package_id="$(sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$candidate/manifest.json" | head -n 1)"
     if [ "$package_id" != "$dirname" ]; then
-      echo "Extension directory mismatch: $dirname (manifest ID: $package_id)" >&2
+      echo "Extension directory mismatch: $dirname" >&2
       return 1
     fi
   done
