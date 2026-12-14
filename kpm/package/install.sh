@@ -435,6 +435,18 @@ install_private_kppmods_recovery() {
     mv -f "$TEMP" "$DEST" || { rm -f "$TEMP"; return 1; }
   done
 
+
+  SOURCE_CONF="$SOURCE_DIR/royalroad-kppmods-recovery.conf"
+  DEST_CONF="$PRIVATE_DIR/royalroad-kppmods-recovery.conf"
+  TEMP_CONF="$DEST_CONF.new.$"
+  [ -s "$SOURCE_CONF" ] || {
+    say "ERROR: KPP recovery Upstart source file is missing."
+    return 1
+  }
+  cp "$SOURCE_CONF" "$TEMP_CONF" || { rm -f "$TEMP_CONF"; return 1; }
+  chmod 644 "$TEMP_CONF" || { rm -f "$TEMP_CONF"; return 1; }
+  mv -f "$TEMP_CONF" "$DEST_CONF" || { rm -f "$TEMP_CONF"; return 1; }
+
   # Persist the Upstart job in the SDK source store so the next normal
   # kppmods-start cache build will include it. Also activate it in this boot
   # when the KPP Mods overlay is already mounted.
