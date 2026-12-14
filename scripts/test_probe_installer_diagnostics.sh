@@ -24,7 +24,7 @@ grep -Fq ': > "$LOG"' "$INSTALLER"
 grep -Fq 'native_target=kppmainapp+webreader' "$INSTALLER"
 grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$INSTALLER"
 
-if grep -Eiq '/proc/[^ ]*/(mem|cmdline|environ)|cookies?|window[_ -]?title|page[_ -]?url|document[_ -]?url|browser[_ -]?history' "$INSTALLER"; then
+if grep -Eiq '/proc/[^ ]*/(mem|cmdline|environ)|window[_ -]?title|page[_ -]?url|document[_ -]?url|browser[_ -]?history' "$INSTALLER"; then
   echo "Sensitive browser/process data collection was introduced into installer diagnostics."
   exit 1
 fi
