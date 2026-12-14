@@ -22,10 +22,11 @@ DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
+TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
-BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$"
 # Keep every transaction directory outside the directory KPP Mods scans.
-INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.${BACKUP_DIR##*.backup.}"
+INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"
+BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"
 LOCK_OWNED=0
 HEARTBEAT_PID=
 WORKER_MODE=0
