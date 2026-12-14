@@ -11,7 +11,7 @@ test -s "$INSTALLER" && test -s "$HOOK" && test -s "$MANIFEST"
 test -s "$BUILDER" && test -s "$NATIVE"
 sh -n "$INSTALLER"
 
-grep -Fq 'TOOLS_VERSION=1.1.210' "$INSTALLER"
+grep -Fq 'TOOLS_VERSION=1.1.211' "$INSTALLER"
 grep -Fq 'PROBE_VERSION=1.0.8-r3' "$INSTALLER"
 grep -Fq 'INSTALL_SUCCEEDED=0' "$INSTALLER"
 grep -Fq 'INSTALL_SUCCEEDED=1' "$INSTALLER"
