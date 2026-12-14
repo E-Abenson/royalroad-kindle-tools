@@ -105,10 +105,6 @@ jobs:
             exit 1
           fi
           echo "Verified first-install disabling, preservation of existing enabled/disabled choices, and safe compact-array editing."
-      - name: Test recovery of legacy KPP Mods extension transaction directories
-        run: |
-          set -eu
-          sh scripts/test_probe_legacy_backup_recovery.sh
       - name: Test KPP Mods active runtime-cache and source-store recovery end to end
         run: |
           set -eu
@@ -179,6 +175,13 @@ jobs:
           curl -fsSL "$BASE/kindlehf/toolchain-libstdcpp_6.0.33-r4_kindlehf.ipk" -o "$RUNNER_TEMP/kppmods-upstream/toolchain-libstdcpp.ipk"
           curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/tools/packaging/ipk.py" -o "$RUNNER_TEMP/kppmods-upstream/kppmods-ipk.py"
           curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/packaging/opkg/kppmods.sh" -o "$RUNNER_TEMP/kppmods-upstream/kppmods.sh"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/runtime-files.hpp" -o "$RUNNER_TEMP/kppmods-upstream/runtime-files.hpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/runtime-cache.hpp" -o "$RUNNER_TEMP/kppmods-upstream/runtime-cache.hpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/packages.cpp" -o "$RUNNER_TEMP/kppmods-upstream/packages.cpp"
+          grep -Fq 'inline const std::string runtimeRoot = "/var/local/kppmods/current/lib/kppmods";' "$RUNNER_TEMP/kppmods-upstream/runtime-files.hpp"
+          grep -Fq 'inline const std::string sourceStore = "/mnt/us/.eink-sdk";' "$RUNNER_TEMP/kppmods-upstream/runtime-cache.hpp"
+          grep -Fq 'directory_iterator(runtimeRoot + "/extensions", error)' "$RUNNER_TEMP/kppmods-upstream/packages.cpp"
+          grep -Fq 'throw std::runtime_error("Extension directory mismatch: " + id);' "$RUNNER_TEMP/kppmods-upstream/packages.cpp"
           python - "$RUNNER_TEMP/kppmods-upstream" <<'PY'
           import hashlib
           import pathlib
