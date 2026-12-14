@@ -22,9 +22,11 @@ DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
+TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
-INSTALL_STAGE="$EXTENSION_PARENT/.royalroad-webview-probe.new.$$"
-BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"
+# Keep every transaction directory outside the directory KPP Mods scans.
+INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"
+BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"
 LOCK_OWNED=0
 HEARTBEAT_PID=
 WORKER_MODE=0
@@ -136,6 +138,72 @@ fail() {
   upload_failure_log_async
   exit 1
 }
+recover_legacy_extension_artifacts() {
+  # Older installers left rollback and staging directories in the extension
+  # scan root. KPP Mods treats every child directory there as an extension,
+  # including hidden transaction directories, and rejects their manifests.
+  # Move them outside the scan root without deleting recoverable data.
+  LEGACY_ARTIFACT_ROOT="$PROBE_DIR/legacy-extension-artifacts"
+  LEGACY_ARTIFACT_ROOT_READY=0
+
+  for LEGACY_ARTIFACT in \
+    "$EXTENSION_PARENT"/.royalroad-webview-probe.backup.* \
+    "$EXTENSION_PARENT"/.royalroad-webview-probe.new.*; do
+    [ -e "$LEGACY_ARTIFACT" ] || [ -L "$LEGACY_ARTIFACT" ] || continue
+    [ -d "$LEGACY_ARTIFACT" ] && [ ! -L "$LEGACY_ARTIFACT" ] ||
+      fail "A legacy probe transaction path is not a real directory; refusing to alter it: $LEGACY_ARTIFACT"
+
+    LEGACY_NAME="${LEGACY_ARTIFACT##*/}"
+    case "$LEGACY_NAME" in
+      .royalroad-webview-probe.backup.*)
+        LEGACY_SUFFIX="${LEGACY_NAME##*.backup.}"
+        case "$LEGACY_SUFFIX" in
+          ''|*[!0-9]*) fail "A legacy probe backup has an unexpected name; refusing to alter it: $LEGACY_NAME" ;;
+        esac
+        # Restore only a complete backup that positively identifies this
+        # extension. An incomplete transaction directory is still moved out
+        # of the scan root, but is preserved for inspection rather than loaded.
+        if [ -s "$LEGACY_ARTIFACT/manifest.json" ] &&
+           grep -Fq '"id": "royalroad-webview-probe"' "$LEGACY_ARTIFACT/manifest.json" &&
+           [ -s "$LEGACY_ARTIFACT/lib/libkppmods-rr-webview-probe.so" ] &&
+           [ ! -e "$EXTENSION_DIR" ] && [ ! -L "$EXTENSION_DIR" ]; then
+          mv "$LEGACY_ARTIFACT" "$EXTENSION_DIR" ||
+            fail "Could not restore the previous probe from its legacy backup."
+          say "Restored the previous probe from legacy backup $LEGACY_NAME so its saved enable state can be inspected."
+          continue
+        fi
+        ;;
+      .royalroad-webview-probe.new.*)
+        LEGACY_SUFFIX="${LEGACY_NAME##*.new.}"
+        case "$LEGACY_SUFFIX" in
+          ''|*[!0-9]*) fail "A legacy probe staging directory has an unexpected name; refusing to alter it: $LEGACY_NAME" ;;
+        esac
+        ;;
+      *)
+        continue
+        ;;
+    esac
+
+    if [ "$LEGACY_ARTIFACT_ROOT_READY" -eq 0 ]; then
+      [ ! -L "$PROBE_DIR" ] || fail "Refusing to archive legacy probe data through a symbolic link."
+      [ ! -L "$LEGACY_ARTIFACT_ROOT" ] || fail "Refusing to archive legacy probe data through a symbolic link."
+      if [ ! -d "$LEGACY_ARTIFACT_ROOT" ]; then
+        [ ! -e "$LEGACY_ARTIFACT_ROOT" ] ||
+          fail "The legacy probe recovery path exists but is not a directory."
+        mkdir "$LEGACY_ARTIFACT_ROOT" ||
+          fail "Could not create the private legacy probe recovery directory."
+      fi
+      LEGACY_ARTIFACT_ROOT_READY=1
+    fi
+
+    LEGACY_DEST="$LEGACY_ARTIFACT_ROOT/$LEGACY_NAME"
+    [ ! -e "$LEGACY_DEST" ] && [ ! -L "$LEGACY_DEST" ] ||
+      fail "A preserved legacy probe artifact already exists at $LEGACY_DEST; refusing to overwrite it."
+    mv "$LEGACY_ARTIFACT" "$LEGACY_DEST" ||
+      fail "Could not move a legacy probe transaction directory out of the KPP Mods scan path."
+    say "Preserved legacy probe transaction directory outside the KPP Mods scan path: $LEGACY_NAME"
+  done
+}
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
@@ -241,6 +309,23 @@ grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
 grep -Fq "\"version\": \"$PROBE_VERSION\"" "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension version."
 
+# Repair leftover transaction directories from pre-v1.1.207 installers
+# before asking KPP Mods to enumerate extensions. KPP Mods rejects these old
+# hidden backup/staging directories as extension manifest mismatches.
+mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension directory."
+[ ! -L "$PROBE_DIR" ] || fail "Refusing to recover legacy probe data through a symbolic link."
+[ ! -L "$EXTENSION_PARENT" ] || fail "Refusing to inspect a symbolic link at the KPP Mods extension directory."
+[ ! -L "$EXTENSION_DIR" ] || fail "Refusing to recover over a symbolic link at the WebView probe destination."
+[ ! -e "$EXTENSION_DIR" ] || [ -d "$EXTENSION_DIR" ] ||
+  fail "The WebView probe destination exists but is not a directory."
+case "$INSTALL_STAGE" in
+  "$EXTENSION_PARENT"/*) fail "Refusing to place an install staging directory inside the KPP Mods extension scan path." ;;
+esac
+case "$BACKUP_DIR" in
+  "$EXTENSION_PARENT"/*) fail "Refusing to place a rollback directory inside the KPP Mods extension scan path." ;;
+esac
+recover_legacy_extension_artifacts
+
 # Inspect the current package state before touching the disabled-ID list. An
 # already-installed and enabled probe reflects an explicit choice in KPP Mods
 # Settings; a repair must not silently undo that choice.
@@ -330,12 +415,10 @@ else
   chmod 600 "$DISABLED_FILE" 2>/dev/null || true
 fi
 
-mkdir -p "$EXTENSION_PARENT" || fail "Could not create the KPP Mods extension directory."
-[ ! -L "$EXTENSION_PARENT" ] || fail "Refusing to install through a symbolic link at the KPP Mods extension directory."
-[ ! -L "$EXTENSION_DIR" ] || fail "Refusing to replace a symbolic link at the WebView probe destination."
-[ ! -e "$EXTENSION_DIR" ] || [ -d "$EXTENSION_DIR" ] ||
-  fail "The WebView probe destination exists but is not a directory."
-[ ! -e "$INSTALL_STAGE" ] || fail "A previous incomplete probe staging directory exists."
+[ ! -e "$INSTALL_STAGE" ] || fail "A previous incomplete private probe staging directory exists."
+case "$INSTALL_STAGE" in
+  "$EXTENSION_PARENT"/*) fail "Refusing to place an install staging directory inside the KPP Mods extension scan path." ;;
+esac
 case "$BACKUP_DIR" in
   "$EXTENSION_PARENT"/*) fail "Refusing to place a rollback directory inside the KPP Mods extension scan path." ;;
 esac

@@ -170,3 +170,10 @@ Probe installer v1.0.8-r2 moves the rollback copy to the private project directo
 ## 2026-12-13 — probe installer version guard correction
 
 The first v1.1.205 installation report failed during staged-manifest validation: the packaged installer still declared `PROBE_VERSION=1.0.8-r1`, while the signed/checksummed payload manifest had already been bumped to `1.0.8-r2`. The payload was valid; the installer rejected it because its expected version was stale. The installer constant is now aligned to `1.0.8-r2`, and CI explicitly asserts that the packaged installer expects the same version as the payload builder and extension manifest. This is separate from the earlier backup-directory collision and is the direct cause of the latest failure.
+
+
+## 2026-12-14 — recovery of legacy probe rollback directories
+
+The 2026-12-14 Dropbox reports show that the v1.1.206 installer was still blocked before it could inspect the extension list. KPP Mods reported `Extension directory mismatch: .royalroad-webview-probe.backup.12122`. This directory was residue from a pre-v1.1.206 installer that had created its rollback copy inside the scanned extension directory. Moving future rollback directories outside the scan root did not remove that older residue.
+
+The installer now migrates recognized legacy `.royalroad-webview-probe.backup.<pid>` and `.royalroad-webview-probe.new.<pid>` directories out of the KPP Mods scan root before calling `kppmod list`. It restores a backup only when its manifest and native module validate as the Royal Road probe; incomplete legacy transaction directories are still moved out of the scan root and preserved for inspection, never deleted or loaded. If the live extension directory is missing, it restores one valid backup in place first so KPP Mods can report the prior enabled state; otherwise it preserves old backups under the private project directory instead of deleting them. New install staging directories, like rollback directories, are now created outside the scan root. CI exercises both migration and restore paths using a filesystem fixture. No KPP restart, executable replacement, or KPP Mods reinstall is introduced.
