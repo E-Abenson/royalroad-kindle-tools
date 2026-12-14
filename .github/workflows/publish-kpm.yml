@@ -171,7 +171,7 @@ jobs:
           grep -Fq 'KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"' kpm/package/install.sh
           test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
-          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, preserved enable state, and detached failure uploads."
+          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, automatic probe enablement, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -708,7 +708,7 @@ jobs:
               assert manifest["needs"] == []
               assert any(m.mode & 0o111 for m in members if m.name.endswith(".so"))
           PY
-          echo "Built the disabled-by-default KPP Mods source-store payload archive: $PAYLOAD"
+          echo "Built the KPP Mods source-store payload archive: $PAYLOAD"
           echo "Native module undefined symbols: $UNDEFINED"
       - name: Calculate next package version
         id: version
