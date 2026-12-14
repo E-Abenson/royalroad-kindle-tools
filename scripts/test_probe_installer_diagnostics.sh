@@ -92,7 +92,13 @@ test -s "$SUCCESS_TRACE"
 FAILED_LAUNCHER="$TEST_ROOT/failed-launcher.sh"
 FAILED_TRACE="$TEST_ROOT/failed-trace"
 printf '%s\n' 'failed installer fixture' > "$FAILED_LAUNCHER"
-env EXIT_FUNCTION="$EXIT_FUNCTION" RUN_SELF="$FAILED_LAUNCHER" RUN_TRACE="$FAILED_TRACE" RUN_WORKER_MODE=1 RUN_INSTALL_SUCCEEDED=0 RUN_EXIT_STATUS=1 sh "$RUNNER"
+if env EXIT_FUNCTION="$EXIT_FUNCTION" RUN_SELF="$FAILED_LAUNCHER" RUN_TRACE="$FAILED_TRACE" RUN_WORKER_MODE=1 RUN_INSTALL_SUCCEEDED=0 RUN_EXIT_STATUS=1 sh "$RUNNER"; then
+  echo "The failure-path fixture unexpectedly returned success." >&2
+  exit 1
+else
+  failure_status=$?
+  test "$failure_status" -eq 1
+fi
 test -s "$FAILED_LAUNCHER"
 test -s "$FAILED_TRACE"
 
