@@ -24,7 +24,7 @@ RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
-TOOLS_VERSION=1.1.210
+TOOLS_VERSION=1.1.211
 CURRENT_STAGE=launcher
 FAILURE_RECORDED=0
 INSTALL_SUCCEEDED=0
@@ -476,14 +476,28 @@ RECOVERY_CACHE_OUTPUT="$("$KPPMOD_CLI" --prepare-runtime 2>&1)" ||
 [ -z "$RECOVERY_CACHE_OUTPUT" ] || say "KPP Mods clean-cache preparation: $RECOVERY_CACHE_OUTPUT"
 
 # This installer is an explicit request to install and activate the probe.
-# KPP Mods r32 stores disabled extension IDs in one compact JSON string array.
-# Remove only this extension's exact ID; preserve every other disabled extension.
-# Never rewrite malformed state or follow symlinks.
+# Capture the prior state for the installation marker, then remove only this
+# extension's ID from KPP Mods' disabled set. Every other extension setting
+# remains untouched. Malformed state and symlinks are never rewritten.
+PREINSTALL_LIST_OUTPUT="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not inspect the existing KPP Mods extension list: $PREINSTALL_LIST_OUTPUT"
+PREINSTALL_PROBE_ENTRY="$(printf '%s\n' "$PREINSTALL_LIST_OUTPUT" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+PREINSTALL_PROBE_PRESENT=0
+PREINSTALL_PROBE_ENABLED=unknown
+if [ -n "$PREINSTALL_PROBE_ENTRY" ]; then
+  PREINSTALL_PROBE_PRESENT=1
+  if printf '%s\n' "$PREINSTALL_PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*true'; then
+    PREINSTALL_PROBE_ENABLED=true
+  elif printf '%s\n' "$PREINSTALL_PROBE_ENTRY" | grep -Eq '"enabled"[[:space:]]*:[[:space:]]*false'; then
+    PREINSTALL_PROBE_ENABLED=false
+  fi
+fi
+
 screen_status "Enabling WebView probe"
 mkdir -p "$STATE_DIR" || fail "Could not access the KPP Mods state directory."
 [ ! -L "$STATE_DIR" ] || fail "Refusing to edit a symlink at the KPP Mods state directory."
 [ ! -L "$DISABLED_FILE" ] || fail "Refusing to edit a symlink at the disabled-state file."
-ARRAY_PATTERN="^[[:space:]]*\\[([[:space:]]*\"[a-z0-9][a-z0-9.-]*\"([[:space:]]*,[[:space:]]*\"[a-z0-9][a-z0-9.-]*\")*)?[[:space:]]*\\][[:space:]]*$"
+ARRAY_PATTERN='^[[:space:]]*\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\][[:space:]]*$'
 if [ -s "$DISABLED_FILE" ]; then
   if [ "$(awk 'END { print NR }' "$DISABLED_FILE")" -ne 1 ] ||
      ! grep -Eq "$ARRAY_PATTERN" "$DISABLED_FILE"; then
@@ -492,7 +506,7 @@ if [ -s "$DISABLED_FILE" ]; then
   if grep -Eq '"royalroad-webview-probe"' "$DISABLED_FILE"; then
     TEMP_STATE="$DISABLED_FILE.new.$$"
     sed -E \
-      's/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\\[,/[/g; s/,,/,/g; s/,\\]/]/g' \
+      's/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/]/g' \
       "$DISABLED_FILE" > "$TEMP_STATE" ||
       fail "Could not prepare the updated disabled-extension list."
     if ! grep -Eq "$ARRAY_PATTERN" "$TEMP_STATE" ||
@@ -581,12 +595,10 @@ if [ "$PROBE_ENABLED" = unknown ]; then
 else
   say "KPP Mods reports the probe enabled=$PROBE_ENABLED."
 fi
-if [ "$PREINSTALL_PROBE_PRESENT" -eq 1 ] &&
-   [ "$PREINSTALL_PROBE_ENABLED" != unknown ] &&
-   [ "$PROBE_ENABLED" != unknown ] &&
-   [ "$PREINSTALL_PROBE_ENABLED" != "$PROBE_ENABLED" ]; then
-  say "WARNING: The reported enable state changed from $PREINSTALL_PROBE_ENABLED to $PROBE_ENABLED during cache preparation; the installer did not request this change."
+if [ "$PROBE_ENABLED" != true ]; then
+  fail "The probe was installed but KPP Mods did not report it enabled after the state update."
 fi
+say "Verified: KPP Mods reports royalroad-webview-probe enabled=true."
 
 if [ "$BACKUP_MOVED" -eq 1 ]; then
   rm -rf "$BACKUP_DIR"
