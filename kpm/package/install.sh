@@ -20,7 +20,7 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
 say() { printf '%s\n' "$*"; }
 
 install_scriptlet() {
-  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$(date +%s)"
+  SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$$.(date +%s)"
   # One-time launchers stay removed after their private completion marker exists.
   if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
     rm -f "$DEST"
@@ -66,7 +66,7 @@ install_dropbox_koreader_plugin() {
   PLUGIN_NAME="dropbox.koplugin"
   DEST_DIR="$PLUGIN_ROOT/$PLUGIN_NAME"
   STAGE_ROOT="$PLUGIN_ROOT/.dropbox-plugin-stage.$$"
-  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$"
+  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$.$"
   BACKUP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.backup.$$"
   MARKER_NAME=".royalroad-kpm-managed"
 
@@ -213,7 +213,7 @@ install_screenlockpin_plugin() {
   PLUGIN_ROOT="$KO_ROOT/plugins"
   PLUGIN_NAME="screenlockpin.koplugin"
   DEST_DIR="$PLUGIN_ROOT/$PLUGIN_NAME"
-  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$"
+  TEMP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.new.$$.$"
   BACKUP_DIR="$PLUGIN_ROOT/.$PLUGIN_NAME.backup.$$"
   MARKER="$DEST_DIR/.royalroad-kpm-managed"
 
@@ -315,7 +315,7 @@ install_private_dropbox_helper() {
   SOURCE="files/$ITEM"
   DEST_DIR="$DROPBOX_DIR"
   DEST="$DEST_DIR/$ITEM"
-  TEMP="$DEST.new.$(date +%s)"
+  TEMP="$DEST.new.$$.(date +%s)"
 
   case "$ITEM" in
     Dropbox-Setup.sh|dropbox-auto-upload.sh) ;;
@@ -343,7 +343,7 @@ install_private_x11_helper() {
   SOURCE="files/kpp-x11-active-window"
   DEST_DIR="$DROPBOX_ROOT/bin"
   DEST="$DEST_DIR/kpp-x11-active-window"
-  TEMP="$DEST.new.$(date +%s)"
+  TEMP="$DEST.new.$$.(date +%s)"
 
   [ -s "$SOURCE" ] || { say "ERROR: ARMHF X11 helper source is missing: $SOURCE"; return 1; }
   [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install the X11 helper through a symbolic link."; return 1; }
@@ -378,7 +378,7 @@ backup_kppmods_core() {
   }
   mkdir -p "$DROPBOX_ROOT" "$RECOVERY_DIR" || return 1
   chmod 700 "$DROPBOX_ROOT" "$RECOVERY_DIR" 2>/dev/null || true
-  TEMP="$RECOVERY_DIR/kppmods-core-backup.tar.gz.new.$"
+  TEMP="$RECOVERY_DIR/kppmods-core-backup.tar.gz.new.$$."
   set --
   set -- "$@" usr/bin/kppmod
   [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
@@ -422,7 +422,7 @@ install_private_kppmods_recovery() {
   for ITEM in common.sh watchdog.sh; do
     SOURCE="$SOURCE_DIR/$ITEM"
     DEST="$PRIVATE_DIR/$ITEM"
-    TEMP="$DEST.new.$"
+    TEMP="$DEST.new.$$."
     [ -s "$SOURCE" ] || {
       say "ERROR: KPP recovery source file is missing: $SOURCE"
       return 1
@@ -447,14 +447,14 @@ install_private_kppmods_recovery() {
       return 1
     }
     mkdir -p "$SDK_CONF_DIR" || return 1
-    TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+    TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$."
     cp "$SOURCE_CONF" "$TEMP" || { rm -f "$TEMP"; return 1; }
     chmod 644 "$TEMP" || { rm -f "$TEMP"; return 1; }
     mv -f "$TEMP" "$SDK_CONF_DIR/royalroad-kppmods-recovery.conf" || return 1
 
     RUNTIME_CONF_DIR="/var/local/kppmods/current/share/kppmods/upstart"
     if [ -d "$RUNTIME_CONF_DIR" ] && [ ! -L "$RUNTIME_CONF_DIR" ]; then
-      TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+      TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$."
       cp "$SOURCE_CONF" "$TEMP" && chmod 644 "$TEMP" &&
         mv -f "$TEMP" "$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf" ||
         say "WARNING: Recovery job is saved for the next KPP Mods start; live runtime copy could not be updated."
@@ -462,7 +462,7 @@ install_private_kppmods_recovery() {
 
     ACTIVE_OVERLAY="/var/run/kppmods-upstart"
     if [ -d "$ACTIVE_OVERLAY" ] && [ -f "$ACTIVE_OVERLAY/.kppmods" ]; then
-      TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$"
+      TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$$."
       cp "$SOURCE_CONF" "$TEMP" && chmod 644 "$TEMP" &&
         mv -f "$TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" || return 1
       /sbin/initctl reload-configuration >/dev/null 2>&1 || return 1
@@ -485,7 +485,7 @@ install_private_kppmods_probe_payload() {
   CHECKSUM_SOURCE="$SOURCE.sha256"
   DEST_DIR="$DROPBOX_ROOT/kppmods"
   DEST="$DEST_DIR/rr-webview-probe-payload.tar.gz"
-  TEMP="$DEST.new.$(date +%s)"
+  TEMP="$DEST.new.$$.(date +%s)"
 
   [ -s "$SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe payload is missing: $SOURCE"; return 1; }
   [ -s "$CHECKSUM_SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe checksum is missing: $CHECKSUM_SOURCE"; return 1; }
