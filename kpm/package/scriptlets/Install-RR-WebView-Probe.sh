@@ -24,7 +24,7 @@ STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 # Keep every transaction directory outside the directory KPP Mods scans.
-INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$"
+INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.${BACKUP_DIR##*.backup.}"
 BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"
 LOCK_OWNED=0
 HEARTBEAT_PID=
