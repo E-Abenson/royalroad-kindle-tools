@@ -233,9 +233,9 @@ prepare_appmgrd_for_reload() {
           [ -z "$SAVED_CONTEXT" ] || RESUME_CONTEXT="$SAVED_CONTEXT"
           ;;
       esac
+      APPMGRD_RESTORE_REQUIRED=1
       /sbin/initctl stop appmgrd ||
         fail "Could not stop appmgrd before the controlled recovery reload: $APPMGRD_STATUS"
-      APPMGRD_RESTORE_REQUIRED=1
       say "Stopped appmgrd and saved the Kindle UI context."
       ;;
     *stop/waiting*)
