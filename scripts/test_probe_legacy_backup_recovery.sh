@@ -140,4 +140,49 @@ recover_legacy_extension_artifacts "$RUNTIME_PARENT" runtime 0
 [ -s "$PROBE_DIR/legacy-extension-artifacts/runtime/.royalroad-webview-probe.backup.66666.999994/manifest.json" ]
 [ ! -e "$RUNTIME_PARENT/.royalroad-webview-probe.backup.66666" ]
 
-echo "Active-cache mismatch reproduction, source/runtime migration, safe restoration, symlink refusal, and collision preservation passed."
+# Case 7: the KPM install hook must redeploy the repair launcher for an old
+# r2 marker, then retire it only after the new recovery schema is recorded.
+INSTALL_HOOK="kpm/package/install.sh"
+HOOK_FUNCTION="$ROOT/install-scriptlet-function.sh"
+awk '
+  /^install_scriptlet\(\) \{$/ { inside=1 }
+  inside { print }
+  inside && /^}$/ { exit }
+' "$INSTALL_HOOK" > "$HOOK_FUNCTION"
+[ -s "$HOOK_FUNCTION" ] || {
+  echo "Could not extract install_scriptlet() from the KPM install hook." >&2
+  exit 1
+}
+HOOK_ROOT="$ROOT/install-hook-fixture"
+DOCS="$HOOK_ROOT/documents"
+INTERNAL_DIR="$DOCS/.royalroadtools"
+DROPBOX_ROOT="$HOOK_ROOT/private"
+KPPMODS_PROBE_EXTENSION_DIR="$HOOK_ROOT/sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"
+mkdir -p "$DOCS" "$INTERNAL_DIR" "$DROPBOX_ROOT/kppmods" "$KPPMODS_PROBE_EXTENSION_DIR/lib" "$HOOK_ROOT/source"
+printf '%s\n' '{"version": "1.0.8-r2"}' > "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json"
+printf '%s\n' 'native module fixture' > "$KPPMODS_PROBE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so"
+cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
+installed_version=1.0.8-r2
+extension_id=royalroad-webview-probe
+native_target=KPPMainApp+webreader
+MARKER
+SOURCE="$HOOK_ROOT/source/Install-RR-WebView-Probe.sh"
+DEST="$DOCS/Install-RR-WebView-Probe.sh"
+printf '%s\n' 'new repair launcher' > "$SOURCE"
+printf '%s\n' 'old launcher' > "$DEST"
+say() { :; }
+. "$HOOK_FUNCTION"
+install_scriptlet "$SOURCE" "$DEST"
+cmp -s "$SOURCE" "$DEST" || {
+  echo "KPM install hook failed to redeploy the launcher for the old r2 marker." >&2
+  exit 1
+}
+printf '%s\n' 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' >> "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed"
+printf '%s\n' 'old launcher' > "$DEST"
+install_scriptlet "$SOURCE" "$DEST"
+[ ! -e "$DEST" ] || {
+  echo "KPM install hook did not retire the launcher after the recovery schema was recorded." >&2
+  exit 1
+}
+
+echo "Active-cache mismatch reproduction, source/runtime migration, safe restoration, symlink refusal, collision preservation, and KPM repair-launcher gating passed."
