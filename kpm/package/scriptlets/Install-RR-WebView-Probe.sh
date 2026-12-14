@@ -37,6 +37,7 @@ STAGE_DIR="$PROBE_DIR/.rr-webview-probe-stage.$$"
 INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$$"
 BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$$"
 CURRENT_STAGE=launcher
+TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
 
 if [ "$#" -eq 1 ] && [ "$1" = "--worker" ]; then
   WORKER_MODE=1
@@ -261,21 +262,108 @@ grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
 grep -Fq '"version": "1.0.8-r3"' "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension version."
 
-# Archive only exact legacy probe transaction folders; never delete user extensions.
-mkdir -p "$PROBE_DIR/legacy-extension-artifacts"
-for SCAN_ROOT in "$EXTENSION_PARENT" "$RUNTIME_EXTENSION_PARENT"; do
-  [ -d "$SCAN_ROOT" ] && [ ! -L "$SCAN_ROOT" ] || continue
-  for OLD in "$SCAN_ROOT"/.royalroad-webview-probe.backup.* "$SCAN_ROOT"/.royalroad-webview-probe.new.*; do
-    [ -e "$OLD" ] || [ -L "$OLD" ] || continue
-    [ -d "$OLD" ] && [ ! -L "$OLD" ] || fail "Unexpected legacy probe transaction path: $OLD"
-    OLD_NAME="$(basename "$OLD")"
-    DEST="$PROBE_DIR/legacy-extension-artifacts/$OLD_NAME"
-    [ ! -e "$DEST" ] && [ ! -L "$DEST" ] || DEST="$DEST.$(date '+%Y%m%d%H%M%S')"
-    case "$DEST" in "$SCAN_ROOT"/*) fail "Refusing to move a legacy folder within the active extension scan path." ;; esac
-    mv "$OLD" "$DEST" || fail "Could not archive the legacy probe transaction folder $OLD_NAME."
-    say "Preserved and moved old probe transaction folder out of scan path: $OLD_NAME"
+# Recover interrupted folders from earlier installers. A complete source-store
+# backup is restored only if the live source extension is absent; runtime-cache
+# backups are preserved outside the scan path, never copied into the live cache.
+recover_legacy_extension_artifacts() {
+  RECOVERY_PARENT="$1"
+  RECOVERY_SCOPE="$2"
+  RESTORE_ALLOWED="$3"
+  RECOVERY_LIVE="$RECOVERY_PARENT/royalroad-webview-probe"
+  LEGACY_ARTIFACT_ROOT="$PROBE_DIR/legacy-extension-artifacts"
+  LEGACY_SCOPE_DIR="$LEGACY_ARTIFACT_ROOT/$RECOVERY_SCOPE"
+  LEGACY_ARTIFACT_ROOT_READY=0
+  LEGACY_FOUND=0
+
+  [ -d "$RECOVERY_PARENT" ] ||
+    fail "KPP Mods extension scan directory is missing: $RECOVERY_PARENT"
+  [ ! -L "$RECOVERY_PARENT" ] ||
+    fail "Refusing to recover probe data through a symbolic-link scan directory: $RECOVERY_PARENT"
+  say "Checking KPP Mods extension scan directory: $RECOVERY_PARENT"
+
+  # KPP Mods r32 installedPackages() enumerates every immediate child of
+  # runtimeRoot/extensions and rejects any directory whose manifest ID differs
+  # from its basename. This includes hidden transaction directories.
+  for LEGACY_ARTIFACT in \
+    "$RECOVERY_PARENT"/.royalroad-webview-probe.backup.* \
+    "$RECOVERY_PARENT"/.royalroad-webview-probe.new.*; do
+    [ -e "$LEGACY_ARTIFACT" ] || [ -L "$LEGACY_ARTIFACT" ] || continue
+    LEGACY_FOUND=1
+    [ -d "$LEGACY_ARTIFACT" ] && [ ! -L "$LEGACY_ARTIFACT" ] ||
+      fail "A legacy probe transaction path is not a real directory; refusing to alter it: $LEGACY_ARTIFACT"
+
+    LEGACY_NAME="${LEGACY_ARTIFACT##*/}"
+    case "$LEGACY_NAME" in
+      .royalroad-webview-probe.backup.*)
+        LEGACY_SUFFIX="${LEGACY_NAME##*.backup.}"
+        case "$LEGACY_SUFFIX" in
+          ''|*[!0-9]*) fail "A legacy probe backup has an unexpected name; refusing to alter it: $LEGACY_NAME" ;;
+        esac
+        # Restore only a complete backup from the canonical SDK source tree,
+        # and only when the live source extension is absent. Never restore a
+        # cache-only backup into the active runtime tree.
+        if [ "$RESTORE_ALLOWED" = 1 ] &&
+           [ -s "$LEGACY_ARTIFACT/manifest.json" ] &&
+           grep -Fq '"id": "royalroad-webview-probe"' "$LEGACY_ARTIFACT/manifest.json" &&
+           [ -s "$LEGACY_ARTIFACT/lib/libkppmods-rr-webview-probe.so" ] &&
+           [ ! -e "$RECOVERY_LIVE" ] && [ ! -L "$RECOVERY_LIVE" ]; then
+          mv "$LEGACY_ARTIFACT" "$RECOVERY_LIVE" ||
+            fail "Could not restore the previous probe from its legacy source-store backup."
+          say "Restored the previous probe from legacy source-store backup $LEGACY_NAME."
+          continue
+        fi
+        ;;
+      .royalroad-webview-probe.new.*)
+        LEGACY_SUFFIX="${LEGACY_NAME##*.new.}"
+        case "$LEGACY_SUFFIX" in
+          ''|*[!0-9]*) fail "A legacy probe staging directory has an unexpected name; refusing to alter it: $LEGACY_NAME" ;;
+        esac
+        ;;
+      *)
+        continue
+        ;;
+    esac
+
+    if [ "$LEGACY_ARTIFACT_ROOT_READY" -eq 0 ]; then
+      [ ! -L "$PROBE_DIR" ] || fail "Refusing to archive legacy probe data through a symbolic link."
+      [ ! -L "$LEGACY_ARTIFACT_ROOT" ] || fail "Refusing to archive legacy probe data through a symbolic link."
+      if [ ! -d "$LEGACY_ARTIFACT_ROOT" ]; then
+        [ ! -e "$LEGACY_ARTIFACT_ROOT" ] ||
+          fail "The legacy probe recovery root exists but is not a directory."
+        mkdir "$LEGACY_ARTIFACT_ROOT" ||
+          fail "Could not create the private legacy probe recovery directory."
+      fi
+      [ ! -L "$LEGACY_SCOPE_DIR" ] || fail "Refusing to archive legacy probe data through a symbolic link."
+      if [ ! -d "$LEGACY_SCOPE_DIR" ]; then
+        [ ! -e "$LEGACY_SCOPE_DIR" ] ||
+          fail "The legacy probe recovery scope exists but is not a directory."
+        mkdir "$LEGACY_SCOPE_DIR" ||
+          fail "Could not create the private legacy probe recovery scope."
+      fi
+      LEGACY_ARTIFACT_ROOT_READY=1
+    fi
+
+    LEGACY_DEST="$LEGACY_SCOPE_DIR/$LEGACY_NAME"
+    if [ -e "$LEGACY_DEST" ] || [ -L "$LEGACY_DEST" ]; then
+      LEGACY_DEST="$LEGACY_SCOPE_DIR/$LEGACY_NAME.$TXN_ID"
+    fi
+    [ ! -e "$LEGACY_DEST" ] && [ ! -L "$LEGACY_DEST" ] ||
+      fail "A preserved legacy probe artifact already exists at $LEGACY_DEST; refusing to overwrite it."
+    mv "$LEGACY_ARTIFACT" "$LEGACY_DEST" ||
+      fail "Could not move a legacy probe transaction directory out of the KPP Mods scan path."
+    say "Preserved legacy probe transaction directory from $RECOVERY_SCOPE scan path: $LEGACY_NAME"
   done
-done
+
+  if [ "$LEGACY_FOUND" -eq 0 ]; then
+    say "No legacy probe transaction directories found in $RECOVERY_SCOPE scan path."
+  fi
+}
+recover_legacy_extension_artifacts "$EXTENSION_PARENT" source 1
+if [ -d "$RUNTIME_EXTENSION_PARENT" ]; then
+  recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0
+else
+  say "The active runtime extension directory is not present; the installer will not create or rebuild the live cache."
+fi
 
 PREINSTALL_LIST="$("$KPPMOD_CLI" list 2>&1)" || fail "Could not inspect the current KPP Mods extension list: $PREINSTALL_LIST"
 PREINSTALL_PROBE_ENTRY="$(printf '%s\n' "$PREINSTALL_LIST" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
