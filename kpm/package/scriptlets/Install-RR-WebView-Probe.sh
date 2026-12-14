@@ -309,8 +309,8 @@ INSTALL_STAGE_CREATED=0
 [ -s "$EXTENSION_DIR/manifest.json" ] && [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The installed source-store folder failed verification."
 
-# Update only the persisted next-start disabled set. Do not call kppmod enable,
-# reload, or --prepare-runtime while KPPMainApp/WebReader are live.
+# Persist only the next-start disabled set. Leave the live broker and
+# runtime untouched while KPPMainApp/WebReader are running.
 [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || fail "KPP Mods persistent state directory is missing."
 [ ! -L "$DISABLED_FILE" ] || fail "KPP Mods disabled state is a symbolic link."
 [ -d "$RUNTIME_STATE_DIR" ] && [ ! -L "$RUNTIME_STATE_DIR" ] || fail "KPP Mods runtime state directory is missing."
