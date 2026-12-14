@@ -9,8 +9,14 @@
 #include "rr_webview_probe.c"
 
 static void test_supported_process_targets(void) {
+    assert(rr_is_supported_process_name("kppmainapp"));
     assert(rr_is_supported_process_name("KPPMainApp"));
     assert(rr_is_supported_process_name("webreader"));
+    assert(rr_is_kppmainapp_process_name("kppmainapp"));
+    assert(rr_is_kppmainapp_process_name("KPPMainApp"));
+    assert(rr_is_wait_upload_owner_for_process("kppmainapp"));
+    assert(rr_is_wait_upload_owner_for_process("KPPMainApp"));
+    assert(!rr_is_wait_upload_owner_for_process("webreader"));
     assert(!rr_is_supported_process_name("kindle_browser"));
     assert(!rr_is_supported_process_name("mesquite"));
     assert(!rr_is_supported_process_name((const char *)0));
@@ -94,6 +100,6 @@ int main(void) {
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
-    puts("KPPMainApp/WebReader Royal Road targeting, persistent monitoring, automatic upload triggers and bounded text tests passed.");
+    puts("KPPMainApp/WebReader lowercase KPP job targeting, persistent monitoring, predicate diagnostics, automatic upload triggers and bounded text tests passed.");
     return 0;
 }
