@@ -24,9 +24,10 @@ RECOVERY_SCHEMA=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 STATE_DIR="$SDK_ROOT/var/lib/kppmods"
 DISABLED_FILE="$STATE_DIR/disabled.json"
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
-TOOLS_VERSION=1.1.209
+TOOLS_VERSION=1.1.210
 CURRENT_STAGE=launcher
 FAILURE_RECORDED=0
+INSTALL_SUCCEEDED=0
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
 LOCK=/tmp/rr-webview-probe-install.lock
 TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
@@ -144,10 +145,10 @@ diag_tree() {
     [ -d "$DIAG_CHILD" ] && [ ! -L "$DIAG_CHILD" ] || continue
     DIAG_MANIFEST="$DIAG_CHILD/manifest.json"
     if [ -s "$DIAG_MANIFEST" ]; then
-      say "DIAG_EXTENSION path=\${DIAG_CHILD##*/}"
+      say "DIAG_EXTENSION path=${DIAG_CHILD##*/}"
       grep -E '"(id|version|process|path)"[[:space:]]*:' "$DIAG_MANIFEST" 2>/dev/null | head -n 20 || true
     else
-      say "DIAG_EXTENSION path=\${DIAG_CHILD##*/} manifest=missing"
+      say "DIAG_EXTENSION path=${DIAG_CHILD##*/} manifest=missing"
     fi
   done
   say "DIAG_TREE_END scope=$DIAG_SCOPE"
@@ -155,12 +156,12 @@ diag_tree() {
 emit_failure_diagnostics() {
   DIAG_REASON="$1"
   say "FAILURE_DIAGNOSTICS_BEGIN"
-  say "DIAG_CONTEXT reason=$DIAG_REASON stage=\${CURRENT_STAGE:-unknown} tools_version=$TOOLS_VERSION probe_payload_version=$PROBE_VERSION recovery_schema=$RECOVERY_SCHEMA run_id=$TXN_ID"
+  say "DIAG_CONTEXT reason=$DIAG_REASON stage=${CURRENT_STAGE:-unknown} tools_version=$TOOLS_VERSION probe_payload_version=$PROBE_VERSION recovery_schema=$RECOVERY_SCHEMA run_id=$TXN_ID"
   say "DIAG_TIME local=$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown) utc=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unknown)"
   diag_command "uname" uname -a
   diag_command "uid" id -u
   say "DIAG_PATHS self=$SELF payload=$PAYLOAD checksum=$CHECKSUM sdk_root=$SDK_ROOT source_scan=$EXTENSION_PARENT runtime_scan=$RUNTIME_EXTENSION_PARENT probe_dir=$PROBE_DIR"
-  say "DIAG_KPPMAINAPP_PID_BEFORE=\${KPP_PID_BEFORE:-not-recorded} PID_AFTER=\${KPP_PID_AFTER:-not-recorded}"
+  say "DIAG_KPPMAINAPP_PID_BEFORE=${KPP_PID_BEFORE:-not-recorded} PID_AFTER=${KPP_PID_AFTER:-not-recorded}"
   if command -v sha256sum >/dev/null 2>&1; then diag_command "installer-and-payload-sha256" sha256sum "$SELF" "$PAYLOAD" "$CHECKSUM"; else say "DIAG_SHA256 unavailable"; fi
   if [ -s "$PAYLOAD" ] && command -v tar >/dev/null 2>&1; then diag_command "payload-archive-members" tar -tzf "$PAYLOAD"; fi
   say "DIAG_KPPMODS_SETUP_MARKER_BEGIN"
@@ -185,17 +186,17 @@ emit_failure_diagnostics() {
     DIAG_COMM="$(cat "$DIAG_PROC/comm" 2>/dev/null || :)"
     case "$DIAG_COMM" in
       KPPMainApp|webreader)
-        DIAG_PID="\${DIAG_PROC##*/}"
+        DIAG_PID="${DIAG_PROC##*/}"
         say "DIAG_PROCESS name=$DIAG_COMM pid=$DIAG_PID exe=$(readlink "$DIAG_PROC/exe" 2>/dev/null || echo unavailable)"
         if [ -r "$DIAG_PROC/status" ]; then grep -E '^(Name|State|PPid|Threads|VmRSS):' "$DIAG_PROC/status" 2>/dev/null | head -n 12 || true; fi
         ;;
     esac
   done
   say "DIAG_BROWSER_PROCESSES_END"
-  if [ -n "\${KPPMOD_CLI:-}" ] && [ -x "$KPPMOD_CLI" ]; then
+  if [ -n "${KPPMOD_CLI:-}" ] && [ -x "$KPPMOD_CLI" ]; then
     diag_command "kppmod-health" "$KPPMOD_CLI" --request health
     diag_command "kppmod-list" "$KPPMOD_CLI" list
-  else say "DIAG_KPPMOD_CLI unavailable path=\${KPPMOD_CLI:-not-resolved}"; fi
+  else say "DIAG_KPPMOD_CLI unavailable path=${KPPMOD_CLI:-not-resolved}"; fi
   say "FAILURE_DIAGNOSTICS_END"
 }
 
@@ -329,6 +330,17 @@ installer_exit() {
     upload_failure_log_async
   fi
   cleanup
+  # Retire the one-time launcher only after the worker has finished all script commands.
+  # Unlinking SELF in the main body can truncate the shell's unread input on Kindle storage.
+  if [ "$EXIT_STATUS" -eq 0 ] && [ "$INSTALL_SUCCEEDED" -eq 1 ] && [ "$WORKER_MODE" -eq 1 ]; then
+    if [ -f "$SELF" ] && [ ! -L "$SELF" ]; then
+      if rm -f "$SELF"; then
+        say "Retired the one-time installer after successful worker exit."
+      else
+        say "WARNING: Could not retire the one-time installer; KPM can remove it on the next Update All."
+      fi
+    fi
+  fi
   exit "$EXIT_STATUS"
 }
 trap 'installer_exit "$?"' EXIT
@@ -645,7 +657,8 @@ fi
   printf '%s\n' "installed_at=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 
-rm -f "$SELF"
+# The EXIT handler removes the launcher after the worker has finished parsing and executing it.
+INSTALL_SUCCEEDED=1
 say "SUCCESS: the KPPMainApp/WebReader Royal Road page-text probe was installed and discovered without restarting KPP."
 say "The existing enable choice was preserved. No KPP service or kppmod executable was restarted or replaced."
 say "The updated module is picked up the next time KPPMainApp or WebReader starts normally; no Kindle reboot or KPP Mods reinstall is required."
