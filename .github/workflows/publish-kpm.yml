@@ -60,14 +60,20 @@ jobs:
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
           grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
-          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)"' "$installer"
-          grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true after activation.' "$installer"
+          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" "$ACTIVATION_COMMAND" royalroad-webview-probe </dev/null 2>&1)"' "$installer"
+          grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true and both target processes have loaded the native module.' "$installer"
           grep -Fq 'KPP Mods previously reported probe enabled=$PREINSTALL_PROBE_ENABLED.' "$installer"
-          grep -Fq 'KPP Mods will safely reload KPPMainApp and WebReader' "$installer"
+          grep -Fq 'prepare_appmgrd_for_reload' "$installer"
+          grep -Fq 'restore_appmgrd_after_reload' "$installer"
+          grep -Fq 'safe_stop_kppmainapp_for_reload' "$installer"
+          grep -Fq '/sbin/initctl stop --no-wait kppmainapp' "$installer"
+          grep -Fq 'wait_for_probe_in_both_targets' "$installer"
+          grep -Fq 'probe_module_loaded_in_job kppmainapp' "$installer"
+          grep -Fq 'probe_module_loaded_in_job webreader' "$installer"
           ! grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$installer"
           ! grep -Fq 'ARRAY_PATTERN=' "$installer"
           ! grep -Fq 'Removed royalroad-webview-probe from the disabled-extension set.' "$installer"
-          echo "Verified activation uses KPP Mods' broker command rather than editing disabled.json, and requires enabled=true after activation."
+          echo "Verified activation uses a controlled appmgrd/KPPMainApp reload, KPP Mods broker state, and real native-module mappings in both target processes."
       - name: Test KPP Mods active runtime-cache and source-store recovery end to end
         run: |
           set -eu
@@ -103,7 +109,7 @@ jobs:
           grep -Fq '"$KPPMOD_CLI" --prepare-runtime' "$installer"
           grep -Fq 'KPP_PID_BEFORE="$(find_kppmainapp_pid)"' "$installer"
           grep -Fq 'KPP_PID_BEFORE_ENABLE="$(find_kppmainapp_pid)"' "$installer"
-          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)"' "$installer"
+          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" "$ACTIVATION_COMMAND" royalroad-webview-probe </dev/null 2>&1)"' "$installer"
           grep -Fq 'KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"' "$installer"
           grep -Fq 'Committed the verified probe payload before requesting activation.' "$installer"
           grep -Fq 'upload_failure_log_async()' "$installer"
