@@ -62,8 +62,8 @@ EXPECTED='["hide-help","royalroad-webview-probe"]'
 
 # Watchdog reports a restart loop and a process that stays alive without LIPC.
 grep -Fq 'KPP UI FAILED' "$WATCHDOG"
-grep -Fq 'KPPMainApp restarted repeatedly' "$WATCHDOG"
-grep -Fq 'KPPMainApp LIPC did not become ready' "$WATCHDOG"
+grep -Fq 'KPP restart loop' "$WATCHDOG"
+grep -Fq 'KPP LIPC not ready' "$WATCHDOG"
 grep -Fq 'KPPMainApp process stopped' "$WATCHDOG"
 grep -Fq 'rapid changes=$CHANGE_COUNT' "$WATCHDOG"
 grep -Fq 'without LIPC readiness for at least 90 seconds' "$WATCHDOG"
