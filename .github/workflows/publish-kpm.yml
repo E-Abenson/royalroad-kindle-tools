@@ -117,7 +117,7 @@ jobs:
           grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
           grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
           grep -Fq 'INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"' "$installer"
-          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$"' "$installer"
+          grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"' "$installer"
           grep -Fq 'recover_legacy_extension_artifacts() {' "$installer"
           grep -Fq 'recover_legacy_extension_artifacts' "$installer"
           grep -Fq 'for LEGACY_ARTIFACT in' "$installer"
