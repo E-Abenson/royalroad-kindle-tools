@@ -55,65 +55,19 @@ jobs:
             scripts/native/test_rr_webview_probe.c -ldl \
             -o "$RUNNER_TEMP/test-rr-webview-probe"
           "$RUNNER_TEMP/test-rr-webview-probe"
-      - name: Test automatic KPP Mods probe enabling and disabled-state JSON handling
+      - name: Test supported KPP Mods broker activation path
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          pattern='^[[:space:]]*\[([[:space:]]*"([a-z0-9][a-z0-9.-]*)"([[:space:]]*,[[:space:]]*"([a-z0-9][a-z0-9.-]*)")*)?[[:space:]]*\][[:space:]]*$'
-          remove_probe='s/,"royalroad-webview-probe"//g; s/"royalroad-webview-probe",//g; s/"royalroad-webview-probe"//g; s/\[,/[/g; s/,,/,/g; s/,\]/]/g'
-          grep -Fq 'ARRAY_PATTERN=' "$installer"
           grep -Fq 'PREINSTALL_LIST_OUTPUT=' "$installer"
-          grep -Fq 'screen_status "Enabling WebView probe"' "$installer"
-          grep -Fq 'Removed royalroad-webview-probe from the disabled-extension set.' "$installer"
-          grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true.' "$installer"
-          grep -Fq 'enabled_before_install=$PREINSTALL_PROBE_ENABLED' "$installer"
-          ! grep -Fq 'first installation: keep the optional extension disabled' "$installer"
-          ! grep -Fq 'preserving the user' "$installer"
-          state="$RUNNER_TEMP/kppmods-disabled-state.json"
-          updated="$RUNNER_TEMP/kppmods-disabled-state.updated.json"
-
-          # Enabling removes only this exact ID from the compact disabled array.
-          printf '%s' '["fake-registration","royalroad-webview-probe","koreader"]' > "$state"
-          grep -Eq "$pattern" "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = '["fake-registration","koreader"]'
-          grep -Eq "$pattern" "$updated"
-
-          printf '%s' '["royalroad-webview-probe","koreader"]' > "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = '["koreader"]'
-          grep -Eq "$pattern" "$updated"
-
-          printf '%s' '["koreader","royalroad-webview-probe"]' > "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = '["koreader"]'
-          grep -Eq "$pattern" "$updated"
-
-          printf '%s' '["royalroad-webview-probe"]' > "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = '[]'
-          grep -Eq "$pattern" "$updated"
-
-          # Whitespace around the compact array remains valid.
-          printf '%s' ' [ "koreader" ] ' > "$state"
-          grep -Eq "$pattern" "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = ' [ "koreader" ] '
-
-          # An already-enabled probe and unrelated disabled IDs remain unchanged.
-          printf '%s' '["fake-registration","koreader"]' > "$state"
-          sed -E "$remove_probe" "$state" > "$updated"
-          test "$(cat "$updated")" = '["fake-registration","koreader"]'
-
-          # Empty arrays are valid; non-array JSON must be rejected without edits.
-          printf '%s' '[]' > "$state"
-          grep -Eq "$pattern" "$state"
-          printf '%s' '{"disabled":[]}' > "$state"
-          if grep -Eq "$pattern" "$state"; then
-            echo "An object was incorrectly accepted as the disabled-ID array."
-            exit 1
-          fi
-          echo "Verified automatic probe enablement and safe preservation of all other disabled extension IDs."
+          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)"' "$installer"
+          grep -Fq 'Verified: KPP Mods reports royalroad-webview-probe enabled=true after activation.' "$installer"
+          grep -Fq 'KPP Mods previously reported probe enabled=$PREINSTALL_PROBE_ENABLED.' "$installer"
+          grep -Fq 'KPP Mods will safely reload KPPMainApp and WebReader' "$installer"
+          ! grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$installer"
+          ! grep -Fq 'ARRAY_PATTERN=' "$installer"
+          ! grep -Fq 'Removed royalroad-webview-probe from the disabled-extension set.' "$installer"
+          echo "Verified activation uses KPP Mods' broker command rather than editing disabled.json, and requires enabled=true after activation."
       - name: Test KPP Mods active runtime-cache and source-store recovery end to end
         run: |
           set -eu
@@ -122,7 +76,7 @@ jobs:
         run: |
           set -eu
           sh scripts/test_probe_installer_diagnostics.sh
-      - name: Verify direct KPP Mods source-store installation without restarting KPP
+      - name: Verify direct KPP Mods source-store installation and broker-managed activation
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
@@ -148,7 +102,10 @@ jobs:
           grep -Fq 'mv "$INSTALL_STAGE" "$EXTENSION_DIR"' "$installer"
           grep -Fq '"$KPPMOD_CLI" --prepare-runtime' "$installer"
           grep -Fq 'KPP_PID_BEFORE="$(find_kppmainapp_pid)"' "$installer"
-          grep -Fq 'KPP_PID_AFTER="$(find_kppmainapp_pid)"' "$installer"
+          grep -Fq 'KPP_PID_BEFORE_ENABLE="$(find_kppmainapp_pid)"' "$installer"
+          grep -Fq 'ACTIVATE_OUTPUT="$("$KPPMOD_CLI" enable royalroad-webview-probe </dev/null 2>&1)"' "$installer"
+          grep -Fq 'KPP_PID_AFTER_ENABLE="$(find_kppmainapp_pid)"' "$installer"
+          grep -Fq 'Committed the verified probe payload before requesting activation.' "$installer"
           grep -Fq 'upload_failure_log_async()' "$installer"
           grep -Fq 'setsid /bin/sh -c' "$installer"
           grep -Fq 'FAILURE_SNAPSHOT="$PROBE_DIR/RR-WebView-Probe-Install-Failure-$UPLOAD_STAMP.txt"' "$installer"
@@ -177,7 +134,7 @@ jobs:
           grep -Fq 'KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"' kpm/package/install.sh
           test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
           test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
-          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, automatic probe enablement, and detached failure uploads."
+          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, broker-managed KPPMainApp/WebReader activation, launcher retention until enabled=true, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -192,6 +149,11 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/runtime-files.hpp" -o "$RUNNER_TEMP/kppmods-upstream/runtime-files.hpp"
           curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/runtime-cache.hpp" -o "$RUNNER_TEMP/kppmods-upstream/runtime-cache.hpp"
           curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/packages.cpp" -o "$RUNNER_TEMP/kppmods-upstream/packages.cpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/main.cpp" -o "$RUNNER_TEMP/kppmods-upstream/main.cpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/service.cpp" -o "$RUNNER_TEMP/kppmods-upstream/service.cpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/activation.cpp" -o "$RUNNER_TEMP/kppmods-upstream/activation.cpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/job-configuration.cpp" -o "$RUNNER_TEMP/kppmods-upstream/job-configuration.cpp"
+          curl -fsSL "https://raw.githubusercontent.com/katadelos/kppmods/172e9a91d051d28393fe22015d16793be049b197/src/runtime/jobs.cpp" -o "$RUNNER_TEMP/kppmods-upstream/jobs.cpp"
           grep -Fq 'inline const std::string runtimeRoot = "/var/local/kppmods/current/lib/kppmods";' "$RUNNER_TEMP/kppmods-upstream/runtime-files.hpp"
           grep -Fq 'inline const std::string sourceStore = "/mnt/us/.eink-sdk";' "$RUNNER_TEMP/kppmods-upstream/runtime-cache.hpp"
           grep -Fq 'directory_iterator(runtimeRoot + "/extensions", error)' "$RUNNER_TEMP/kppmods-upstream/packages.cpp"
@@ -215,6 +177,11 @@ jobs:
           toolchain_ipk = git_blob(root / "toolchain-libstdcpp.ipk", "767744bb79d09cdad367b0dedaaeb0a2ea337d30")
           packager = git_blob(root / "kppmods-ipk.py", "c58cadc4b75044549976c40dfec40a98570dd616").decode()
           launcher = git_blob(root / "kppmods.sh", "24de5fd5e200930e5730848dd5ccaf651d21e063").decode()
+          cli = git_blob(root / "main.cpp", "f704c2b77a1565a4560ef783f83b7c9c36f4006c").decode()
+          service = git_blob(root / "service.cpp", "aa251e703fb849404031b5946d43e98b00d1d7f9").decode()
+          activation = git_blob(root / "activation.cpp", "3b0a7006d452e9a8d12766e3a454a1d454138ee2").decode()
+          job_configuration = git_blob(root / "job-configuration.cpp", "f1c22508eb9b14229755e7c8c0ee77cfa5d15014").decode()
+          jobs = git_blob(root / "jobs.cpp", "083bc6f9a68a89502441c47765df307ca59daaab").decode()
           text = packages.decode("utf-8")
 
           def stanza(name):
@@ -223,6 +190,18 @@ jobs:
                       return dict(line.split(": ", 1) for line in block.splitlines() if ": " in line)
               raise AssertionError("Missing package stanza: " + name)
 
+          assert "enable ID" in cli and '"enable", true' in service
+          assert 'command == "enable" || command == "disable"' in service
+          assert "setPackageEnabled(installed, nextDisabled" in service
+          assert "saveJsonAtomically(root + \"/disabled.json\"" in service
+          assert "activate(candidate, std::move(jobs))" in service
+          assert "restartAppManager" in activation and '"/sbin/initctl", "stop", "appmgrd"' in activation
+          assert '"/sbin/initctl", "start", "appmgrd"' in activation
+          assert 'restartJob(candidate, job)' in activation
+          assert 'jobs.insert("kppmainapp")' in job_configuration
+          assert 'jobs.insert("webreader")' in job_configuration
+          assert 'runCommand({"/sbin/initctl", "stop", job})' in jobs
+          assert 'runCommand(a)' in jobs
           core = stanza("kppmods")
           assert core["Version"] == "2.0.0+git.r32.172e9a9-r1", core
           assert core["Architecture"] == "kindlehf", core
@@ -238,7 +217,7 @@ jobs:
           assert 'start = "/var/run/eink-sdk/usr/bin/kppmods-start"' in packager
           assert 'hooks["postinst"] = (' in packager and "+ start" in packager
           assert "kppmods-start" in launcher and "setsid" in launcher
-          print("Verified pinned SDK installer, KindleHF index, KPP Mods IPK/hash, C++ runtime dependency/hash, and upstream post-install activation behavior.")
+          print("Verified pinned SDK installer, KindleHF index, KPP Mods IPK/hash, C++ runtime dependency/hash, and the supported broker enable/reload path.")
           PY
       - name: Validate the manual Dropbox KOReader plugin
         run: |
