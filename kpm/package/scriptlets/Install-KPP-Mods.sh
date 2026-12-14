@@ -277,6 +277,34 @@ INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {pri
 [ -x "$DOCS/kppmods.sh" ] || fail "The upstream KPP Mods launcher is missing or not executable."
 [ ! -L "$DOCS/kppmods.sh" ] || fail "The KPP Mods launcher is unexpectedly a symbolic link."
 
+# Keep a private recovery copy outside the opkg-managed KPP Mods tree. This
+# lets KPP Recovery restore core runtime files after an interrupted removal or
+# partially completed package operation without requiring a fresh download.
+RECOVERY_ROOT=/mnt/us/.royalroadtools/kppmods-recovery
+if mkdir -p "$RECOVERY_ROOT" 2>/dev/null && [ ! -L "$RECOVERY_ROOT" ]; then
+  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$"
+  set --
+  set -- "$@" usr/bin/kppmod
+  [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
+  set -- "$@" usr/lib/kppmods usr/share/kppmods
+  if tar -czf "$RECOVERY_TEMP" -C "$SDK_ROOT" "$@" &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/bin/kppmod' &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/lib/kppmods/' &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/share/kppmods/'; then
+    chmod 600 "$RECOVERY_TEMP" &&
+      mv -f "$RECOVERY_TEMP" "$RECOVERY_ROOT/kppmods-core-backup.tar.gz" ||
+      say "WARNING: KPP Mods installed, but its private core backup could not be committed."
+    if [ -s "$RECOVERY_ROOT/kppmods-core-backup.tar.gz" ]; then
+      say "Saved a private KPP Mods core backup for future recovery."
+    fi
+  else
+    rm -f "$RECOVERY_TEMP"
+    say "WARNING: KPP Mods installed, but its private core backup could not be created."
+  fi
+else
+  say "WARNING: KPP Mods installed, but the private recovery directory is unavailable."
+fi
+
 {
   printf 'completed_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
   printf 'sdk_root=%s\n' "$SDK_ROOT"
