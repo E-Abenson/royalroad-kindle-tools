@@ -96,6 +96,7 @@ while :; do
     if [ -z "$LAST_PID" ]; then
       LAST_PID="$PID"
       STABLE_START="$NOW"
+      UI_FAILURE_START=0
       say "Observed initial KPPMainApp PID $PID."
     elif [ "$PID" != "$LAST_PID" ]; then
       if [ "$((NOW - WINDOW_START))" -gt 120 ] || [ "$WINDOW_START" -eq 0 ]; then
@@ -106,6 +107,7 @@ while :; do
       say "KPPMainApp PID changed from $LAST_PID to $PID; rapid changes=$CHANGE_COUNT."
       LAST_PID="$PID"
       STABLE_START="$NOW"
+      UI_FAILURE_START=0
       if [ "$CHANGE_COUNT" -ge 3 ]; then
         trigger_recovery
         INCIDENT_SEEN=1
