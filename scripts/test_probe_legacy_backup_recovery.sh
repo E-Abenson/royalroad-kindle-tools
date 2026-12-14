@@ -183,11 +183,25 @@ installed_version=1.0.8-r3
 runtime_recovery_schema=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
 extension_id=royalroad-webview-probe
 native_target=kppmainapp+webreader
+enabled=false
+MARKER
+printf '%s\n' 'old launcher' > "$DEST"
+install_scriptlet "$SOURCE" "$DEST"
+cmp -s "$SOURCE" "$DEST" || {
+  echo "KPM install hook failed to retain/redeploy the launcher while the probe remained disabled." >&2
+  exit 1
+}
+cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
+installed_version=1.0.8-r3
+runtime_recovery_schema=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
+extension_id=royalroad-webview-probe
+native_target=kppmainapp+webreader
+enabled=true
 MARKER
 printf '%s\n' 'old launcher' > "$DEST"
 install_scriptlet "$SOURCE" "$DEST"
 [ ! -e "$DEST" ] || {
-  echo "KPM install hook did not retire the launcher after the recovery schema was recorded." >&2
+  echo "KPM install hook did not retire the launcher after enabled=true was verified." >&2
   exit 1
 }
 
