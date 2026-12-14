@@ -94,6 +94,12 @@ jobs:
           test "$(cat "$updated")" = '[]'
           grep -Eq "$pattern" "$updated"
 
+          # Whitespace around the compact array remains valid.
+          printf '%s' ' [ "koreader" ] ' > "$state"
+          grep -Eq "$pattern" "$state"
+          sed -E "$remove_probe" "$state" > "$updated"
+          test "$(cat "$updated")" = ' [ "koreader" ] '
+
           # An already-enabled probe and unrelated disabled IDs remain unchanged.
           printf '%s' '["fake-registration","koreader"]' > "$state"
           sed -E "$remove_probe" "$state" > "$updated"
