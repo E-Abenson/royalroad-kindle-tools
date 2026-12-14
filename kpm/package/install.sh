@@ -28,6 +28,7 @@ install_scriptlet() {
   fi
   if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
      grep -Fqx 'installed_version=1.0.8-r2' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
+     grep -Fqx 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" ] &&
      grep -Fq '"version": "1.0.8-r2"' "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json" &&
      [ -s "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so" ] &&
