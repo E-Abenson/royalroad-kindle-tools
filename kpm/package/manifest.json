@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only raw KPP/WebKit process snapshots, a bounded Royal Road chapter-content DOM sample (with body fallback) from visible KPPMainApp or WebReader WebViews, and managed KOReader maintenance. The page probe checks the RoyalRoad host internally, caps the uploaded text sample at 768 bytes, and does not log URLs, access cookies, or execute JavaScript; reports legacy JavaScript-return API availability without invoking an unverified ABI.",
+  "description": "KPM Update All, read-only KPP/WebKit process diagnostics, a bounded Royal Road page-text sample from KPPMainApp or WebReader, managed KOReader maintenance, and an independent KPP recovery watchdog with safe mode and backed-up core-file restoration. The probe is installed into the KPP Mods source store but is disabled until a later normal KPP Mods start; the installer never rebuilds the live runtime cache or restarts KPP.",
   "version": [
     1,
     1,
