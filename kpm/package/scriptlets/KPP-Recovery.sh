@@ -317,7 +317,7 @@ stop_webreader_for_cache_safety() {
       say "WebReader was already stopped."
       ;;
     *)
-      say "WebReader Upstart state is unavailable or not running: $WEBREADER_STATUS"
+      fail "Cannot verify WebReader is stopped before any runtime-cache preparation: $WEBREADER_STATUS"
       ;;
   esac
 }
