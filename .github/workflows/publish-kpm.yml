@@ -109,12 +109,21 @@ jobs:
         run: |
           set -eu
           sh scripts/test_probe_legacy_backup_recovery.sh
+      - name: Test KPP Mods active runtime-cache and source-store recovery end to end
+        run: |
+          set -eu
+          sh scripts/test_probe_legacy_backup_recovery.sh
       - name: Verify direct KPP Mods source-store installation without restarting KPP
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
           grep -Fq 'PAYLOAD_NAME=rr-webview-probe-payload.tar.gz' "$installer"
           grep -Fq 'EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"' "$installer"
+          grep -Fq 'RUNTIME_EXTENSION_PARENT="/var/local/kppmods/current/lib/kppmods/extensions"' "$installer"
+          grep -Fq 'recover_legacy_extension_artifacts "$EXTENSION_PARENT" source 1' "$installer"
+          grep -Fq 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer"
+          grep -Fq 'RECOVERY_CACHE_OUTPUT="$("$KPPMOD_CLI" --prepare-runtime 2>&1)"' "$installer"
+          grep -Fq 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' "$installer"
           grep -Fq 'EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"' "$installer"
           grep -Fq 'INSTALL_STAGE="$PROBE_DIR/.royalroad-webview-probe.new.$TXN_ID"' "$installer"
           grep -Fq 'BACKUP_DIR="$PROBE_DIR/.royalroad-webview-probe.backup.$TXN_ID"' "$installer"
@@ -155,7 +164,10 @@ jobs:
           grep -Fq 'PROBE_VERSION=1.0.8-r2' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq '"version": "1.0.8-r2"' kpm/package/install.sh
           grep -Fq 'native_target=KPPMainApp+webreader' "$installer"
-          echo "Verified direct source-store installation, no KPP restart/runtime replacement, preserved user enable state, and detached failure uploads."
+          grep -Fq 'runtime_recovery_schema=runtime-cache-scan-cleanup-v1' kpm/package/install.sh
+          test "$(grep -n 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
+          test "$(grep -n 'RECOVERY_CACHE_OUTPUT=' "$installer" | cut -d: -f1)" -lt "$(grep -n 'PREINSTALL_LIST_OUTPUT=' "$installer" | head -n 1 | cut -d: -f1)"
+          echo "Verified active-cache recovery before KPP enumeration, source-store recovery, no KPP restart/runtime replacement, launcher re-deployment on pre-recovery markers, preserved enable state, and detached failure uploads."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
