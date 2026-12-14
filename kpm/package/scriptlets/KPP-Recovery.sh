@@ -30,6 +30,7 @@ RESUME_CONTEXT=app://com.lab126.booklet.home
 SAFE_STOP_PID=
 SAFE_STOP_PAUSED=0
 SAFE_STOP_REQUESTED=0
+WEBREADER_RESTART_REQUIRED=0
 TEMP_DIR=
 TEMP_STATE=
 STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
@@ -286,6 +287,66 @@ restore_appmgrd_after_reload() {
   return 0
 }
 
+stop_webreader_for_cache_safety() {
+  WEBREADER_STATUS="$(/sbin/initctl status webreader 2>&1 || :)"
+  case "$WEBREADER_STATUS" in
+    *start/running*)
+      WEBREADER_RESTART_REQUIRED=1
+      /sbin/initctl stop --no-wait webreader ||
+        fail "Upstart refused to stop WebReader before KPP runtime recovery."
+      WEBREADER_WAIT=0
+      while [ "$WEBREADER_WAIT" -lt 30 ]; do
+        WEBREADER_STATUS="$(/sbin/initctl status webreader 2>&1 || :)"
+        case "$WEBREADER_STATUS" in *stop/waiting*) break ;; esac
+        sleep 1
+        WEBREADER_WAIT=$((WEBREADER_WAIT + 1))
+      done
+      case "$WEBREADER_STATUS" in *stop/waiting*) ;; *)
+        fail "WebReader did not stop before runtime recovery: $WEBREADER_STATUS"
+        ;;
+      esac
+      say "Stopped WebReader so no active browser process can retain the old runtime cache."
+      ;;
+    *stop/waiting*)
+      say "WebReader was already stopped."
+      ;;
+    *)
+      say "WebReader Upstart state is unavailable or not running: $WEBREADER_STATUS"
+      ;;
+  esac
+}
+
+restore_webreader_after_reload() {
+  [ "$WEBREADER_RESTART_REQUIRED" -eq 1 ] || return 0
+  WEBREADER_STATUS="$(/sbin/initctl status webreader 2>&1 || :)"
+  case "$WEBREADER_STATUS" in
+    *start/running*)
+      say "WebReader was restarted by the KPP Mods activation."
+      WEBREADER_RESTART_REQUIRED=0
+      return 0
+      ;;
+    *stop/waiting*)
+      /sbin/initctl start webreader || {
+        say "ERROR: Could not restart WebReader after KPP recovery."
+        return 1
+      }
+      ;;
+    *)
+      say "ERROR: WebReader has an unexpected state after KPP recovery: $WEBREADER_STATUS"
+      return 1
+      ;;
+  esac
+  WEBREADER_WAIT=0
+  while [ "$WEBREADER_WAIT" -lt 30 ]; do
+    WEBREADER_STATUS="$(/sbin/initctl status webreader 2>&1 || :)"
+    case "$WEBREADER_STATUS" in *start/running*) WEBREADER_RESTART_REQUIRED=0; return 0 ;; esac
+    sleep 1
+    WEBREADER_WAIT=$((WEBREADER_WAIT + 1))
+  done
+  say "ERROR: WebReader did not return to start/running after KPP recovery: $WEBREADER_STATUS"
+  return 1
+}
+
 safe_kppmainapp_stop_abort() {
   if [ "$SAFE_STOP_PAUSED" -eq 1 ]; then
     if [ "$SAFE_STOP_REQUESTED" -eq 1 ]; then
@@ -371,6 +432,7 @@ safe_stop_kppmainapp_for_reload() {
 screen_status "Restarting KPP safely" "Optional extensions off" "KPP Mods not removed"
 prepare_appmgrd_for_reload
 safe_stop_kppmainapp_for_reload
+stop_webreader_for_cache_safety
 HEALTH_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1 || :)"
 case "$HEALTH_OUTPUT" in
   *'"ready":true'*)
@@ -412,6 +474,7 @@ done
   fail "KPPMainApp did not become LIPC-ready within 150 seconds. KPP Mods and user data were preserved; see the report."
 
 restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
+restore_webreader_after_reload || fail "WebReader could not be restored after KPP safe mode."
 
 if [ "$MODE" = restore-last-good ]; then
   rm -f "$BACKUP_ROOT/safe-mode-active"
