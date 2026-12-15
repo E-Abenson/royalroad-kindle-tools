@@ -162,16 +162,17 @@ refresh_configuration_state() {
       say "The last-known-good settings remain preserved while the candidate is checked."
     fi
   else
-    CONFIG_PENDING=1
-    CONFIG_STATE_CHANGED=1
+    # A new installation has no known-good baseline yet; it is not a pending
+    # activation. Do not disable optional extensions merely because the Kindle
+    # has not opened KPPMainApp for the first time.
+    CONFIG_PENDING=0
+    CONFIG_STATE_CHANGED=0
     NEW_ENABLED_IDS=
     CHANGED_ENABLED_IDS=
     AFFECTED_EXTENSION_IDS=
-    if [ ! -s "$PENDING_DISABLED" ]; then
-      copy_file_atomic "$DISABLED_FILE" "$PENDING_DISABLED" 2>/dev/null || true
-      write_text_atomic "$PENDING_ENABLED" "" 2>/dev/null || true
-      write_text_atomic "$PENDING_INVENTORY" "$CURRENT_INVENTORY" 2>/dev/null || true
-      say "No last-known-good baseline exists yet; first stable KPP start will establish it."
+    if [ "$NO_BASELINE_LOGGED" -eq 0 ]; then
+      say "No last-known-good baseline exists yet; it will be recorded after the first healthy KPP session."
+      NO_BASELINE_LOGGED=1
     fi
   fi
 }
@@ -286,6 +287,7 @@ WEBREADER_CHANGE_COUNT=0
 HEALTHY_SINCE=0
 INCIDENT_SEEN=0
 STARTUP_GRACE=45
+NO_BASELINE_LOGGED=0
 refresh_configuration_state
 
 while :; do
@@ -321,9 +323,16 @@ while :; do
     LAST_KPP_PID="$KPP_PID"
   else
     [ "$KPP_NO_PID_SINCE" -ne 0 ] || KPP_NO_PID_SINCE="$NOW"
-    if [ "$((NOW - KPP_NO_PID_SINCE))" -ge "$STARTUP_GRACE" ]; then
-      say "KPPMainApp has no running process for at least $STARTUP_GRACE seconds: $KPP_STATUS"
-      trigger_recovery "KPPMainApp failed to start or stopped"
+    if [ "$CONFIG_PENDING" -eq 1 ] && [ -s "$LAST_GOOD" ] &&
+       [ "$((NOW - KPP_NO_PID_SINCE))" -ge "$STARTUP_GRACE" ]; then
+      say "A provisional extension activation left KPPMainApp without a process for at least $STARTUP_GRACE seconds: $KPP_STATUS"
+      trigger_recovery "KPPMainApp failed to start after an extension change"
+      INCIDENT_SEEN=1
+    elif [ "$KPP_STATUS" != *"stop/waiting"* ] &&
+         [ "$KPP_STATUS" != *"Unknown job"* ] &&
+         [ "$((NOW - KPP_NO_PID_SINCE))" -ge 25 ]; then
+      say "KPPMainApp Upstart job reports it should be active but has no process: $KPP_STATUS"
+      trigger_recovery "KPPMainApp Upstart process missing"
       INCIDENT_SEEN=1
     fi
   fi
