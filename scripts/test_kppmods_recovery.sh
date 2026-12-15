@@ -25,10 +25,11 @@ must_not_contain() {
   fi
 }
 
-for FILE in "$PROBE" "$RECOVERY" "$COMMON" "$WATCHDOG" "$UPSTART" "$HOOK" "$SETUP"; do
+for FILE in "$PROBE" "$RECOVERY" "$COMMON" "$WATCHDOG" "$HOOK" "$SETUP"; do
   test -s "$FILE" || { echo "FAIL: missing/empty file $FILE" >&2; exit 1; }
   sh -n "$FILE" || { echo "FAIL: shell syntax failed for $FILE" >&2; exit 1; }
 done
+test -s "$UPSTART" || { echo "FAIL: Upstart watchdog job file is missing." >&2; exit 1; }
 
 # The probe's install path may not switch/rebuild the live runtime or restart Kindle UI.
 must_contain "$PROBE" 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1'
