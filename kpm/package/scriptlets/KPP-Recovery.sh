@@ -39,6 +39,7 @@ if [ "$#" -eq 1 ]; then
   case "$1" in
     --safe-mode) MODE=safe; WORKER=1 ;;
     --restore-last-good) MODE=restore-last-good; WORKER=1 ;;
+    --restore-previous-good) MODE=restore-previous-good; WORKER=1 ;;
     --recover-worker) MODE=manual; WORKER=1 ;;
     *) echo "Unknown KPP Recovery mode." >&2; exit 2 ;;
   esac
@@ -119,13 +120,11 @@ finish() {
 if [ "$WORKER" -eq 0 ]; then
   [ "$(id -u)" = 0 ] || { echo "KPP Recovery requires Kindle root privileges." >&2; exit 1; }
   command -v setsid >/dev/null 2>&1 || { echo "setsid is unavailable; recovery was not started." >&2; exit 1; }
-  if ! mkdir "$LOCK" 2>/dev/null; then
-    echo "KPP Recovery is already running." >&2
-    exit 1
-  fi
+  # The detached worker owns the recovery lock. The launcher must not take it.
   screen_status "Starting recovery" "No packages deleted" "Preparing safe mode"
   setsid /bin/sh -c 'sleep 1; exec /bin/sh "$1" --recover-worker' sh "$SELF" \
     </dev/null >/dev/null 2>&1 &
+  say "Detached recovery worker launched; it will acquire the recovery lock."
   exit 0
 fi
 
@@ -194,11 +193,16 @@ KPPMOD_CLI="$(command -v kppmod 2>/dev/null || :)"
 
 # Build a reversible safe-mode set from installed manifests. Core ui-host and
 # mod-manager remain enabled; optional extensions stay on disk and are disabled.
-if [ "$MODE" = restore-last-good ]; then
-  LAST_GOOD="$BACKUP_ROOT/last-good-disabled.json"
-  [ -s "$LAST_GOOD" ] || fail "There is no saved last-known-good extension configuration."
+if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ]; then
+  if [ "$MODE" = restore-last-good ]; then
+    LAST_GOOD="$BACKUP_ROOT/last-good-disabled.json"
+    RESTORE_LABEL="Restoring last known-good extension choices"
+  else
+    LAST_GOOD="$BACKUP_ROOT/previous-good-disabled.json"
+    RESTORE_LABEL="Rolling back the most recently accepted extension activation"
+  fi
+  [ -s "$LAST_GOOD" ] || fail "The requested saved extension configuration is unavailable."
   NEW_DISABLED="$(tr -d '[:space:]' < "$LAST_GOOD")"
-  RESTORE_LABEL="Restoring last known-good extension choices"
 else
   [ -s "$COMMON" ] || fail "The shared safe-mode helper is missing."
   . "$COMMON"
@@ -490,9 +494,9 @@ done
 restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
 restore_webreader_after_reload || fail "WebReader could not be restored after KPP safe mode."
 
-if [ "$MODE" = restore-last-good ]; then
+if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ]; then
   rm -f "$BACKUP_ROOT/safe-mode-active"
-  say "SUCCESS: the last-known-good extension choices were restored."
+  say "SUCCESS: the saved known-good extension choices were restored."
   screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
 else
   : > "$BACKUP_ROOT/safe-mode-active"

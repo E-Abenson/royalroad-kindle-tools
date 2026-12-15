@@ -282,7 +282,7 @@ INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {pri
 # partially completed package operation without requiring a fresh download.
 RECOVERY_ROOT=/mnt/us/.royalroadtools/kppmods-recovery
 if mkdir -p "$RECOVERY_ROOT" 2>/dev/null && [ ! -L "$RECOVERY_ROOT" ]; then
-  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$$"
+  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$$$"
   set --
   set -- "$@" usr/bin/kppmod
   [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
@@ -313,7 +313,7 @@ RECOVERY_CONF_SOURCE="$RECOVERY_ROOT/royalroad-kppmods-recovery.conf"
 SDK_CONF_DIR="$SDK_ROOT/usr/share/kppmods/upstart"
 if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
   mkdir -p "$SDK_CONF_DIR" || fail "Could not create the KPP Mods Upstart source directory for recovery."
-  RECOVERY_CONF_TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+  RECOVERY_CONF_TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
   cp "$RECOVERY_CONF_SOURCE" "$RECOVERY_CONF_TEMP" &&
     chmod 644 "$RECOVERY_CONF_TEMP" &&
     mv -f "$RECOVERY_CONF_TEMP" "$SDK_CONF_DIR/royalroad-kppmods-recovery.conf" ||
@@ -321,7 +321,7 @@ if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
 
   RUNTIME_CONF_DIR="/var/local/kppmods/current/share/kppmods/upstart"
   if [ -d "$RUNTIME_CONF_DIR" ] && [ ! -L "$RUNTIME_CONF_DIR" ]; then
-    RUNTIME_CONF_TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$"
+    RUNTIME_CONF_TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
     cp "$RECOVERY_CONF_SOURCE" "$RUNTIME_CONF_TEMP" &&
       chmod 644 "$RUNTIME_CONF_TEMP" &&
       mv -f "$RUNTIME_CONF_TEMP" "$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf" ||
@@ -330,7 +330,7 @@ if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
 
   ACTIVE_OVERLAY="/var/run/kppmods-upstart"
   if [ -d "$ACTIVE_OVERLAY" ] && [ -f "$ACTIVE_OVERLAY/.kppmods" ]; then
-    ACTIVE_CONF_TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$"
+    ACTIVE_CONF_TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$$"
     cp "$RECOVERY_CONF_SOURCE" "$ACTIVE_CONF_TEMP" &&
       chmod 644 "$ACTIVE_CONF_TEMP" &&
       mv -f "$ACTIVE_CONF_TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" ||
