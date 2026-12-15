@@ -278,7 +278,6 @@ say "Watchdog started as an Upstart service independent of KPPMainApp and KPP Mo
 KPP_NO_PID_SINCE="$(date '+%s' 2>/dev/null || echo 0)"
 KPP_LIPC_FAILURE_SINCE=0
 LAST_KPP_PID=
-LAST_KPP_STATUS=
 KPP_CHANGE_WINDOW=0
 KPP_CHANGE_COUNT=0
 WEBREADER_NO_PID_SINCE=0
@@ -306,7 +305,6 @@ while :; do
   case "$APP_PROBE" in *"$APP_TAB"go*) KPP_LIPC=1 ;; esac
   refresh_configuration_state
 
-  LAST_KPP_STATUS="$KPP_STATUS"
   if [ -n "$KPP_PID" ]; then
     KPP_NO_PID_SINCE=0
     if [ -n "$LAST_KPP_PID" ] && [ "$KPP_PID" != "$LAST_KPP_PID" ]; then
@@ -324,17 +322,24 @@ while :; do
     fi
     LAST_KPP_PID="$KPP_PID"
   else
-    if [ "$KPP_NO_PID_SINCE" -eq 0 ]; then
-      KPP_NO_PID_SINCE="$NOW"
-    fi
-    ABSENT_SECONDS=$((NOW - KPP_NO_PID_SINCE))
-    if should_trigger_missing_kpp_recovery "$KPP_STATUS" "$ABSENT_SECONDS"; then
-      say "KPPMainApp Upstart job reports start/running but no process for $ABSENT_SECONDS seconds: $KPP_STATUS"
-      trigger_recovery "KPPMainApp Upstart process missing"
-      INCIDENT_SEEN=1
-    elif [ "$KPP_STATUS" != "$LAST_KPP_STATUS" ]; then
-      say "KPPMainApp is not running but Upstart does not indicate an active failed job: $KPP_STATUS"
-    fi
+    case "$KPP_STATUS" in
+      *start/running*)
+        if [ "$KPP_NO_PID_SINCE" -eq 0 ]; then
+          KPP_NO_PID_SINCE="$NOW"
+        fi
+        ABSENT_SECONDS=$((NOW - KPP_NO_PID_SINCE))
+        if should_trigger_missing_kpp_recovery "$KPP_STATUS" "$ABSENT_SECONDS"; then
+          say "KPPMainApp Upstart job reports start/running but no process for $ABSENT_SECONDS seconds: $KPP_STATUS"
+          trigger_recovery "KPPMainApp Upstart process missing"
+          INCIDENT_SEEN=1
+        fi
+        ;;
+      *)
+        # A stop/waiting or unknown job is an ordinary idle state. Reset the
+        # active-job timer so a later genuine start gets a fresh grace period.
+        KPP_NO_PID_SINCE=0
+        ;;
+    esac
   fi
 
   if [ "$KPP_UP" -eq 1 ] && [ "$KPP_LIPC" -eq 1 ]; then
