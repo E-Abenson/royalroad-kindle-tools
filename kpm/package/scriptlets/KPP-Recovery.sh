@@ -40,6 +40,7 @@ if [ "$#" -eq 1 ]; then
     --safe-mode) MODE=safe; WORKER=1 ;;
     --restore-last-good) MODE=restore-last-good; WORKER=1 ;;
     --restore-previous-good) MODE=restore-previous-good; WORKER=1 ;;
+    --disable-offending) MODE=disable-offending; WORKER=1 ;;
     --recover-worker) MODE=manual; WORKER=1 ;;
     *) echo "Unknown KPP Recovery mode." >&2; exit 2 ;;
   esac
@@ -201,8 +202,14 @@ if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ]; then
     LAST_GOOD="$BACKUP_ROOT/previous-good-disabled.json"
     RESTORE_LABEL="Rolling back the most recently accepted extension activation"
   fi
-  [ -s "$LAST_GOOD" ] || fail "The requested saved extension configuration is unavailable."
+  [ -s "$LAST_GOOD" ] && [ ! -L "$LAST_GOOD" ] || fail "The requested saved extension configuration is unavailable."
   NEW_DISABLED="$(tr -d '[:space:]' < "$LAST_GOOD")"
+elif [ "$MODE" = disable-offending ]; then
+  ROLLBACK_FILE="$BACKUP_ROOT/rollback-disabled.json"
+  [ -s "$ROLLBACK_FILE" ] && [ ! -L "$ROLLBACK_FILE" ] ||
+    fail "The targeted extension rollback set is unavailable."
+  NEW_DISABLED="$(tr -d '[:space:]' < "$ROLLBACK_FILE")"
+  RESTORE_LABEL="Disabling only extensions changed by the failed activation"
 else
   [ -s "$COMMON" ] || fail "The shared safe-mode helper is missing."
   . "$COMMON"
@@ -494,10 +501,15 @@ done
 restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
 restore_webreader_after_reload || fail "WebReader could not be restored after KPP safe mode."
 
-if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ]; then
+if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ] || [ "$MODE" = disable-offending ]; then
   rm -f "$BACKUP_ROOT/safe-mode-active"
-  say "SUCCESS: the saved known-good extension choices were restored."
-  screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
+  if [ "$MODE" = disable-offending ]; then
+    say "SUCCESS: only extensions changed by the failed activation were disabled; other saved choices were retained."
+    screen_status "KPP RECOVERED" "Failed extension off" "Other settings kept"
+  else
+    say "SUCCESS: the saved known-good extension choices were restored."
+    screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
+  fi
 else
   : > "$BACKUP_ROOT/safe-mode-active"
   chmod 600 "$BACKUP_ROOT/safe-mode-active" 2>/dev/null || true

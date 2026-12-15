@@ -53,6 +53,8 @@ fi
 must_contain "$RECOVERY" 'if ! mkdir "$LOCK"'
 must_contain "$RECOVERY" '--restore-last-good'
 must_contain "$RECOVERY" '--restore-previous-good'
+must_contain "$RECOVERY" '--disable-offending'
+must_contain "$RECOVERY" 'rollback-disabled.json'
 must_contain "$RECOVERY" 'previous-good-disabled.json'
 must_contain "$RECOVERY" 'safe_stop_kppmainapp_for_reload()'
 must_contain "$RECOVERY" 'restore_appmgrd_after_reload()'
@@ -83,11 +85,24 @@ SAFE_MODE="$(sh -c '. "$1"; build_safe_mode_disabled_json "$2"' sh "$COMMON" "$E
 [ "$OLD_ENABLED" = "" ] || { echo "FAIL: old enabled list not empty: $OLD_ENABLED" >&2; exit 1; }
 [ "$NEW_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: enabled list wrong: $NEW_ENABLED" >&2; exit 1; }
 [ "$NEWLY_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: newly enabled diff wrong: $NEWLY_ENABLED" >&2; exit 1; }
+mkdir -p "$EXT_ROOT/hide-help/lib"
+printf 'old native module' > "$EXT_ROOT/hide-help/lib/libextension.so"
+INVENTORY_DISABLED="$TEST_ROOT/inventory-disabled.json"
+printf '[]\n' > "$INVENTORY_DISABLED"
+OLD_INVENTORY="$(sh -c '. "$1"; build_enabled_extension_inventory "$2" "$3"' sh "$COMMON" "$EXT_ROOT" "$INVENTORY_DISABLED")"
+printf 'new native module' > "$EXT_ROOT/hide-help/lib/libextension.so"
+NEW_INVENTORY="$(sh -c '. "$1"; build_enabled_extension_inventory "$2" "$3"' sh "$COMMON" "$EXT_ROOT" "$INVENTORY_DISABLED")"
+CHANGED_IDS="$(sh -c '. "$1"; build_changed_enabled_ids "$2" "$3"' sh "$COMMON" "$OLD_INVENTORY" "$NEW_INVENTORY")"
+TARGETED_DISABLED="$(sh -c '. "$1"; build_disabled_json_with_ids "$2" "$3"' sh "$COMMON" "$INVENTORY_DISABLED" "$CHANGED_IDS")"
+[ "$CHANGED_IDS" = "hide-help" ] || { echo "FAIL: changed active extension not detected: $CHANGED_IDS" >&2; exit 1; }
+[ "$TARGETED_DISABLED" = '["hide-help"]' ] || { echo "FAIL: targeted disabled JSON wrong: $TARGETED_DISABLED" >&2; exit 1; }
 [ "$SAFE_MODE" = '["hide-help","royalroad-webview-probe"]' ] || { echo "FAIL: safe-mode JSON wrong: $SAFE_MODE" >&2; exit 1; }
-RESTORE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 1 1)"
-SAFE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 0 1)"
-FIRST_BOOT_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 1 0)"
-[ "$RESTORE_ACTION" = '--restore-last-good' ] || { echo "FAIL: provisional activation did not select last-good rollback." >&2; exit 1; }
+RESTORE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3" "$4"' sh "$COMMON" 1 1 "")"
+OFFENDING_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3" "$4"' sh "$COMMON" 1 1 "hide-help")"
+SAFE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3" "$4"' sh "$COMMON" 0 1 "")"
+FIRST_BOOT_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3" "$4"' sh "$COMMON" 1 0 "hide-help")"
+[ "$RESTORE_ACTION" = '--restore-last-good' ] || { echo "FAIL: settings-only change did not select last-good rollback." >&2; exit 1; }
+[ "$OFFENDING_ACTION" = '--disable-offending' ] || { echo "FAIL: changed extension did not select targeted disable." >&2; exit 1; }
 [ "$SAFE_ACTION" = '--safe-mode' ] || { echo "FAIL: unrelated incident should select safe mode." >&2; exit 1; }
 [ "$FIRST_BOOT_ACTION" = '--safe-mode' ] || { echo "FAIL: no-baseline incident should select safe mode." >&2; exit 1; }
 
@@ -100,6 +115,10 @@ must_contain "$WATCHDOG" 'WebReader restart loop'
 must_contain "$WATCHDOG" 'Provisional KPP activation detected'
 must_contain "$WATCHDOG" '60 seconds of KPPMainApp LIPC health'
 must_contain "$WATCHDOG" 'newly_enabled_extensions='
+must_contain "$WATCHDOG" 'changed_enabled_extensions='
+must_contain "$WATCHDOG" 'build_enabled_extension_inventory'
+must_contain "$WATCHDOG" 'build_changed_enabled_ids'
+must_contain "$WATCHDOG" 'rollback-disabled.json'
 must_contain "$WATCHDOG" 'kppmod_extensions='
 must_contain "$WATCHDOG" 'select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD"'
 must_contain "$WATCHDOG" '--restore-last-good'
