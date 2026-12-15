@@ -144,3 +144,19 @@ select_recovery_action() {
     printf '%s\n' '--safe-mode'
   fi
 }
+
+should_trigger_missing_kpp_recovery() {
+  upstart_status="$1"
+  absent_seconds="$2"
+  case "$upstart_status" in
+    *start/running*)
+      [ "$absent_seconds" -ge 25 ]
+      ;;
+    *stop/waiting*|*"Unknown job"*|*"unknown job"*)
+      return 1
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}

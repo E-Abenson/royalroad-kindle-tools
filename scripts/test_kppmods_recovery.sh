@@ -105,6 +105,14 @@ FIRST_BOOT_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3" "$4"' sh "$
 [ "$OFFENDING_ACTION" = '--disable-offending' ] || { echo "FAIL: changed extension did not select targeted disable." >&2; exit 1; }
 [ "$SAFE_ACTION" = '--safe-mode' ] || { echo "FAIL: unrelated incident should select safe mode." >&2; exit 1; }
 [ "$FIRST_BOOT_ACTION" = '--safe-mode' ] || { echo "FAIL: no-baseline incident should select safe mode." >&2; exit 1; }
+IDLE_STOP_ACTION="$(sh -c '. "$1"; if should_trigger_missing_kpp_recovery "$2" "$3"; then echo recover; else echo idle; fi' sh "$COMMON" 'stop/waiting' 300)"
+UNKNOWN_JOB_ACTION="$(sh -c '. "$1"; if should_trigger_missing_kpp_recovery "$2" "$3"; then echo recover; else echo idle; fi' sh "$COMMON" 'Unknown job: kppmainapp' 300)"
+ACTIVE_MISSING_ACTION="$(sh -c '. "$1"; if should_trigger_missing_kpp_recovery "$2" "$3"; then echo recover; else echo idle; fi' sh "$COMMON" 'kppmainapp start/running' 26)"
+ACTIVE_STARTING_ACTION="$(sh -c '. "$1"; if should_trigger_missing_kpp_recovery "$2" "$3"; then echo recover; else echo idle; fi' sh "$COMMON" 'kppmainapp start/running' 2)"
+[ "$IDLE_STOP_ACTION" = idle ] || { echo "FAIL: an unopened KPPMainApp must not trigger recovery." >&2; exit 1; }
+[ "$UNKNOWN_JOB_ACTION" = idle ] || { echo "FAIL: an absent KPP job must not trigger automatic recovery." >&2; exit 1; }
+[ "$ACTIVE_MISSING_ACTION" = recover ] || { echo "FAIL: an active Upstart job with a missing process was not detected." >&2; exit 1; }
+[ "$ACTIVE_STARTING_ACTION" = idle ] || { echo "FAIL: a short process startup interval triggered recovery too early." >&2; exit 1; }
 
 # Prove watchdog catches failure before first PID observation, loops, WebReader faults,
 # identifies newly enabled extensions, waits through a health-check window and reports to Dropbox.
@@ -120,7 +128,8 @@ must_contain "$WATCHDOG" 'build_enabled_extension_inventory'
 must_contain "$WATCHDOG" 'build_changed_enabled_ids'
 must_contain "$WATCHDOG" 'rollback-disabled.json'
 must_contain "$WATCHDOG" 'kppmod_extensions='
-must_contain "$WATCHDOG" 'select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD"'
+must_contain "$WATCHDOG" 'select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD" "$AFFECTED_EXTENSION_IDS"'
+must_contain "$WATCHDOG" 'should_trigger_missing_kpp_recovery "$KPP_STATUS" "$ABSENT_SECONDS"'
 must_contain "$COMMON" '--restore-last-good'
 must_contain "$COMMON" '--disable-offending'
 must_contain "$COMMON" '--safe-mode'
