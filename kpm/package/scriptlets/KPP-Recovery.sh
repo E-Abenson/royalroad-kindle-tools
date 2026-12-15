@@ -478,6 +478,11 @@ case "$HEALTH_OUTPUT" in
     ;;
 esac
 
+# appmgrd owns the Kindle UI context. Restart it before waiting for
+# KPPMainApp LIPC readiness; otherwise the service we stopped may be unable
+# to create the process the following loop is waiting for.
+restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
+
 screen_status "Waiting for Kindle UI" "Safe mode active" "KPP Mods not removed"
 READY_COUNT=0
 WAIT=0
@@ -498,7 +503,6 @@ done
 [ "$READY_COUNT" -ge 5 ] ||
   fail "KPPMainApp did not become LIPC-ready within 150 seconds. KPP Mods and user data were preserved; see the report."
 
-restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
 restore_webreader_after_reload || fail "WebReader could not be restored after KPP safe mode."
 
 if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ] || [ "$MODE" = disable-offending ]; then

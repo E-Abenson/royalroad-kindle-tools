@@ -60,6 +60,12 @@ must_contain "$RECOVERY" 'safe_stop_kppmainapp_for_reload()'
 must_contain "$RECOVERY" 'restore_appmgrd_after_reload()'
 must_contain "$RECOVERY" 'stop_webreader_for_cache_safety()'
 must_contain "$RECOVERY" 'restore_webreader_after_reload()'
+must_contain "$RECOVERY" 'restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."'
+APP_RESTORE_LINE="$(grep -nF 'restore_appmgrd_after_reload || fail' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
+WAIT_UI_LINE="$(grep -nF 'screen_status "Waiting for Kindle UI"' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
+[ "$APP_RESTORE_LINE" -lt "$WAIT_UI_LINE" ] || {
+  echo "FAIL: appmgrd must be restarted before waiting for KPPMainApp LIPC." >&2; exit 1;
+}
 must_contain "$RECOVERY" 'KPP RECOVERED'
 must_not_contain "$RECOVERY" 'opkg remove'
 
@@ -116,7 +122,7 @@ ACTIVE_STARTING_ACTION="$(sh -c '. "$1"; if should_trigger_missing_kpp_recovery 
 
 # Prove watchdog catches failure before first PID observation, loops, WebReader faults,
 # identifies newly enabled extensions, waits through a health-check window and reports to Dropbox.
-must_contain "$WATCHDOG" 'KPPMainApp failed to start or stopped'
+must_contain "$WATCHDOG" 'KPPMainApp Upstart job reports start/running but no process'
 must_contain "$WATCHDOG" 'KPPMainApp restart loop'
 must_contain "$WATCHDOG" 'KPPMainApp LIPC did not become ready'
 must_contain "$WATCHDOG" 'WebReader restart loop'

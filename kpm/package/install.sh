@@ -438,7 +438,7 @@ install_private_kppmods_recovery() {
 
   SOURCE_CONF="$SOURCE_DIR/royalroad-kppmods-recovery.conf"
   DEST_CONF="$PRIVATE_DIR/royalroad-kppmods-recovery.conf"
-  TEMP_CONF="$DEST_CONF.new.$"
+  TEMP_CONF="$DEST_CONF.new.$$"
   [ -s "$SOURCE_CONF" ] || {
     say "ERROR: KPP recovery Upstart source file is missing."
     return 1
