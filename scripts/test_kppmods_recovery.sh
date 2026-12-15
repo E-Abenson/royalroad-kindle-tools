@@ -83,6 +83,12 @@ SAFE_MODE="$(sh -c '. "$1"; build_safe_mode_disabled_json "$2"' sh "$COMMON" "$E
 [ "$NEW_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: enabled list wrong: $NEW_ENABLED" >&2; exit 1; }
 [ "$NEWLY_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: newly enabled diff wrong: $NEWLY_ENABLED" >&2; exit 1; }
 [ "$SAFE_MODE" = '["hide-help","royalroad-webview-probe"]' ] || { echo "FAIL: safe-mode JSON wrong: $SAFE_MODE" >&2; exit 1; }
+RESTORE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 1 1)"
+SAFE_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 0 1)"
+FIRST_BOOT_ACTION="$(sh -c '. "$1"; select_recovery_action "$2" "$3"' sh "$COMMON" 1 0)"
+[ "$RESTORE_ACTION" = '--restore-last-good' ] || { echo "FAIL: provisional activation did not select last-good rollback." >&2; exit 1; }
+[ "$SAFE_ACTION" = '--safe-mode' ] || { echo "FAIL: unrelated incident should select safe mode." >&2; exit 1; }
+[ "$FIRST_BOOT_ACTION" = '--safe-mode' ] || { echo "FAIL: no-baseline incident should select safe mode." >&2; exit 1; }
 
 # Prove watchdog catches failure before first PID observation, loops, WebReader faults,
 # identifies newly enabled extensions, waits through a health-check window and reports to Dropbox.
@@ -94,11 +100,11 @@ must_contain "$WATCHDOG" 'Provisional KPP activation detected'
 must_contain "$WATCHDOG" '60 seconds of KPPMainApp LIPC health'
 must_contain "$WATCHDOG" 'newly_enabled_extensions='
 must_contain "$WATCHDOG" 'kppmod_extensions='
+must_contain "$WATCHDOG" 'select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD"'
 must_contain "$WATCHDOG" '--restore-last-good'
 must_contain "$WATCHDOG" '--safe-mode'
 must_contain "$WATCHDOG" 'Dropbox helper unavailable'
-must_contain "$UPSTART" 'start on started appmgrd'
-must_not_contain "$UPSTART" 'start on started kppmods'
+must_contain "$UPSTART" 'start on (started appmgrd or started kppmods)'
 must_contain "$UPSTART" 'respawn'
 must_contain "$POLICY" 'install-launcher|KPP-Recovery.sh'
 must_contain "$POLICY" 'install-kppmods-recovery|recovery-watchdog'

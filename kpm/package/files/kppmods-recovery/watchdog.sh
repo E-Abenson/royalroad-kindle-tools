@@ -176,11 +176,9 @@ upload_report() {
 trigger_recovery() {
   RECOVERY_REASON="\${1:-KPP startup failure}"
   [ ! -e "$ROOT/incident-active" ] || return 0
-  if [ "$CONFIG_PENDING" -eq 1 ] && [ -s "$LAST_GOOD" ]; then
-    RECOVERY_ACTION=--restore-last-good
-  else
-    RECOVERY_ACTION=--safe-mode
-  fi
+  HAS_LAST_GOOD=0
+  [ ! -s "$LAST_GOOD" ] || HAS_LAST_GOOD=1
+  RECOVERY_ACTION="$(select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD")"
   : > "$ROOT/incident-active"
   chmod 600 "$ROOT/incident-active" 2>/dev/null || true
   say "KPP recovery cause: $RECOVERY_REASON; selected $RECOVERY_ACTION."

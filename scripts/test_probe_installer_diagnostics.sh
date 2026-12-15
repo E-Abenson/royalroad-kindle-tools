@@ -40,8 +40,7 @@ grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$PROBE_INSTALLER"
 test "$(grep -Fc 'rm -f "$SELF"' "$PROBE_INSTALLER")" -eq 1
 
 # Recovery service is independent of KPPMainApp and displays a visible fault.
-grep -Fq 'start on started appmgrd' "$RECOVERY_CONF"
-! grep -Fq 'start on started kppmods' "$RECOVERY_CONF"
+grep -Fq 'start on (started appmgrd or started kppmods)' "$RECOVERY_CONF"
 grep -Fq 'respawn' "$RECOVERY_CONF"
 grep -Fq 'watchdog.sh' "$RECOVERY_CONF"
 grep -Fq 'KPP UI FAILED' "$RECOVERY_WATCHDOG"

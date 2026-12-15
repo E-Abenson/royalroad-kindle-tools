@@ -74,3 +74,13 @@ build_safe_mode_disabled_json() {
   done
   printf '%s]\n' "$result"
 }
+
+select_recovery_action() {
+  config_pending="$1"
+  has_last_good="$2"
+  if [ "$config_pending" = 1 ] && [ "$has_last_good" = 1 ]; then
+    printf '%s\n' '--restore-last-good'
+  else
+    printf '%s\n' '--safe-mode'
+  fi
+}
