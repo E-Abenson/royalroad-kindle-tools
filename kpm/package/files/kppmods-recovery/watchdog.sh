@@ -46,7 +46,9 @@ job_pid_from_status() {
 }
 kpp_status() {
   STATUS="$(job_status kppmainapp)"
-  case "$STATUS" in *"Unknown job"*|*"unknown job"*) STATUS="$(job_status KPPMainApp)" ;; esac
+  case "$STATUS" in
+    *"Unknown job"*|*"unknown job"*) STATUS="$(job_status KPPMainApp)" ;;
+  esac
   printf '%s\n' "$STATUS"
 }
 checksum_file() {
@@ -63,13 +65,17 @@ inventory_fingerprint() {
   checksum_text "$1"
 }
 write_text_atomic() {
-  target="$1"; value="$2"; temporary="$target.new.$$"
+  target="$1"
+  value="$2"
+  temporary="$target.new.$$"
   printf '%s\n' "$value" > "$temporary" || return 1
   chmod 600 "$temporary" 2>/dev/null || true
   mv -f "$temporary" "$target"
 }
 copy_file_atomic() {
-  source="$1"; target="$2"; temporary="$target.new.$$"
+  source="$1"
+  target="$2"
+  temporary="$target.new.$$"
   cp "$source" "$temporary" || { rm -f "$temporary"; return 1; }
   chmod 600 "$temporary" 2>/dev/null || true
   mv -f "$temporary" "$target"
@@ -87,40 +93,85 @@ current_enabled_inventory() {
     build_enabled_extension_inventory "$EXTENSIONS" "$DISABLED_FILE"
   fi
 }
+
 CURRENT_ENABLED=
+CURRENT_INVENTORY=
 NEW_ENABLED_IDS=
+CHANGED_ENABLED_IDS=
+AFFECTED_EXTENSION_IDS=
 CONFIG_PENDING=0
+CONFIG_STATE_CHANGED=0
 
 refresh_configuration_state() {
   CURRENT_ENABLED="$(current_enabled_ids)"
-  CURRENT_FINGERPRINT="$(state_fingerprint "$DISABLED_FILE" "$CURRENT_ENABLED")"
+  CURRENT_INVENTORY="$(current_enabled_inventory)"
+  CURRENT_STATE_FINGERPRINT="$(state_fingerprint "$DISABLED_FILE" "$CURRENT_ENABLED")"
+  CURRENT_INVENTORY_FINGERPRINT="$(inventory_fingerprint "$CURRENT_INVENTORY")"
+
   if [ -s "$LAST_GOOD" ]; then
     LAST_GOOD_ENABLED_TEXT="$(read_file_text "$LAST_GOOD_ENABLED")"
-    LAST_GOOD_FINGERPRINT="$(state_fingerprint "$LAST_GOOD" "$LAST_GOOD_ENABLED_TEXT")"
-    if [ "$CURRENT_FINGERPRINT" = "$LAST_GOOD_FINGERPRINT" ]; then
+    LAST_GOOD_INVENTORY_TEXT="$(read_file_text "$LAST_GOOD_INVENTORY")"
+    LAST_GOOD_STATE_FINGERPRINT="$(state_fingerprint "$LAST_GOOD" "$LAST_GOOD_ENABLED_TEXT")"
+    LAST_GOOD_INVENTORY_FINGERPRINT="$(inventory_fingerprint "$LAST_GOOD_INVENTORY_TEXT")"
+
+    if [ "$CURRENT_STATE_FINGERPRINT" = "$LAST_GOOD_STATE_FINGERPRINT" ] &&
+       [ "$CURRENT_INVENTORY_FINGERPRINT" = "$LAST_GOOD_INVENTORY_FINGERPRINT" ]; then
       if [ "$CONFIG_PENDING" -eq 1 ]; then
-        say "The current extension configuration matches the saved last-known-good state again."
+        say "Current configuration and enabled extension files match last-known-good again."
       fi
       CONFIG_PENDING=0
+      CONFIG_STATE_CHANGED=0
       NEW_ENABLED_IDS=
-      rm -f "$PENDING_DISABLED" "$PENDING_ENABLED"
+      CHANGED_ENABLED_IDS=
+      AFFECTED_EXTENSION_IDS=
+      rm -f "$PENDING_DISABLED" "$PENDING_ENABLED" "$PENDING_INVENTORY" "$ROLLBACK_DISABLED"
       return 0
     fi
+
     CONFIG_PENDING=1
-    NEW_ENABLED_IDS="$(build_newly_enabled_ids "$LAST_GOOD_ENABLED_TEXT" "$CURRENT_ENABLED")"
-    if [ ! -s "$PENDING_DISABLED" ] || [ "$(checksum_file "$PENDING_DISABLED")" != "$(checksum_file "$DISABLED_FILE")" ]; then
+    CONFIG_STATE_CHANGED=0
+    NEW_ENABLED_IDS=
+    CHANGED_ENABLED_IDS=
+    if [ "$CURRENT_STATE_FINGERPRINT" != "$LAST_GOOD_STATE_FINGERPRINT" ]; then
+      CONFIG_STATE_CHANGED=1
+      NEW_ENABLED_IDS="$(build_newly_enabled_ids "$LAST_GOOD_ENABLED_TEXT" "$CURRENT_ENABLED")"
+    fi
+    if [ "$CURRENT_INVENTORY_FINGERPRINT" != "$LAST_GOOD_INVENTORY_FINGERPRINT" ]; then
+      CHANGED_ENABLED_IDS="$(build_changed_enabled_ids "$LAST_GOOD_INVENTORY_TEXT" "$CURRENT_INVENTORY")"
+    fi
+    AFFECTED_EXTENSION_IDS="$(printf '%s\n%s\n' "$NEW_ENABLED_IDS" "$CHANGED_ENABLED_IDS" |
+      awk 'NF && !seen[$0]++' | LC_ALL=C sort)"
+
+    PENDING_CHANGED=0
+    if [ ! -s "$PENDING_DISABLED" ] ||
+       [ "$(checksum_file "$PENDING_DISABLED")" != "$(checksum_file "$DISABLED_FILE")" ]; then
       copy_file_atomic "$DISABLED_FILE" "$PENDING_DISABLED" 2>/dev/null || true
-      write_text_atomic "$PENDING_ENABLED" "$NEW_ENABLED_IDS" 2>/dev/null || true
-      say "Provisional KPP activation detected; newly enabled extensions: \${NEW_ENABLED_IDS:-none identified}."
-      say "The previous working disabled-extension set remains saved for rollback."
+      PENDING_CHANGED=1
+    fi
+    CURRENT_INVENTORY_CHECKSUM="$(checksum_text "$CURRENT_INVENTORY")"
+    if [ ! -s "$PENDING_INVENTORY" ] ||
+       [ "$(checksum_file "$PENDING_INVENTORY")" != "$CURRENT_INVENTORY_CHECKSUM" ]; then
+      write_text_atomic "$PENDING_INVENTORY" "$CURRENT_INVENTORY" 2>/dev/null || true
+      PENDING_CHANGED=1
+    fi
+    if [ "$PENDING_CHANGED" -eq 1 ]; then
+      write_text_atomic "$PENDING_ENABLED" "$AFFECTED_EXTENSION_IDS" 2>/dev/null || true
+      ROLLBACK_JSON="$(build_disabled_json_with_ids "$LAST_GOOD" "$AFFECTED_EXTENSION_IDS")"
+      write_text_atomic "$ROLLBACK_DISABLED" "$ROLLBACK_JSON" 2>/dev/null || true
+      say "Provisional KPP activation/update detected. Newly enabled: $NEW_ENABLED_IDS. Changed active files: $CHANGED_ENABLED_IDS."
+      say "The last-known-good settings remain preserved while the candidate is checked."
     fi
   else
     CONFIG_PENDING=1
+    CONFIG_STATE_CHANGED=1
     NEW_ENABLED_IDS=
+    CHANGED_ENABLED_IDS=
+    AFFECTED_EXTENSION_IDS=
     if [ ! -s "$PENDING_DISABLED" ]; then
       copy_file_atomic "$DISABLED_FILE" "$PENDING_DISABLED" 2>/dev/null || true
       write_text_atomic "$PENDING_ENABLED" "" 2>/dev/null || true
-      say "No last-known-good baseline exists yet; the first stable KPP start will establish it."
+      write_text_atomic "$PENDING_INVENTORY" "$CURRENT_INVENTORY" 2>/dev/null || true
+      say "No last-known-good baseline exists yet; first stable KPP start will establish it."
     fi
   fi
 }
@@ -158,7 +209,9 @@ upload_report() {
     printf 'reason=%s\n' "$RECOVERY_REASON"
     printf 'time=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown)"
     printf 'recovery_action=%s\n' "$RECOVERY_ACTION"
-    printf 'newly_enabled_extensions=%s\n' "\${NEW_ENABLED_IDS:-none identified}"
+    printf 'newly_enabled_extensions=%s\n' "$NEW_ENABLED_IDS"
+    printf 'changed_enabled_extensions=%s\n' "$CHANGED_ENABLED_IDS"
+    printf 'affected_extensions=%s\n' "$AFFECTED_EXTENSION_IDS"
     printf 'kppmainapp=%s\n' "$KPP_STATUS"
     printf 'kppmainapp_lipc=%s\n' "$APP_PROBE"
     printf 'webreader=%s\n' "$WEBREADER_STATUS"
@@ -170,11 +223,11 @@ upload_report() {
     cat "$PENDING_DISABLED" 2>/dev/null || true
     printf '\nrollback_disabled_state:\n'
     cat "$ROLLBACK_DISABLED" 2>/dev/null || true
+    printf '\nlast_good_enabled_extensions:\n'
+    cat "$LAST_GOOD_ENABLED" 2>/dev/null || true
     printf '\nlast_good_enabled_inventory:\n'
     cat "$LAST_GOOD_INVENTORY" 2>/dev/null || true
     printf '\ncurrent_enabled_inventory:\n%s\n' "$CURRENT_INVENTORY"
-    printf '\nlast_good_enabled_extensions:\n'
-    cat "$LAST_GOOD_ENABLED" 2>/dev/null || true
     printf '\ncurrent_enabled_extensions:\n%s\n' "$CURRENT_ENABLED"
     if [ -x "$SDK_ROOT/usr/bin/kppmod" ]; then
       printf '\nkppmod_health='
@@ -196,15 +249,18 @@ upload_report() {
 }
 
 trigger_recovery() {
-  RECOVERY_REASON="\${1:-KPP startup failure}"
+  RECOVERY_REASON="$1"
   [ ! -e "$ROOT/incident-active" ] || return 0
   HAS_LAST_GOOD=0
   [ ! -s "$LAST_GOOD" ] || HAS_LAST_GOOD=1
   RECOVERY_ACTION="$(select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD" "$AFFECTED_EXTENSION_IDS")"
+  if [ "$RECOVERY_ACTION" = --disable-offending ] && [ ! -s "$ROLLBACK_DISABLED" ]; then
+    RECOVERY_ACTION=--safe-mode
+  fi
   : > "$ROOT/incident-active"
   chmod 600 "$ROOT/incident-active" 2>/dev/null || true
   say "KPP recovery cause: $RECOVERY_REASON; selected $RECOVERY_ACTION."
-  say "Extension(s) associated with the provisional activation: \${NEW_ENABLED_IDS:-not identified}."
+  say "Extensions associated with the provisional activation/update: $AFFECTED_EXTENSION_IDS."
   show "KPP UI FAILED" "$RECOVERY_REASON" "Automatic recovery"
   upload_report
   if [ -x "$RECOVERY" ] && command -v setsid >/dev/null 2>&1; then
@@ -286,12 +342,10 @@ while :; do
   fi
 
   WEBREADER_OK=1
-  WEBREADER_RUNNING=0
   case "$WEBREADER_STATUS" in
     *start/running*)
       WEBREADER_OK=0
       if [ -n "$WEBREADER_PID" ]; then
-        WEBREADER_RUNNING=1
         WEBREADER_NO_PID_SINCE=0
         WEBREADER_OK=1
         if [ -n "$LAST_WEBREADER_PID" ] && [ "$WEBREADER_PID" != "$LAST_WEBREADER_PID" ]; then
@@ -316,7 +370,7 @@ while :; do
         fi
       fi
       ;;
-    *stop/waiting*)
+    *stop/waiting*|*"Unknown job"*|*"unknown job"*)
       WEBREADER_OK=1
       WEBREADER_NO_PID_SINCE=0
       LAST_WEBREADER_PID=
@@ -330,7 +384,7 @@ while :; do
     [ "$HEALTHY_SINCE" -ne 0 ] || HEALTHY_SINCE="$NOW"
     if [ "$((NOW - HEALTHY_SINCE))" -ge 60 ] &&
        { [ "$CONFIG_PENDING" -eq 1 ] || [ ! -s "$LAST_GOOD" ]; }; then
-      save_last_good || say "ERROR: Could not persist the last-known-good extension configuration."
+      save_last_good || say "ERROR: Could not persist the last-known-good extension state."
     fi
     if [ "$INCIDENT_SEEN" -eq 1 ] && [ "$((NOW - HEALTHY_SINCE))" -ge 60 ]; then
       say "KPPMainApp and active WebReader remained healthy after automatic recovery."
