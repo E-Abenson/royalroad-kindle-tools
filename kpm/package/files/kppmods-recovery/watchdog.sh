@@ -12,10 +12,14 @@ DISABLED_FILE="$SDK_ROOT/var/lib/kppmods/disabled.json"
 EXTENSIONS="$SDK_ROOT/usr/lib/kppmods/extensions"
 LAST_GOOD="$ROOT/last-good-disabled.json"
 LAST_GOOD_ENABLED="$ROOT/last-good-enabled-extensions.txt"
+LAST_GOOD_INVENTORY="$ROOT/last-good-enabled-inventory.txt"
 PREVIOUS_GOOD="$ROOT/previous-good-disabled.json"
 PREVIOUS_GOOD_ENABLED="$ROOT/previous-good-enabled-extensions.txt"
+PREVIOUS_GOOD_INVENTORY="$ROOT/previous-good-inventory.txt"
 PENDING_DISABLED="$ROOT/pending-disabled.json"
 PENDING_ENABLED="$ROOT/pending-enabled-extensions.txt"
+PENDING_INVENTORY="$ROOT/pending-enabled-inventory.txt"
+ROLLBACK_DISABLED="$ROOT/rollback-disabled.json"
 
 mkdir -p "$ROOT"
 chmod 700 "$ROOT" 2>/dev/null || true
@@ -55,6 +59,9 @@ checksum_text() {
 state_fingerprint() {
   printf '%s/%s' "$(checksum_file "$1")" "$(checksum_text "$2")"
 }
+inventory_fingerprint() {
+  checksum_text "$1"
+}
 write_text_atomic() {
   target="$1"; value="$2"; temporary="$target.new.$$"
   printf '%s\n' "$value" > "$temporary" || return 1
@@ -73,6 +80,11 @@ read_file_text() {
 current_enabled_ids() {
   if [ -s "$COMMON" ] && [ -d "$EXTENSIONS" ]; then
     build_enabled_extension_ids "$EXTENSIONS" "$DISABLED_FILE"
+  fi
+}
+current_enabled_inventory() {
+  if [ -s "$COMMON" ] && [ -d "$EXTENSIONS" ]; then
+    build_enabled_extension_inventory "$EXTENSIONS" "$DISABLED_FILE"
   fi
 }
 CURRENT_ENABLED=
@@ -121,12 +133,17 @@ save_last_good() {
   if [ -s "$LAST_GOOD" ]; then
     copy_file_atomic "$LAST_GOOD" "$PREVIOUS_GOOD" || return 1
     [ ! -e "$LAST_GOOD_ENABLED" ] || copy_file_atomic "$LAST_GOOD_ENABLED" "$PREVIOUS_GOOD_ENABLED" || return 1
+    [ ! -e "$LAST_GOOD_INVENTORY" ] || copy_file_atomic "$LAST_GOOD_INVENTORY" "$PREVIOUS_GOOD_INVENTORY" || return 1
   fi
   copy_file_atomic "$DISABLED_FILE" "$LAST_GOOD" || return 1
   write_text_atomic "$LAST_GOOD_ENABLED" "$CURRENT_ENABLED" || return 1
-  rm -f "$PENDING_DISABLED" "$PENDING_ENABLED"
+  write_text_atomic "$LAST_GOOD_INVENTORY" "$CURRENT_INVENTORY" || return 1
+  rm -f "$PENDING_DISABLED" "$PENDING_ENABLED" "$PENDING_INVENTORY" "$ROLLBACK_DISABLED"
   CONFIG_PENDING=0
+  CONFIG_STATE_CHANGED=0
   NEW_ENABLED_IDS=
+  CHANGED_ENABLED_IDS=
+  AFFECTED_EXTENSION_IDS=
   say "Last-known-good state committed after 60 seconds of KPPMainApp LIPC health and stable WebReader status when active."
   return 0
 }
@@ -151,6 +168,11 @@ upload_report() {
     cat "$LAST_GOOD" 2>/dev/null || true
     printf '\npending_disabled_state:\n'
     cat "$PENDING_DISABLED" 2>/dev/null || true
+    printf '\nrollback_disabled_state:\n'
+    cat "$ROLLBACK_DISABLED" 2>/dev/null || true
+    printf '\nlast_good_enabled_inventory:\n'
+    cat "$LAST_GOOD_INVENTORY" 2>/dev/null || true
+    printf '\ncurrent_enabled_inventory:\n%s\n' "$CURRENT_INVENTORY"
     printf '\nlast_good_enabled_extensions:\n'
     cat "$LAST_GOOD_ENABLED" 2>/dev/null || true
     printf '\ncurrent_enabled_extensions:\n%s\n' "$CURRENT_ENABLED"
@@ -178,7 +200,7 @@ trigger_recovery() {
   [ ! -e "$ROOT/incident-active" ] || return 0
   HAS_LAST_GOOD=0
   [ ! -s "$LAST_GOOD" ] || HAS_LAST_GOOD=1
-  RECOVERY_ACTION="$(select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD")"
+  RECOVERY_ACTION="$(select_recovery_action "$CONFIG_PENDING" "$HAS_LAST_GOOD" "$AFFECTED_EXTENSION_IDS")"
   : > "$ROOT/incident-active"
   chmod 600 "$ROOT/incident-active" 2>/dev/null || true
   say "KPP recovery cause: $RECOVERY_REASON; selected $RECOVERY_ACTION."
