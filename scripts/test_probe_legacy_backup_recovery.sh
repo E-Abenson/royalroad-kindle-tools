@@ -141,7 +141,7 @@ recover_legacy_extension_artifacts "$RUNTIME_PARENT" runtime 0
 [ ! -e "$RUNTIME_PARENT/.royalroad-webview-probe.backup.66666" ]
 
 # Case 7: the KPM install hook must redeploy the repair launcher for an old
-# r2 marker, then retire it only after the new recovery schema is recorded.
+# r2 marker, then retire it after the deferred safe-install marker is recorded.
 INSTALL_HOOK="kpm/package/install.sh"
 HOOK_FUNCTION="$ROOT/install-scriptlet-function.sh"
 awk '
@@ -180,28 +180,24 @@ cmp -s "$SOURCE" "$DEST" || {
 printf '%s\n' '{"version": "1.0.8-r3"}' > "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json"
 cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
 installed_version=1.0.8-r3
-runtime_recovery_schema=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
+runtime_recovery_schema=deferred-activation-no-live-cache-mutation-v1
 extension_id=royalroad-webview-probe
 native_target=kppmainapp+webreader
 enabled=false
-MARKER
-printf '%s\n' 'old launcher' > "$DEST"
-install_scriptlet "$SOURCE" "$DEST"
-cmp -s "$SOURCE" "$DEST" || {
-  echo "KPM install hook failed to retain/redeploy the launcher while the probe remained disabled." >&2
-  exit 1
-}
-cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
-installed_version=1.0.8-r3
-runtime_recovery_schema=runtime-cache-scan-cleanup-v2-kppmainapp-job-id
-extension_id=royalroad-webview-probe
-native_target=kppmainapp+webreader
-enabled=true
+activation=deferred-next-kppmods-start
+runtime_cache=unchanged
 MARKER
 printf '%s\n' 'old launcher' > "$DEST"
 install_scriptlet "$SOURCE" "$DEST"
 [ ! -e "$DEST" ] || {
-  echo "KPM install hook did not retire the launcher after enabled=true was verified." >&2
+  echo "KPM install hook did not retire the launcher after the verified deferred install." >&2
+  exit 1
+}
+# A later KPM update must not resurrect the completed one-time installer while
+# the probe remains safely disabled.
+install_scriptlet "$SOURCE" "$DEST"
+[ ! -e "$DEST" ] || {
+  echo "KPM install hook resurrected the completed probe installer on update." >&2
   exit 1
 }
 

@@ -277,6 +277,85 @@ INSTALLED_VERSION="$(opkg list-installed 2>/dev/null | awk '$1 == "kppmods" {pri
 [ -x "$DOCS/kppmods.sh" ] || fail "The upstream KPP Mods launcher is missing or not executable."
 [ ! -L "$DOCS/kppmods.sh" ] || fail "The KPP Mods launcher is unexpectedly a symbolic link."
 
+# Keep a private recovery copy outside the opkg-managed KPP Mods tree. This
+# lets KPP Recovery restore core runtime files after an interrupted removal or
+# partially completed package operation without requiring a fresh download.
+RECOVERY_ROOT=/mnt/us/.royalroadtools/kppmods-recovery
+if mkdir -p "$RECOVERY_ROOT" 2>/dev/null && [ ! -L "$RECOVERY_ROOT" ]; then
+  RECOVERY_TEMP="$RECOVERY_ROOT/kppmods-core-backup.tar.gz.new.$$"
+  set --
+  set -- "$@" usr/bin/kppmod
+  [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
+  set -- "$@" usr/lib/kppmods usr/share/kppmods
+  if tar -czf "$RECOVERY_TEMP" -C "$SDK_ROOT" "$@" &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/bin/kppmod' &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/lib/kppmods/' &&
+     tar -tzf "$RECOVERY_TEMP" | grep -Fq 'usr/share/kppmods/'; then
+    chmod 600 "$RECOVERY_TEMP" &&
+      mv -f "$RECOVERY_TEMP" "$RECOVERY_ROOT/kppmods-core-backup.tar.gz" ||
+      say "WARNING: KPP Mods installed, but its private core backup could not be committed."
+    if [ -s "$RECOVERY_ROOT/kppmods-core-backup.tar.gz" ]; then
+      say "Saved a private KPP Mods core backup for future recovery."
+    fi
+  else
+    rm -f "$RECOVERY_TEMP"
+    say "WARNING: KPP Mods installed, but its private core backup could not be created."
+  fi
+else
+  say "WARNING: KPP Mods installed, but the private recovery directory is unavailable."
+fi
+
+
+# On a first-time KPP Mods installation the KPM package hook may have run
+# before the SDK existed. Install the recovery Upstart job now that the core
+# package and its live overlay are present.
+RECOVERY_CONF_SOURCE="$RECOVERY_ROOT/royalroad-kppmods-recovery.conf"
+SDK_CONF_DIR="$SDK_ROOT/usr/share/kppmods/upstart"
+if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
+  mkdir -p "$SDK_CONF_DIR" || fail "Could not create the KPP Mods Upstart source directory for recovery."
+  RECOVERY_CONF_TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
+  cp "$RECOVERY_CONF_SOURCE" "$RECOVERY_CONF_TEMP" &&
+    chmod 644 "$RECOVERY_CONF_TEMP" &&
+    mv -f "$RECOVERY_CONF_TEMP" "$SDK_CONF_DIR/royalroad-kppmods-recovery.conf" ||
+    fail "Could not persist the independent KPP recovery Upstart definition."
+
+  RUNTIME_CONF_DIR="/var/local/kppmods/current/share/kppmods/upstart"
+  if [ -d "$RUNTIME_CONF_DIR" ] && [ ! -L "$RUNTIME_CONF_DIR" ]; then
+    RUNTIME_CONF_TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
+    cp "$RECOVERY_CONF_SOURCE" "$RUNTIME_CONF_TEMP" &&
+      chmod 644 "$RUNTIME_CONF_TEMP" &&
+      mv -f "$RUNTIME_CONF_TEMP" "$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf" ||
+      say "WARNING: Recovery job saved for the next KPP Mods start; current cache copy failed."
+  fi
+
+  ACTIVE_OVERLAY="/var/run/kppmods-upstart"
+  if [ -d "$ACTIVE_OVERLAY" ] && [ -f "$ACTIVE_OVERLAY/.kppmods" ]; then
+    ACTIVE_CONF_TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$$"
+    cp "$RECOVERY_CONF_SOURCE" "$ACTIVE_CONF_TEMP" &&
+      chmod 644 "$ACTIVE_CONF_TEMP" &&
+      mv -f "$ACTIVE_CONF_TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" ||
+      fail "Could not install the recovery job in the active Upstart overlay."
+    /sbin/initctl reload-configuration ||
+      fail "Could not reload Upstart configuration for the KPP recovery watchdog."
+    RECOVERY_STATUS="$(/sbin/initctl status royalroad-kppmods-recovery 2>&1 || :)"
+    case "$RECOVERY_STATUS" in
+      *start/running*)
+        /sbin/initctl restart royalroad-kppmods-recovery ||
+          say "WARNING: Updated watchdog could not be restarted; it will refresh on the next KPP Mods startup."
+        ;;
+      *)
+        /sbin/initctl start royalroad-kppmods-recovery ||
+          say "WARNING: Recovery watchdog will start on the next KPP Mods startup."
+        ;;
+    esac
+    say "Installed and started the independent KPP recovery watchdog."
+  else
+    say "KPP Mods active overlay is unavailable; recovery watchdog is saved for its next normal startup."
+  fi
+else
+  say "WARNING: Private KPP recovery Upstart definition is missing; run KPM Update All to restore recovery helpers."
+fi
+
 {
   printf 'completed_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
   printf 'sdk_root=%s\n' "$SDK_ROOT"
