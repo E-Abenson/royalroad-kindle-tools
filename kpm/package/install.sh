@@ -478,10 +478,17 @@ install_private_kppmods_recovery() {
       cp "$SOURCE_CONF" "$TEMP" && chmod 644 "$TEMP" &&
         mv -f "$TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" || return 1
       /sbin/initctl reload-configuration >/dev/null 2>&1 || return 1
-      if ! /sbin/initctl status royalroad-kppmods-recovery 2>&1 | grep -q 'start/running'; then
-        /sbin/initctl start royalroad-kppmods-recovery >/dev/null 2>&1 ||
-          say "WARNING: The recovery job will start on the next KPP Mods startup."
-      fi
+      RECOVERY_STATUS="$(/sbin/initctl status royalroad-kppmods-recovery 2>&1 || :)"
+      case "$RECOVERY_STATUS" in
+        *start/running*)
+          /sbin/initctl restart royalroad-kppmods-recovery >/dev/null 2>&1 ||
+            say "WARNING: Could not restart the updated watchdog; it will refresh on the next KPP Mods startup."
+          ;;
+        *)
+          /sbin/initctl start royalroad-kppmods-recovery >/dev/null 2>&1 ||
+            say "WARNING: The recovery job will start on the next KPP Mods startup."
+          ;;
+      esac
     else
       say "KPP Mods is not currently active; the recovery job will be loaded on its next normal startup."
     fi

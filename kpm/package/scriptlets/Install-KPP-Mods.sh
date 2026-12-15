@@ -337,10 +337,17 @@ if [ -s "$RECOVERY_CONF_SOURCE" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
       fail "Could not install the recovery job in the active Upstart overlay."
     /sbin/initctl reload-configuration ||
       fail "Could not reload Upstart configuration for the KPP recovery watchdog."
-    if ! /sbin/initctl status royalroad-kppmods-recovery 2>&1 | grep -q 'start/running'; then
-      /sbin/initctl start royalroad-kppmods-recovery ||
-        say "WARNING: Recovery watchdog will start on the next KPP Mods startup."
-    fi
+    RECOVERY_STATUS="$(/sbin/initctl status royalroad-kppmods-recovery 2>&1 || :)"
+    case "$RECOVERY_STATUS" in
+      *start/running*)
+        /sbin/initctl restart royalroad-kppmods-recovery ||
+          say "WARNING: Updated watchdog could not be restarted; it will refresh on the next KPP Mods startup."
+        ;;
+      *)
+        /sbin/initctl start royalroad-kppmods-recovery ||
+          say "WARNING: Recovery watchdog will start on the next KPP Mods startup."
+        ;;
+    esac
     say "Installed and started the independent KPP recovery watchdog."
   else
     say "KPP Mods active overlay is unavailable; recovery watchdog is saved for its next normal startup."
