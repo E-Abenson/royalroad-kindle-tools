@@ -1,15 +1,27 @@
 #!/bin/sh
-# Independent monitor for repeated KPPMainApp start/crash cycles.
+# Independent monitor for KPPMainApp and WebReader; never run inside KPPMainApp.
 set -u
+
 ROOT=/mnt/us/.royalroadtools/kppmods-recovery
 LOG="$ROOT/watchdog.log"
 RECOVERY=/mnt/us/documents/KPP-Recovery.sh
 HELPER=/mnt/us/.royalroadtools/dropbox-uploader/dropbox-auto-upload.sh
-STATE="$ROOT/watchdog-state"
+COMMON="$ROOT/common.sh"
+SDK_ROOT=/mnt/us/.eink-sdk
+DISABLED_FILE="$SDK_ROOT/var/lib/kppmods/disabled.json"
+EXTENSIONS="$SDK_ROOT/usr/lib/kppmods/extensions"
+LAST_GOOD="$ROOT/last-good-disabled.json"
+LAST_GOOD_ENABLED="$ROOT/last-good-enabled-extensions.txt"
+PREVIOUS_GOOD="$ROOT/previous-good-disabled.json"
+PREVIOUS_GOOD_ENABLED="$ROOT/previous-good-enabled-extensions.txt"
+PENDING_DISABLED="$ROOT/pending-disabled.json"
+PENDING_ENABLED="$ROOT/pending-enabled-extensions.txt"
+
 mkdir -p "$ROOT"
 chmod 700 "$ROOT" 2>/dev/null || true
 touch "$LOG"
 chmod 600 "$LOG" 2>/dev/null || true
+[ -s "$COMMON" ] && . "$COMMON"
 
 say() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo now)" "$*" >> "$LOG"
@@ -23,35 +35,136 @@ show() {
   fi
 }
 job_status() {
-  /sbin/initctl status kppmainapp 2>&1 || /sbin/initctl status KPPMainApp 2>&1 || true
+  /sbin/initctl status "$1" 2>&1 || true
 }
-job_pid() {
-  STATUS="$(job_status)"
-  printf '%s\n' "$STATUS" | sed -n 's/.*process \([0-9][0-9]*\).*/\1/p' | head -n 1
+job_pid_from_status() {
+  printf '%s\n' "$1" | sed -n 's/.*process \([0-9][0-9]*\).*/\1/p' | head -n 1
 }
+kpp_status() {
+  STATUS="$(job_status kppmainapp)"
+  case "$STATUS" in *"Unknown job"*|*"unknown job"*) STATUS="$(job_status KPPMainApp)" ;; esac
+  printf '%s\n' "$STATUS"
+}
+checksum_file() {
+  [ -s "$1" ] || { printf 'missing'; return 0; }
+  cksum "$1" 2>/dev/null | awk '{print $1 ":" $2}'
+}
+checksum_text() {
+  printf '%s\n' "$1" | cksum 2>/dev/null | awk '{print $1 ":" $2}'
+}
+state_fingerprint() {
+  printf '%s/%s' "$(checksum_file "$1")" "$(checksum_text "$2")"
+}
+write_text_atomic() {
+  target="$1"; value="$2"; temporary="$target.new.$$"
+  printf '%s\n' "$value" > "$temporary" || return 1
+  chmod 600 "$temporary" 2>/dev/null || true
+  mv -f "$temporary" "$target"
+}
+copy_file_atomic() {
+  source="$1"; target="$2"; temporary="$target.new.$$"
+  cp "$source" "$temporary" || { rm -f "$temporary"; return 1; }
+  chmod 600 "$temporary" 2>/dev/null || true
+  mv -f "$temporary" "$target"
+}
+read_file_text() {
+  [ -s "$1" ] && cat "$1" || true
+}
+current_enabled_ids() {
+  if [ -s "$COMMON" ] && [ -d "$EXTENSIONS" ]; then
+    build_enabled_extension_ids "$EXTENSIONS" "$DISABLED_FILE"
+  fi
+}
+CURRENT_ENABLED=
+NEW_ENABLED_IDS=
+CONFIG_PENDING=0
+
+refresh_configuration_state() {
+  CURRENT_ENABLED="$(current_enabled_ids)"
+  CURRENT_FINGERPRINT="$(state_fingerprint "$DISABLED_FILE" "$CURRENT_ENABLED")"
+  if [ -s "$LAST_GOOD" ]; then
+    LAST_GOOD_ENABLED_TEXT="$(read_file_text "$LAST_GOOD_ENABLED")"
+    LAST_GOOD_FINGERPRINT="$(state_fingerprint "$LAST_GOOD" "$LAST_GOOD_ENABLED_TEXT")"
+    if [ "$CURRENT_FINGERPRINT" = "$LAST_GOOD_FINGERPRINT" ]; then
+      if [ "$CONFIG_PENDING" -eq 1 ]; then
+        say "The current extension configuration matches the saved last-known-good state again."
+      fi
+      CONFIG_PENDING=0
+      NEW_ENABLED_IDS=
+      rm -f "$PENDING_DISABLED" "$PENDING_ENABLED"
+      return 0
+    fi
+    CONFIG_PENDING=1
+    NEW_ENABLED_IDS="$(build_newly_enabled_ids "$LAST_GOOD_ENABLED_TEXT" "$CURRENT_ENABLED")"
+    if [ ! -s "$PENDING_DISABLED" ] || [ "$(checksum_file "$PENDING_DISABLED")" != "$(checksum_file "$DISABLED_FILE")" ]; then
+      copy_file_atomic "$DISABLED_FILE" "$PENDING_DISABLED" 2>/dev/null || true
+      write_text_atomic "$PENDING_ENABLED" "$NEW_ENABLED_IDS" 2>/dev/null || true
+      say "Provisional KPP activation detected; newly enabled extensions: \${NEW_ENABLED_IDS:-none identified}."
+      say "The previous working disabled-extension set remains saved for rollback."
+    fi
+  else
+    CONFIG_PENDING=1
+    NEW_ENABLED_IDS=
+    if [ ! -s "$PENDING_DISABLED" ]; then
+      copy_file_atomic "$DISABLED_FILE" "$PENDING_DISABLED" 2>/dev/null || true
+      write_text_atomic "$PENDING_ENABLED" "" 2>/dev/null || true
+      say "No last-known-good baseline exists yet; the first stable KPP start will establish it."
+    fi
+  fi
+}
+
+save_last_good() {
+  [ -s "$DISABLED_FILE" ] || {
+    say "Cannot save last-known-good state: KPP Mods disabled state is missing."
+    return 1
+  }
+  if [ -s "$LAST_GOOD" ]; then
+    copy_file_atomic "$LAST_GOOD" "$PREVIOUS_GOOD" || return 1
+    [ ! -e "$LAST_GOOD_ENABLED" ] || copy_file_atomic "$LAST_GOOD_ENABLED" "$PREVIOUS_GOOD_ENABLED" || return 1
+  fi
+  copy_file_atomic "$DISABLED_FILE" "$LAST_GOOD" || return 1
+  write_text_atomic "$LAST_GOOD_ENABLED" "$CURRENT_ENABLED" || return 1
+  rm -f "$PENDING_DISABLED" "$PENDING_ENABLED"
+  CONFIG_PENDING=0
+  NEW_ENABLED_IDS=
+  say "Last-known-good state committed after 60 seconds of KPPMainApp LIPC health and stable WebReader status when active."
+  return 0
+}
+
 upload_report() {
-  [ -x "$HELPER" ] || return 0
-  command -v setsid >/dev/null 2>&1 || return 0
+  [ -x "$HELPER" ] || { say "Dropbox helper unavailable; watchdog report remains local."; return 0; }
+  command -v setsid >/dev/null 2>&1 || { say "setsid unavailable; watchdog report remains local."; return 0; }
   STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
   SNAPSHOT="$ROOT/KPP-Recovery-Watchdog-$STAMP.txt"
   {
     printf 'KPP recovery watchdog incident\n'
     printf 'reason=%s\n' "$RECOVERY_REASON"
     printf 'time=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null || echo unknown)"
-    printf 'kppmainapp=%s\n' "$(job_status)"
-    printf 'appmgrd=%s\n' "$(/sbin/initctl status appmgrd 2>&1 || true)"
-    printf 'kppmods=%s\n' "$(/sbin/initctl status kppmods 2>&1 || true)"
-    if [ -x /mnt/us/.eink-sdk/usr/bin/kppmod ]; then
-      printf 'health='
-      /mnt/us/.eink-sdk/usr/bin/kppmod --request health </dev/null 2>&1 || true
-      printf '\nextensions='
-      /mnt/us/.eink-sdk/usr/bin/kppmod list 2>&1 || true
+    printf 'recovery_action=%s\n' "$RECOVERY_ACTION"
+    printf 'newly_enabled_extensions=%s\n' "\${NEW_ENABLED_IDS:-none identified}"
+    printf 'kppmainapp=%s\n' "$KPP_STATUS"
+    printf 'kppmainapp_lipc=%s\n' "$APP_PROBE"
+    printf 'webreader=%s\n' "$WEBREADER_STATUS"
+    printf 'appmgrd=%s\n' "$(job_status appmgrd)"
+    printf 'kppmods=%s\n' "$(job_status kppmods)"
+    printf '\nlast_good_disabled_state:\n'
+    cat "$LAST_GOOD" 2>/dev/null || true
+    printf '\npending_disabled_state:\n'
+    cat "$PENDING_DISABLED" 2>/dev/null || true
+    printf '\nlast_good_enabled_extensions:\n'
+    cat "$LAST_GOOD_ENABLED" 2>/dev/null || true
+    printf '\ncurrent_enabled_extensions:\n%s\n' "$CURRENT_ENABLED"
+    if [ -x "$SDK_ROOT/usr/bin/kppmod" ]; then
+      printf '\nkppmod_health='
+      "$SDK_ROOT/usr/bin/kppmod" --request health </dev/null 2>&1 || true
+      printf '\nkppmod_extensions='
+      "$SDK_ROOT/usr/bin/kppmod" list 2>&1 || true
     fi
-    printf '\n'
-    tail -n 100 "$LOG" 2>/dev/null || true
+    printf '\nwatchdog_log_tail:\n'
+    tail -n 120 "$LOG" 2>/dev/null || true
   } > "$SNAPSHOT"
   chmod 600 "$SNAPSHOT" 2>/dev/null || true
-  say "Saved local watchdog report $SNAPSHOT."
+  say "Saved detailed local watchdog report $SNAPSHOT."
   setsid /bin/sh -c '
     sleep 2
     "$1" "$2" "$3" "$4" "$5" >/dev/null 2>&1
@@ -59,106 +172,159 @@ upload_report() {
     "$ROOT/watchdog-upload-$STAMP.log" "$ROOT/watchdog-upload-$STAMP.status" \
     </dev/null >/dev/null 2>&1 &
 }
+
 trigger_recovery() {
-  RECOVERY_REASON="${1:-Repeated KPPMainApp startup failure}"
+  RECOVERY_REASON="\${1:-KPP startup failure}"
   [ ! -e "$ROOT/incident-active" ] || return 0
+  if [ "$CONFIG_PENDING" -eq 1 ] && [ -s "$LAST_GOOD" ]; then
+    RECOVERY_ACTION=--restore-last-good
+  else
+    RECOVERY_ACTION=--safe-mode
+  fi
   : > "$ROOT/incident-active"
-  : > "$ROOT/safe-mode-active"
-  chmod 600 "$ROOT/incident-active" "$ROOT/safe-mode-active" 2>/dev/null || true
-  cp "$ROOT/last-good-disabled.json" "$ROOT/pre-recovery-last-good-disabled.json" 2>/dev/null || true
-  say "KPP recovery cause: $RECOVERY_REASON; requesting automatic safe mode."
-  show "KPP UI FAILED" "$RECOVERY_REASON" "Safe mode starting"
+  chmod 600 "$ROOT/incident-active" 2>/dev/null || true
+  say "KPP recovery cause: $RECOVERY_REASON; selected $RECOVERY_ACTION."
+  say "Extension(s) associated with the provisional activation: \${NEW_ENABLED_IDS:-not identified}."
+  show "KPP UI FAILED" "$RECOVERY_REASON" "Automatic recovery"
   upload_report
   if [ -x "$RECOVERY" ] && command -v setsid >/dev/null 2>&1; then
-    setsid /bin/sh "$RECOVERY" --safe-mode \
+    setsid /bin/sh "$RECOVERY" "$RECOVERY_ACTION" \
       </dev/null >>"$ROOT/recovery-worker.log" 2>&1 &
-    say "Started detached KPP safe-mode recovery worker."
+    say "Started detached KPP recovery worker using $RECOVERY_ACTION."
   else
-    say "CRITICAL: KPP Recovery launcher or setsid is unavailable; automatic safe mode could not start."
+    say "CRITICAL: KPP Recovery launcher or setsid is unavailable; automatic recovery could not start."
     show "KPP UI FAILED" "Recovery tool missing" "Use USB/SSH"
   fi
 }
 
-say "Watchdog started; it monitors Upstart state/PID only."
-LAST_PID=
-WINDOW_START=0
-CHANGE_COUNT=0
-NO_PID_START=0
-STABLE_START=0
-UI_FAILURE_START=0
+say "Watchdog started as an Upstart service independent of KPPMainApp and KPP Mods activation."
+KPP_NO_PID_SINCE="$(date '+%s' 2>/dev/null || echo 0)"
+KPP_LIPC_FAILURE_SINCE=0
+LAST_KPP_PID=
+KPP_CHANGE_WINDOW=0
+KPP_CHANGE_COUNT=0
+WEBREADER_NO_PID_SINCE=0
+LAST_WEBREADER_PID=
+WEBREADER_CHANGE_WINDOW=0
+WEBREADER_CHANGE_COUNT=0
+HEALTHY_SINCE=0
 INCIDENT_SEEN=0
+STARTUP_GRACE=45
+refresh_configuration_state
 
 while :; do
   NOW="$(date '+%s' 2>/dev/null || echo 0)"
-  PID="$(job_pid)"
-  STATUS="$(job_status)"
+  KPP_STATUS="$(kpp_status)"
+  KPP_PID="$(job_pid_from_status "$KPP_STATUS")"
+  WEBREADER_STATUS="$(job_status webreader)"
+  WEBREADER_PID="$(job_pid_from_status "$WEBREADER_STATUS")"
+  APP_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
+  APP_TAB="$(printf '\t')"
 
-  if [ -n "$PID" ]; then
-    NO_PID_START=0
-    if [ -z "$LAST_PID" ]; then
-      LAST_PID="$PID"
-      STABLE_START="$NOW"
-      UI_FAILURE_START=0
-      say "Observed initial KPPMainApp PID $PID."
-    elif [ "$PID" != "$LAST_PID" ]; then
-      if [ "$((NOW - WINDOW_START))" -gt 120 ] || [ "$WINDOW_START" -eq 0 ]; then
-        WINDOW_START="$NOW"
-        CHANGE_COUNT=0
+  KPP_UP=0
+  case "$KPP_STATUS" in *start/running*) [ -n "$KPP_PID" ] && KPP_UP=1 ;; esac
+  KPP_LIPC=0
+  case "$APP_PROBE" in *"$APP_TAB"go*) KPP_LIPC=1 ;; esac
+  refresh_configuration_state
+
+  if [ -n "$KPP_PID" ]; then
+    KPP_NO_PID_SINCE=0
+    if [ -n "$LAST_KPP_PID" ] && [ "$KPP_PID" != "$LAST_KPP_PID" ]; then
+      if [ "$((NOW - KPP_CHANGE_WINDOW))" -gt 120 ] || [ "$KPP_CHANGE_WINDOW" -eq 0 ]; then
+        KPP_CHANGE_WINDOW="$NOW"
+        KPP_CHANGE_COUNT=0
       fi
-      CHANGE_COUNT=$((CHANGE_COUNT + 1))
-      say "KPPMainApp PID changed from $LAST_PID to $PID; rapid changes=$CHANGE_COUNT."
-      LAST_PID="$PID"
-      STABLE_START="$NOW"
-      UI_FAILURE_START=0
-      if [ "$CHANGE_COUNT" -ge 3 ]; then
-        trigger_recovery "KPP restart loop"
+      KPP_CHANGE_COUNT=$((KPP_CHANGE_COUNT + 1))
+      say "KPPMainApp PID changed from $LAST_KPP_PID to $KPP_PID; rapid changes=$KPP_CHANGE_COUNT."
+      HEALTHY_SINCE=0
+      if [ "$KPP_CHANGE_COUNT" -ge 3 ]; then
+        trigger_recovery "KPPMainApp restart loop"
         INCIDENT_SEEN=1
-      fi
-    else
-      APP_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
-      APP_TAB="$(printf '\t')"
-      case "$APP_PROBE" in
-        *"$APP_TAB"go*) UI_FAILURE_START=0 ;;
-        *)
-          [ "$UI_FAILURE_START" -ne 0 ] || UI_FAILURE_START="$NOW"
-          if [ "$((NOW - UI_FAILURE_START))" -ge 90 ]; then
-            say "KPPMainApp has remained running without LIPC readiness for at least 90 seconds."
-            trigger_recovery "KPP LIPC not ready"
-            INCIDENT_SEEN=1
-          fi
-          ;;
-      esac
-      if [ "$((NOW - STABLE_START))" -ge 120 ]; then
-        # Do not overwrite the known-good settings with the all-disabled safe
-        # configuration after an automatic recovery.
-        if [ ! -e "$ROOT/safe-mode-active" ] &&
-           [ -s /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json ] &&
-           [ ! -L /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json ]; then
-          cp /mnt/us/.eink-sdk/var/lib/kppmods/disabled.json "$ROOT/last-good-disabled.json.new" 2>/dev/null &&
-            chmod 600 "$ROOT/last-good-disabled.json.new" 2>/dev/null &&
-            mv -f "$ROOT/last-good-disabled.json.new" "$ROOT/last-good-disabled.json" 2>/dev/null || true
-        fi
-        if [ "$INCIDENT_SEEN" -eq 1 ]; then
-          say "KPPMainApp remained stable after safe-mode recovery."
-          show "KPP RECOVERED" "Safe mode active" "No reinstall needed"
-          INCIDENT_SEEN=0
-          CHANGE_COUNT=0
-          WINDOW_START=0
-          rm -f "$ROOT/incident-active"
-        fi
       fi
     fi
+    LAST_KPP_PID="$KPP_PID"
   else
-    if [ -n "$LAST_PID" ]; then
-      [ "$NO_PID_START" -ne 0 ] || NO_PID_START="$NOW"
-      if [ "$((NOW - NO_PID_START))" -ge 25 ]; then
-        say "KPPMainApp has no running Upstart process for at least 25 seconds: $STATUS"
-        trigger_recovery "KPPMainApp not running"
-        INCIDENT_SEEN=1
-      fi
+    [ "$KPP_NO_PID_SINCE" -ne 0 ] || KPP_NO_PID_SINCE="$NOW"
+    if [ "$((NOW - KPP_NO_PID_SINCE))" -ge "$STARTUP_GRACE" ]; then
+      say "KPPMainApp has no running process for at least $STARTUP_GRACE seconds: $KPP_STATUS"
+      trigger_recovery "KPPMainApp failed to start or stopped"
+      INCIDENT_SEEN=1
     fi
   fi
 
-  # Recovery launcher owns the screen after trigger_recovery().
+  if [ "$KPP_UP" -eq 1 ] && [ "$KPP_LIPC" -eq 1 ]; then
+    KPP_LIPC_FAILURE_SINCE=0
+  elif [ "$KPP_UP" -eq 1 ]; then
+    [ "$KPP_LIPC_FAILURE_SINCE" -ne 0 ] || KPP_LIPC_FAILURE_SINCE="$NOW"
+    if [ "$((NOW - KPP_LIPC_FAILURE_SINCE))" -ge 90 ]; then
+      say "KPPMainApp has remained running without LIPC readiness for at least 90 seconds."
+      trigger_recovery "KPPMainApp LIPC did not become ready"
+      INCIDENT_SEEN=1
+    fi
+  else
+    KPP_LIPC_FAILURE_SINCE=0
+  fi
+
+  WEBREADER_OK=1
+  WEBREADER_RUNNING=0
+  case "$WEBREADER_STATUS" in
+    *start/running*)
+      WEBREADER_OK=0
+      if [ -n "$WEBREADER_PID" ]; then
+        WEBREADER_RUNNING=1
+        WEBREADER_NO_PID_SINCE=0
+        WEBREADER_OK=1
+        if [ -n "$LAST_WEBREADER_PID" ] && [ "$WEBREADER_PID" != "$LAST_WEBREADER_PID" ]; then
+          if [ "$((NOW - WEBREADER_CHANGE_WINDOW))" -gt 120 ] || [ "$WEBREADER_CHANGE_WINDOW" -eq 0 ]; then
+            WEBREADER_CHANGE_WINDOW="$NOW"
+            WEBREADER_CHANGE_COUNT=0
+          fi
+          WEBREADER_CHANGE_COUNT=$((WEBREADER_CHANGE_COUNT + 1))
+          say "WebReader PID changed from $LAST_WEBREADER_PID to $WEBREADER_PID; rapid changes=$WEBREADER_CHANGE_COUNT."
+          HEALTHY_SINCE=0
+          if [ "$WEBREADER_CHANGE_COUNT" -ge 3 ]; then
+            trigger_recovery "WebReader restart loop"
+            INCIDENT_SEEN=1
+          fi
+        fi
+        LAST_WEBREADER_PID="$WEBREADER_PID"
+      else
+        [ "$WEBREADER_NO_PID_SINCE" -ne 0 ] || WEBREADER_NO_PID_SINCE="$NOW"
+        if [ "$((NOW - WEBREADER_NO_PID_SINCE))" -ge 25 ]; then
+          trigger_recovery "WebReader Upstart job has no process"
+          INCIDENT_SEEN=1
+        fi
+      fi
+      ;;
+    *stop/waiting*)
+      WEBREADER_OK=1
+      WEBREADER_NO_PID_SINCE=0
+      LAST_WEBREADER_PID=
+      ;;
+    *)
+      WEBREADER_OK=0
+      ;;
+  esac
+
+  if [ "$KPP_UP" -eq 1 ] && [ "$KPP_LIPC" -eq 1 ] && [ "$WEBREADER_OK" -eq 1 ]; then
+    [ "$HEALTHY_SINCE" -ne 0 ] || HEALTHY_SINCE="$NOW"
+    if [ "$((NOW - HEALTHY_SINCE))" -ge 60 ] &&
+       { [ "$CONFIG_PENDING" -eq 1 ] || [ ! -s "$LAST_GOOD" ]; }; then
+      save_last_good || say "ERROR: Could not persist the last-known-good extension configuration."
+    fi
+    if [ "$INCIDENT_SEEN" -eq 1 ] && [ "$((NOW - HEALTHY_SINCE))" -ge 60 ]; then
+      say "KPPMainApp and active WebReader remained healthy after automatic recovery."
+      show "KPP RECOVERED" "Recovery completed" "No reinstall needed"
+      INCIDENT_SEEN=0
+      KPP_CHANGE_COUNT=0
+      WEBREADER_CHANGE_COUNT=0
+      KPP_CHANGE_WINDOW=0
+      WEBREADER_CHANGE_WINDOW=0
+      rm -f "$ROOT/incident-active"
+    fi
+  else
+    HEALTHY_SINCE=0
+  fi
+
   sleep 3
 done

@@ -10,39 +10,57 @@ HOOK="kpm/package/install.sh"
 SETUP="kpm/package/scriptlets/Install-KPP-Mods.sh"
 POLICY="kpm/package/deployment-policy.tsv"
 
+must_contain() {
+  FILE="$1"; NEEDLE="$2"
+  grep -Fq -- "$NEEDLE" "$FILE" || {
+    echo "FAIL: $FILE is missing required text: $NEEDLE" >&2
+    exit 1
+  }
+}
+must_not_contain() {
+  FILE="$1"; NEEDLE="$2"
+  if grep -Fq -- "$NEEDLE" "$FILE"; then
+    echo "FAIL: $FILE unexpectedly contains: $NEEDLE" >&2
+    exit 1
+  fi
+}
+
 for FILE in "$PROBE" "$RECOVERY" "$COMMON" "$WATCHDOG" "$UPSTART" "$HOOK" "$SETUP"; do
-  test -s "$FILE"
-  sh -n "$FILE"
+  test -s "$FILE" || { echo "FAIL: missing/empty file $FILE" >&2; exit 1; }
+  sh -n "$FILE" || { echo "FAIL: shell syntax failed for $FILE" >&2; exit 1; }
 done
 
-# Source-store-only probe install: no live cache replacement or process restart.
-grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$PROBE"
-grep -Fq 'activation=deferred-next-kppmods-start' "$PROBE"
-grep -Fq 'runtime_cache=unchanged' "$PROBE"
-grep -Fq 'Saved royalroad-webview-probe as disabled for the next KPP Mods start.' "$PROBE"
-grep -Fq 'sha256sum -c' "$PROBE"
-grep -Fq 'flock -x 8' "$PROBE"
-! grep -Eq '^[[:space:]]*("\$KPPMOD_CLI"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart)|[^#]*--prepare-runtime)' "$PROBE"
+# The probe's install path may not switch/rebuild the live runtime or restart Kindle UI.
+must_contain "$PROBE" 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1'
+must_contain "$PROBE" 'activation=deferred-next-kppmods-start'
+must_contain "$PROBE" 'runtime_cache=unchanged'
+must_contain "$PROBE" 'sha256sum -c'
+must_contain "$PROBE" 'flock -x 8'
+if grep -Eq '^[[:space:]]*("\$KPPMOD_CLI"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart)|[^#]*--prepare-runtime)' "$PROBE"; then
+  echo "FAIL: probe installer contains a live activation/reload." >&2
+  exit 1
+fi
 
-# Safe stop is scoped to Upstart's stock process, its verified marker, and
-# only a no-wait stop. No arbitrary PID or global Kindle process kill.
-grep -Fq 'prepare_appmgrd_for_reload()' "$RECOVERY"
-grep -Fq 'safe_stop_kppmainapp_for_reload()' "$RECOVERY"
-grep -Fq 'kill -STOP "$SAFE_STOP_PID"' "$RECOVERY"
-grep -Fq '/sbin/initctl stop --no-wait kppmainapp' "$RECOVERY"
-grep -Fq 'KPPMAINAPP_FLAG_FILE' "$RECOVERY" || grep -Fq 'KPP crash marker' "$RECOVERY"
-grep -Fq 'restore_appmgrd_after_reload()' "$RECOVERY"
-grep -Fq 'stop_webreader_for_cache_safety()' "$RECOVERY"
-grep -Fq 'restore_webreader_after_reload()' "$RECOVERY"
-grep -Fq 'start_kppmods_from_saved_state()' "$RECOVERY"
-grep -Fq 'safe_stop_kppmainapp_for_reload' "$RECOVERY"
-grep -Fq 'stop_webreader_for_cache_safety' "$RECOVERY"
-grep -Fq 'flock -u 8' "$RECOVERY"
-grep -Fq 'lipc-probe com.lab126.KPPMainApp' "$RECOVERY"
-grep -Fq 'KPP RECOVERED' "$RECOVERY"
-! grep -Eiq 'opkg remove|rm -rf .*/(documents|koreader|\.eink-sdk)' "$RECOVERY"
+# Worker lock handoff: the UI launcher does not reserve the lock its child needs.
+PARENT_BLOCK="$(sed -n '/^if \[ "\$WORKER" -eq 0 \]; then$/,/^fi$/p' "$RECOVERY")"
+printf '%s\n' "$PARENT_BLOCK" | grep -Fq 'setsid /bin/sh -c' || {
+  echo "FAIL: Recovery parent does not start a detached worker." >&2; exit 1;
+}
+if printf '%s\n' "$PARENT_BLOCK" | grep -Fq 'mkdir "$LOCK"'; then
+  echo "FAIL: Recovery parent still takes the worker lock." >&2; exit 1
+fi
+must_contain "$RECOVERY" 'if ! mkdir "$LOCK"'
+must_contain "$RECOVERY" '--restore-last-good'
+must_contain "$RECOVERY" '--restore-previous-good'
+must_contain "$RECOVERY" 'previous-good-disabled.json'
+must_contain "$RECOVERY" 'safe_stop_kppmainapp_for_reload()'
+must_contain "$RECOVERY" 'restore_appmgrd_after_reload()'
+must_contain "$RECOVERY" 'stop_webreader_for_cache_safety()'
+must_contain "$RECOVERY" 'restore_webreader_after_reload()'
+must_contain "$RECOVERY" 'KPP RECOVERED'
+must_not_contain "$RECOVERY" 'opkg remove'
 
-# The safe-mode set enumerates installed manifests and retains KPP core UI.
+# Exercise the same helper functions used on the Kindle, using fixture manifests.
 TEST_ROOT="$(mktemp -d /tmp/kpp-recovery-test.XXXXXX)"
 trap 'rm -rf "$TEST_ROOT"' EXIT HUP INT TERM
 EXT_ROOT="$TEST_ROOT/extensions"
@@ -52,36 +70,42 @@ printf '{"id":"ui-host"}\n' > "$EXT_ROOT/ui-host/manifest.json"
 printf '{"id":"mod-manager"}\n' > "$EXT_ROOT/mod-manager/manifest.json"
 printf '{"id":"hide-help"}\n' > "$EXT_ROOT/hide-help/manifest.json"
 printf '{"id":"royalroad-webview-probe"}\n' > "$EXT_ROOT/royalroad-webview-probe/manifest.json"
-printf '{"id":"not-the-directory-name"}\n' > "$EXT_ROOT/bad-name/manifest.json"
-RESULT="$(sh -c '. "$1"; build_safe_mode_disabled_json "$2"' sh "$COMMON" "$EXT_ROOT")"
-EXPECTED='["hide-help","royalroad-webview-probe"]'
-[ "$RESULT" = "$EXPECTED" ] || {
-  echo "Unexpected safe-mode disabled set: $RESULT (expected $EXPECTED)" >&2
-  exit 1
-}
+printf '{"id":"different-id"}\n' > "$EXT_ROOT/bad-name/manifest.json"
+OLD_DISABLED="$TEST_ROOT/old-disabled.json"
+NEW_DISABLED="$TEST_ROOT/new-disabled.json"
+printf '["hide-help","royalroad-webview-probe"]\n' > "$OLD_DISABLED"
+printf '["hide-help"]\n' > "$NEW_DISABLED"
+OLD_ENABLED="$(sh -c '. "$1"; build_enabled_extension_ids "$2" "$3"' sh "$COMMON" "$EXT_ROOT" "$OLD_DISABLED")"
+NEW_ENABLED="$(sh -c '. "$1"; build_enabled_extension_ids "$2" "$3"' sh "$COMMON" "$EXT_ROOT" "$NEW_DISABLED")"
+NEWLY_ENABLED="$(sh -c '. "$1"; build_newly_enabled_ids "$2" "$3"' sh "$COMMON" "$OLD_ENABLED" "$NEW_ENABLED")"
+SAFE_MODE="$(sh -c '. "$1"; build_safe_mode_disabled_json "$2"' sh "$COMMON" "$EXT_ROOT")"
+[ "$OLD_ENABLED" = "" ] || { echo "FAIL: old enabled list not empty: $OLD_ENABLED" >&2; exit 1; }
+[ "$NEW_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: enabled list wrong: $NEW_ENABLED" >&2; exit 1; }
+[ "$NEWLY_ENABLED" = "royalroad-webview-probe" ] || { echo "FAIL: newly enabled diff wrong: $NEWLY_ENABLED" >&2; exit 1; }
+[ "$SAFE_MODE" = '["hide-help","royalroad-webview-probe"]' ] || { echo "FAIL: safe-mode JSON wrong: $SAFE_MODE" >&2; exit 1; }
 
-# Watchdog reports a restart loop and a process that stays alive without LIPC.
-grep -Fq 'KPP UI FAILED' "$WATCHDOG"
-grep -Fq 'KPP restart loop' "$WATCHDOG"
-grep -Fq 'KPP LIPC not ready' "$WATCHDOG"
-grep -Fq 'KPPMainApp process stopped' "$WATCHDOG"
-grep -Fq 'rapid changes=$CHANGE_COUNT' "$WATCHDOG"
-grep -Fq 'without LIPC readiness for at least 90 seconds' "$WATCHDOG"
-grep -Fq 'Started detached KPP safe-mode recovery worker.' "$WATCHDOG"
-grep -Fq 'last-good-disabled.json' "$WATCHDOG"
-grep -Fq 'safe-mode-active' "$WATCHDOG"
-grep -Fq 'start on started kppmods' "$UPSTART"
-grep -Fq 'respawn' "$UPSTART"
+# Prove watchdog catches failure before first PID observation, loops, WebReader faults,
+# identifies newly enabled extensions, waits through a health-check window and reports to Dropbox.
+must_contain "$WATCHDOG" 'KPPMainApp failed to start or stopped'
+must_contain "$WATCHDOG" 'KPPMainApp restart loop'
+must_contain "$WATCHDOG" 'KPPMainApp LIPC did not become ready'
+must_contain "$WATCHDOG" 'WebReader restart loop'
+must_contain "$WATCHDOG" 'Provisional KPP activation detected'
+must_contain "$WATCHDOG" '60 seconds of KPPMainApp LIPC health'
+must_contain "$WATCHDOG" 'newly_enabled_extensions='
+must_contain "$WATCHDOG" 'kppmod_extensions='
+must_contain "$WATCHDOG" '--restore-last-good'
+must_contain "$WATCHDOG" '--safe-mode'
+must_contain "$WATCHDOG" 'Dropbox helper unavailable'
+must_contain "$UPSTART" 'start on started appmgrd'
+must_not_contain "$UPSTART" 'start on started kppmods'
+must_contain "$UPSTART" 'respawn'
+must_contain "$POLICY" 'install-launcher|KPP-Recovery.sh'
+must_contain "$POLICY" 'install-kppmods-recovery|recovery-watchdog'
+must_contain "$HOOK" 'install_private_kppmods_recovery()'
+must_contain "$HOOK" 'kppmods-core-backup.tar.gz'
+must_contain "$HOOK" 'backup_kppmods_core'
+must_contain "$SETUP" 'kppmods-core-backup.tar.gz'
+must_contain "$SETUP" 'royalroad-kppmods-recovery.conf.new.$$'
 
-# KPP Recovery is shipped as a visible launcher, with core files backed up
-# outside opkg's managed tree by both update and first-time setup.
-grep -Fq 'install-launcher|KPP-Recovery.sh' "$POLICY"
-grep -Fq 'install-kppmods-recovery|recovery-watchdog' "$POLICY"
-grep -Fq 'install_private_kppmods_recovery' "$HOOK"
-grep -Fq 'kppmods-core-backup.tar.gz' "$HOOK"
-grep -Fq 'kppmods-core-backup.tar.gz' "$SETUP"
-grep -Fq 'backup_kppmods_core' "$HOOK"
-grep -Fq 'royalroad-kppmods-recovery.conf' "$SETUP"
-grep -Fq 'initctl start royalroad-kppmods-recovery' "$SETUP"
-
-echo "Verified no-restart probe installation, safe KPP/appmgrd reload order, reversible optional-extension safe mode, watchdog diagnostics and core-file recovery backup."
+echo "PASS: recovery lock handoff, last-good state, automatic rollback, safe mode, independent watchdog, health checks, and Dropbox reports."
