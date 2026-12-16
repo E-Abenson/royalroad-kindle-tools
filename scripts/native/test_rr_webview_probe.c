@@ -92,11 +92,78 @@ static void test_utf8_sequence_is_not_split(void) {
     assert(memcmp(output, input, sizeof(input)) == 0);
 }
 
+static char captured_uri_log[RR_URI_LOG_MAX + 512u];
+
+static void capture_uri_log(const struct kppmod_context_v2 *context,
+                            int level, const char *message) {
+    (void)context;
+    (void)level;
+    if (!message) {
+        captured_uri_log[0] = '\0';
+        return;
+    }
+    snprintf(captured_uri_log, sizeof(captured_uri_log), "%s", message);
+}
+
+static void test_full_uri_is_logged_with_path_query_and_fragment(void) {
+    static const char url[] =
+        "https://www.royalroad.com/fiction/12345/example/chapter/67890/"
+        "chapter-title?token=diagnostic-value&filter=all#chapter";
+    struct kppmod_api_v2 api = {
+        2u, sizeof(api), capture_uri_log,
+        (int (*)(const struct kppmod_context_v2 *, const char *, const void *))0
+    };
+    struct kppmod_context_v2 context = {
+        2u, sizeof(context), "test", (const char *)0, "webreader",
+        (const char *)0, (void *)0
+    };
+
+    rr_api = &api;
+    rr_context = &context;
+    rr_uri_snapshot_count = 1u;
+    rr_uri_snapshot_overflow = 0u;
+    rr_uri_snapshots[0].uri = url;
+    rr_uri_snapshots[0].index = 2u;
+    rr_uri_snapshots[0].visible = 1u;
+    rr_uri_snapshots[0].mapped = 1u;
+    rr_uri_snapshots[0].royalroad_host = 1u;
+    rr_uri_snapshots[0].width = 600;
+    rr_uri_snapshots[0].height = 800;
+    captured_uri_log[0] = '\0';
+
+    rr_log_webview_uris();
+
+    assert(strstr(captured_uri_log, url) != (char *)0);
+    assert(strstr(captured_uri_log, "uri_truncated=no") != (char *)0);
+    assert(strstr(captured_uri_log, "royalroad_host=1") != (char *)0);
+    assert(strstr(captured_uri_log, "process=webreader") != (char *)0);
+}
+
+static void test_uri_log_is_bounded_and_sanitizes_controls(void) {
+    char output[32];
+    char long_uri[64];
+    unsigned int used;
+
+    memset(long_uri, 'x', sizeof(long_uri) - 1u);
+    long_uri[sizeof(long_uri) - 1u] = '\0';
+
+    used = rr_copy_bounded_uri(output, sizeof(output), "https://a/line\nb");
+    assert(strcmp(output, "https://a/line_b") == 0);
+    assert(used == strlen(output));
+
+    used = rr_copy_bounded_uri(output, sizeof(output), long_uri);
+    assert(used == sizeof(output) - 1u);
+    assert(strlen(output) == sizeof(output) - 1u);
+    assert(strcmp(output, long_uri) != 0);
+}
+
 int main(void) {
     test_supported_process_targets();
     test_persistent_monitor_decisions();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
+    test_full_uri_is_logged_with_path_query_and_fragment();
+    test_uri_log_is_bounded_and_sanitizes_controls();
     test_whitespace_and_quote_normalization();
     test_sample_byte_cap();
     test_utf8_sequence_is_not_split();
