@@ -55,7 +55,8 @@ cleanup() {
   rm -f "$TEMP"
   if [ "$LOCK_OWNED" -eq 1 ]; then rmdir "$LOCK" 2>/dev/null || true; fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 if [ "$(id -u 2>/dev/null || echo 1)" != 0 ]; then
   echo "ERROR: Run this diagnostic from the KPM launcher with root privileges." >&2
@@ -65,11 +66,15 @@ fi
   echo "ERROR: Refusing to write through a symbolic-link diagnostic directory." >&2
   exit 1
 }
+[ ! -L "$WORK_DIR" ] || {
+  echo "ERROR: Refusing to write through a symbolic-link diagnostic directory." >&2
+  exit 1
+}
 mkdir -p "$WORK_DIR" || {
   echo "ERROR: Could not create the private diagnostic directory." >&2
   exit 1
 }
-chmod 700 "$PROJECT_ROOT" "$PROBE_ROOT" "$WORK_DIR" 2>/dev/null || true
+chmod 700 "$WORK_DIR" 2>/dev/null || true
 mkdir "$LOCK" 2>/dev/null || {
   echo "The Royal Road probe diagnostic is already running."
   exit 1
