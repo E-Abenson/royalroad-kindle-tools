@@ -51,6 +51,23 @@ static void test_followup_upload_is_delayed_and_bounded(void) {
     assert(!rr_should_start_followup_upload("kppmainapp", 120u, 0u, 3u, 0u));
 }
 
+
+static void test_url_upload_is_triggered_once_when_webreader_sees_royalroad(void) {
+    assert(!rr_should_start_url_auto_upload("kppmainapp", 1u, 1u, 0u, 0u, 0u, 0u));
+    assert(!rr_should_start_url_auto_upload("webreader", 0u, 1u, 0u, 0u, 0u, 0u));
+    assert(rr_should_start_url_auto_upload("webreader", 1u, 1u, 0u, 0u, 0u, 0u));
+
+    /* A failed spawn may retry once per minute, but never more than three times. */
+    assert(!rr_should_start_url_auto_upload("webreader", 1u, 23u, 0u, 1u, 1u, 0u));
+    assert(rr_should_start_url_auto_upload("webreader", 1u, 25u, 0u, 1u, 1u, 0u));
+    assert(rr_should_start_url_auto_upload("webreader", 1u, 49u, 0u, 2u, 25u, 0u));
+    assert(!rr_should_start_url_auto_upload("webreader", 1u, 73u, 0u, 3u, 49u, 0u));
+
+    /* Do not send a redundant URL-only report after a successful sample upload. */
+    assert(!rr_should_start_url_auto_upload("webreader", 1u, 100u, 0u, 0u, 0u, 1u));
+    assert(!rr_should_start_url_auto_upload("webreader", 1u, 100u, 1u, 0u, 0u, 0u));
+}
+
 static void test_auto_upload_one_shot_guards(void) {
     unsigned int wait_started = 0u;
     unsigned int success_started = 0u;
@@ -199,6 +216,7 @@ int main(void) {
     test_supported_process_targets();
     test_persistent_monitor_decisions();
     test_followup_upload_is_delayed_and_bounded();
+    test_url_upload_is_triggered_once_when_webreader_sees_royalroad();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
     test_uri_change_detection_logs_only_navigation_changes();
