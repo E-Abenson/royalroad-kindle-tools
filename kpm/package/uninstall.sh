@@ -21,7 +21,7 @@ if [ -f "$SCREENLOCKPIN_MARKER" ] &&
   rm -rf "$SCREENLOCKPIN_DIR"
 fi
 
-for ITEM in Install-KPP-Mods.sh Install-RR-WebView-Probe.sh RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
+for ITEM in Install-KPP-Mods.sh Install-RR-WebView-Probe.sh RR-Probe-Runtime-Diagnostic.sh RR-KPP-Interface-Inspector.sh RR-KPP-Interface-Inspector-Upload.sh RoyalRoadTools-Cleanup.sh \
   Install-Rav-Zvi-Overlay-Fix.sh Install-Rav-Zvi-USB-Overlay-Fix.sh Rav-Zvi-USB-Overlay-Fix-Install.sh \
   RoyalRoadTools-Version-Info.sh KPM-Update-All.sh KPP-WebKit-Process-Check.sh KindleBatchPrepareFix.sh Inspect-USB-Screen.sh \
   KPP-Native-Bridge-Export.sh KPP-JavaScript-Bundle-Export.sh KPP-WebKit-Process-Check.sh \
@@ -43,6 +43,7 @@ for ITEM in Kindle-Version-Report.txt .RoyalRoadTools-installed-version.txt \
 done
 rm -f "/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
 rmdir "/mnt/us/.royalroadtools/bin" 2>/dev/null || true
+rm -f "/mnt/us/.royalroadtools/kppmods/rr-probe-runtime-diagnostic-complete"
 rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh" \
   "$DOCS/.royalroadtools/bytecode-export.sh" \
   "$DOCS/.royalroadtools/inspector-upload.sh" \
