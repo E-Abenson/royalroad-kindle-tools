@@ -40,6 +40,8 @@ extern void *dlsym(void *handle, const char *symbol);
 #define RR_PROBE_INTERVAL_MS 2500u
 #define RR_WAIT_NOTICE_INTERVAL_PASSES 24u
 #define RR_WAIT_REPEAT_INTERVAL_PASSES 24u
+#define RR_FOLLOWUP_UPLOAD_PASSES 48u
+#define RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS 3u
 #define RR_TEXT_SAMPLE_MAX 768u
 #define RR_URI_LOG_MAX 4096u
 #define RR_MAX_URI_SNAPSHOTS 8u
@@ -91,6 +93,8 @@ typedef int (*rr_spawn_command_line_async_fn)(const char *, void **);
 static rr_spawn_command_line_async_fn rr_spawn_command_line_async;
 static unsigned int rr_wait_upload_started;
 static unsigned int rr_success_upload_started;
+static unsigned int rr_followup_upload_started;
+static unsigned int rr_followup_upload_attempts;
 
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
@@ -696,6 +700,38 @@ static int rr_claim_auto_upload(unsigned int *started) {
  * KPPMainApp owns the single initial waiting-state upload, avoiding duplicate
  * reports from the two process instances. Either process may upload a sample.
  */
+static int rr_should_start_followup_upload(const char *process,
+        unsigned int passes, unsigned int already_started,
+        unsigned int attempts, unsigned int success_started) {
+    return rr_is_wait_upload_owner_for_process(process) &&
+           passes >= RR_FOLLOWUP_UPLOAD_PASSES &&
+           !already_started && !success_started &&
+           attempts < RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS;
+}
+
+static void rr_start_followup_auto_diagnostic_upload(void) {
+    if (!rr_should_start_followup_upload(
+            rr_context ? rr_context->process : (const char *)0,
+            rr_probe_passes, rr_followup_upload_started,
+            rr_followup_upload_attempts, rr_success_upload_started)) {
+        return;
+    }
+    ++rr_followup_upload_attempts;
+    if (!rr_spawn_command_line_async) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 follow-up auto-upload unavailable: GLib spawn API missing");
+        return;
+    }
+    if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
+        rr_followup_upload_started = 1u;
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 auto-upload scheduled: two-minute follow-up runtime snapshot");
+    } else {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 follow-up auto-upload failed to start; will retry on the next minute");
+    }
+}
+
 static void rr_start_auto_diagnostic_upload(int sample_found) {
     unsigned int *started = sample_found
         ? &rr_success_upload_started : &rr_wait_upload_started;
@@ -958,6 +994,7 @@ static int rr_probe_tick(void *unused) {
         }
         rr_log_webview_uris();
         rr_start_auto_diagnostic_upload(0);
+        rr_start_followup_auto_diagnostic_upload();
     }
 
     /* Keep watching indefinitely after the first minute; navigation may happen later. */
