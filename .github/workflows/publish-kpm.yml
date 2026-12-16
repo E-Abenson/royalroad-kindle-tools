@@ -405,6 +405,8 @@ jobs:
           grep -Fq 'RR_MAX_URL_UPLOAD_ATTEMPTS 3u' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_start_url_auto_upload' scripts/native/rr_webview_probe.c
           grep -Fq 'first visible Royal Road URL detected' scripts/native/rr_webview_probe.c
+          grep -Fq 'rr_start_url_auto_diagnostic_upload();' scripts/native/rr_webview_probe.c
+          grep -Fq 'URL auto-upload failed to start; will retry' scripts/native/rr_webview_probe.c
           grep -Fq 'test_url_upload_is_triggered_once_when_webreader_sees_royalroad' scripts/native/test_rr_webview_probe.c
           grep -Fq 'rr_should_continue_probe' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_log_wait_notice' scripts/native/rr_webview_probe.c
@@ -827,7 +829,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute and a follow-up after about two minutes, and sends an immediate report after a successful page-text capture. Full URL reports may contain sensitive query parameters. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute, a follow-up after about two minutes, and an immediate report when WebReader first detects a visible Royal Road URL—even while chapter text is loading. A successful page-text capture also triggers a report. Full URL reports may contain sensitive query parameters. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
