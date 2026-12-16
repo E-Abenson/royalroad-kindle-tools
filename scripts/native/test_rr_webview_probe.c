@@ -36,6 +36,17 @@ static void test_persistent_monitor_decisions(void) {
     assert(rr_should_log_wait_notice(264u) == 1);
 }
 
+static void test_followup_upload_is_delayed_and_bounded(void) {
+    assert(!rr_should_start_followup_upload("kppmainapp", 47u, 0u, 0u, 0u));
+    assert(rr_should_start_followup_upload("kppmainapp", 48u, 0u, 0u, 0u));
+    assert(!rr_should_start_followup_upload("webreader", 48u, 0u, 0u, 0u));
+    assert(!rr_should_start_followup_upload("kppmainapp", 48u, 1u, 0u, 0u));
+    assert(!rr_should_start_followup_upload("kppmainapp", 48u, 0u, 0u, 1u));
+    assert(rr_should_start_followup_upload("kppmainapp", 72u, 0u, 1u, 0u));
+    assert(rr_should_start_followup_upload("kppmainapp", 96u, 0u, 2u, 0u));
+    assert(!rr_should_start_followup_upload("kppmainapp", 120u, 0u, 3u, 0u));
+}
+
 static void test_auto_upload_one_shot_guards(void) {
     unsigned int wait_started = 0u;
     unsigned int success_started = 0u;
@@ -160,6 +171,7 @@ static void test_uri_log_is_bounded_and_sanitizes_controls(void) {
 int main(void) {
     test_supported_process_targets();
     test_persistent_monitor_decisions();
+    test_followup_upload_is_delayed_and_bounded();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
     test_full_uri_is_logged_with_path_query_and_fragment();
