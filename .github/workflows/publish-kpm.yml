@@ -821,7 +821,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader Royal Road page-text monitor. KPPMainApp owns the single initial wait-state report and either process can upload a successful sample report automatically. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute and a follow-up after about two minutes, and sends an immediate report after a successful page-text capture. Full URL reports may contain sensitive query parameters. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
