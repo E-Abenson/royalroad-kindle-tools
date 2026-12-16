@@ -59,7 +59,7 @@ jobs:
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          grep -Fq 'TOOLS_VERSION=1.1.216' "$installer"
+          grep -Fq 'TOOLS_VERSION=1.1.217' "$installer"
           grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$installer"
           grep -Fq 'sha256sum -c' "$installer"
           grep -Fq 'activation=deferred-next-kppmods-start' "$installer"
