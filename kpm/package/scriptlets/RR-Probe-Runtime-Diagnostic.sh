@@ -271,11 +271,59 @@ for COMM_FILE in /proc/[0-9]*/comm; do
   if [ -r "$MAPS" ]; then
     MAP_ROWS="$(awk 'tolower($0) ~ /libkppmods-rr-webview-probe[.]so/ {print}' "$MAPS" 2>/dev/null)"
     if [ -n "$MAP_ROWS" ]; then
-      printf '%s\n' "$MAP_ROWS" | while IFS= read -r LINE; do
-        [ -n "$LINE" ] && say "PROBE_MODULE_MAP pid=$PID $LINE"
-      done
       ROWS_THIS_PROCESS="$(printf '%s\n' "$MAP_ROWS" | wc -l | tr -d ' ')"
       MAP_ROW_COUNT=$((MAP_ROW_COUNT + ROWS_THIS_PROCESS))
+      SEEN_MAPPED_OBJECTS="|"
+      while IFS= read -r LINE; do
+        [ -n "$LINE" ] || continue
+        say "PROBE_MODULE_MAP pid=$PID $LINE"
+        MAP_ADDRESS="${LINE%% *}"
+        MAPPED_DISPLAY="${LINE##* }"
+        MAPPED_FILE="$MAPPED_DISPLAY"
+        case "$MAPPED_FILE" in
+          *" (deleted)")
+            MAPPED_FILE="${MAPPED_FILE% (deleted)}"
+            MAP_OBJECT_DELETED=1
+            ;;
+          *) MAP_OBJECT_DELETED=0 ;;
+        esac
+        case "$SEEN_MAPPED_OBJECTS" in
+          *"|$MAPPED_FILE|"*) continue ;;
+        esac
+        SEEN_MAPPED_OBJECTS="$SEEN_MAPPED_OBJECTS$MAPPED_FILE|"
+        MAP_OBJECT=""
+        if [ -f "$MAPPED_FILE" ] && [ -r "$MAPPED_FILE" ]; then
+          MAP_OBJECT="$MAPPED_FILE"
+        elif [ -r "/proc/$PID/map_files/$MAP_ADDRESS" ]; then
+          MAP_OBJECT="/proc/$PID/map_files/$MAP_ADDRESS"
+        fi
+        if [ -n "$MAP_OBJECT" ]; then
+          say "PROBE_MAPPED_OBJECT pid=$PID map_path=$MAPPED_DISPLAY object_path=$MAP_OBJECT deleted=$MAP_OBJECT_DELETED"
+          if command -v sha256sum >/dev/null 2>&1; then
+            MAP_HASH_LINE="$(sha256sum "$MAP_OBJECT" 2>/dev/null || :)"
+            MAP_HASH_VALUE="$(printf '%s\n' "$MAP_HASH_LINE" | awk 'NR==1 {print $1}')"
+            say "PROBE_MAPPED_OBJECT_SHA256 pid=$PID value=${MAP_HASH_VALUE:-unavailable}"
+          else
+            say "PROBE_MAPPED_OBJECT_SHA256 pid=$PID unavailable"
+          fi
+          if command -v strings >/dev/null 2>&1; then
+            MAP_MARKERS="$(strings "$MAP_OBJECT" 2>/dev/null | grep -E 'RRWVPROBE v[0-9]+' | sort -u | head -n 12 || :)"
+            if [ -n "$MAP_MARKERS" ]; then
+              printf '%s\n' "$MAP_MARKERS" | while IFS= read -r MARKER; do
+                [ -n "$MARKER" ] && say "PROBE_MAPPED_OBJECT_MARKER pid=$PID $MARKER"
+              done
+            else
+              say "PROBE_MAPPED_OBJECT_MARKER pid=$PID unavailable"
+            fi
+          else
+            say "PROBE_MAPPED_OBJECT_MARKER pid=$PID strings-tool-unavailable"
+          fi
+        else
+          say "PROBE_MAPPED_OBJECT pid=$PID map_path=$MAPPED_DISPLAY object_path=unreadable deleted=$MAP_OBJECT_DELETED"
+        fi
+      done <<EOF_MAP_ROWS
+$MAP_ROWS
+EOF_MAP_ROWS
     else
       say "PROBE_MODULE_MAP pid=$PID none"
     fi
