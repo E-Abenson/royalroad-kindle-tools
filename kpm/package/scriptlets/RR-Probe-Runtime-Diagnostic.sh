@@ -35,6 +35,7 @@ RUNTIME_VERSION=missing
 SOURCE_HASH=missing
 RUNTIME_HASH=missing
 TARGET_PIDS=""
+LOCK_OWNED=0
 TIMEOUT_BIN="$(command -v timeout 2>/dev/null || :)"
 
 say() {
@@ -52,7 +53,7 @@ progress() {
 
 cleanup() {
   rm -f "$TEMP"
-  rmdir "$LOCK" 2>/dev/null || true
+  if [ "$LOCK_OWNED" -eq 1 ]; then rmdir "$LOCK" 2>/dev/null || true; fi
 }
 trap cleanup EXIT HUP INT TERM
 
@@ -73,6 +74,7 @@ mkdir "$LOCK" 2>/dev/null || {
   echo "The Royal Road probe diagnostic is already running."
   exit 1
 }
+LOCK_OWNED=1
 : > "$TEMP" || {
   echo "ERROR: Could not create the diagnostic report." >&2
   exit 1
