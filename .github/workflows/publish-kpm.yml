@@ -59,7 +59,7 @@ jobs:
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          grep -Fq 'TOOLS_VERSION=1.1.216' "$installer"
+          grep -Fq 'TOOLS_VERSION=1.1.217' "$installer"
           grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$installer"
           grep -Fq 'sha256sum -c' "$installer"
           grep -Fq 'activation=deferred-next-kppmods-start' "$installer"
@@ -368,6 +368,11 @@ jobs:
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/RR-Probe-Runtime-Diagnostic.sh
+          grep -Fq 'install-launcher|RR-Probe-Runtime-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'RR-Probe-Runtime-Diagnostic.sh' kpm/package/uninstall.sh
+          grep -Fq 'rr-probe-runtime-diagnostic-complete' kpm/package/install.sh
+          sh scripts/test_probe_runtime_diagnostic.sh
           test -s kpm/package/scriptlets/KPP-Recovery.sh
           test -s kpm/package/files/kppmods-recovery/common.sh
           test -s kpm/package/files/kppmods-recovery/watchdog.sh
@@ -822,7 +827,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute and a follow-up after about two minutes, and sends an immediate report after a successful page-text capture. Full URL reports may contain sensitive query parameters. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute and a follow-up after about two minutes, and sends an immediate report after a successful page-text capture. Full URL reports may contain sensitive query parameters. Adds a one-time read-only probe runtime diagnostic that compares the SDK source store, immutable runtime cache, active KPP broker state and the module mapped into KPPMainApp/WebReader, then uploads to Dropbox without changing KPP Mods. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.
