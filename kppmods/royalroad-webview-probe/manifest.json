@@ -3,7 +3,7 @@
   "id": "royalroad-webview-probe",
   "version": "1.0.8-r4",
   "title": "Royal Road Content Diagnostic",
-  "description": "Read-only diagnostic for KPPMainApp and WebReader. Records full WebKit URIs (including paths and query strings) for up to 8 discovered views every minute, with a 4096-byte per-URI cap and truncation indicator. Also checks for a visible royalroad.com view and may record a bounded page-text sample. Never accesses cookies, executes JavaScript, or modifies the DOM.",
+  "description": "Read-only diagnostic for KPPMainApp and WebReader. Logs full WebKit URIs (including paths and query strings) only when one of up to 8 tracked views changes navigation, with a 4096-byte per-URI cap and truncation indicator. Also checks for a visible royalroad.com view and may record a bounded page-text sample. Never accesses cookies, executes JavaScript, or modifies the DOM.",
   "modules": [
     {
       "id": "webview-probe-kppmainapp",
