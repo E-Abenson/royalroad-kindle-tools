@@ -21,8 +21,8 @@ DISABLED_FILE="$STATE_DIR/disabled.json"
 RUNTIME_STATE_DIR=/var/local/kppmods/state
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
-TOOLS_VERSION=1.1.215
-PROBE_VERSION=1.0.8-r3
+TOOLS_VERSION=1.1.216
+PROBE_VERSION=1.0.8-r4
 RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1
 LOCK=/tmp/rr-webview-probe-install.lock
 WORKER_MODE=0
@@ -259,7 +259,7 @@ STAGED_EXTENSION="$STAGE_DIR/usr/lib/kppmods/extensions/royalroad-webview-probe"
   fail "The staged probe files are incomplete."
 grep -Fq '"id": "royalroad-webview-probe"' "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension ID."
-grep -Fq '"version": "1.0.8-r3"' "$STAGED_EXTENSION/manifest.json" ||
+grep -Fq '"version": "1.0.8-r4"' "$STAGED_EXTENSION/manifest.json" ||
   fail "The staged manifest has an unexpected extension version."
 
 # Recover interrupted folders from earlier installers. A complete source-store

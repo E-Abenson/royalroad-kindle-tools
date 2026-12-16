@@ -28,10 +28,10 @@ install_scriptlet() {
     return 0
   fi
   if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
-     grep -Fqx 'installed_version=1.0.8-r3' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
+     grep -Fqx 'installed_version=1.0.8-r4' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      grep -Fqx 'runtime_recovery_schema=deferred-activation-no-live-cache-mutation-v1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
      [ -s "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json" ] &&
-     grep -Fq '"version": "1.0.8-r3"' "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json" &&
+     grep -Fq '"version": "1.0.8-r4"' "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json" &&
      [ -s "$KPPMODS_PROBE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] &&
      grep -Fqx "native_target=kppmainapp+webreader" "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null; then
     rm -f "$DEST"

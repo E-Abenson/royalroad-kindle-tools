@@ -1,9 +1,9 @@
 {
   "schema_version": 2,
   "id": "royalroad-webview-probe",
-  "version": "1.0.8-r3",
-  "title": "Royal Road Chapter Content Diagnostic",
-  "description": "Read-only diagnostic for KPPMainApp and WebReader. Uses the lowercase KPP Mods process job ID kppmainapp so the module is loaded into KPPMainApp. Prefers a bounded sample from the .chapter-content DOM element, falls back to body text, reports separate WebView URI/host/visibility/mapping counts, and reports legacy JavaScript-return API availability without calling it (its ABI is not verified).",
+  "version": "1.0.8-r4",
+  "title": "Royal Road Content Diagnostic",
+  "description": "Read-only diagnostic for KPPMainApp and WebReader. Logs full WebKit URIs (including paths and query strings) only when one of up to 8 tracked views changes navigation, with a 4096-byte per-URI cap and truncation indicator. Also checks for a visible royalroad.com view and may record a bounded page-text sample. Never accesses cookies, executes JavaScript, or modifies the DOM.",
   "modules": [
     {
       "id": "webview-probe-kppmainapp",

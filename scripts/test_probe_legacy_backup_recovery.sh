@@ -177,9 +177,9 @@ cmp -s "$SOURCE" "$DEST" || {
   echo "KPM install hook failed to redeploy the launcher for the old r2 marker." >&2
   exit 1
 }
-printf '%s\n' '{"version": "1.0.8-r3"}' > "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json"
+printf '%s\n' '{"version": "1.0.8-r4"}' > "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json"
 cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
-installed_version=1.0.8-r3
+installed_version=1.0.8-r4
 runtime_recovery_schema=deferred-activation-no-live-cache-mutation-v1
 extension_id=royalroad-webview-probe
 native_target=kppmainapp+webreader

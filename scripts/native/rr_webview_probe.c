@@ -1,11 +1,12 @@
 /*
  * Royal Road Kindle Tools — bounded, read-only Royal Road WebReader probe.
  *
- * This module runs in KPPMainApp and WebReader. It checks the URI internally
- * to select only a visible royalroad.com WebView, but never logs the URI. It first looks
- * for Royal Road's chapter-content element, falls back to body text, and records
- * no more than 768 UTF-8 bytes. It never accesses cookies, executes JavaScript,
- * or modifies the DOM.
+ * This module runs in KPPMainApp and WebReader. It records bounded full URIs
+ * for discovered WebKit views (including paths and query strings), then checks
+ * the host internally to select a visible royalroad.com view. It first looks for
+ * Royal Road's chapter-content element, falls back to body text, and records no
+ * more than 768 UTF-8 bytes. It never accesses cookies, executes JavaScript,
+ * or modifies the DOM. URI logging can include sensitive query parameters.
  *
  * The only imported symbol is dlsym(), supplied by KPP's already-loaded
  * dynamic-loader runtime. GTK/WebKit/GLib functions are resolved dynamically.
@@ -38,7 +39,12 @@ extern void *dlsym(void *handle, const char *symbol);
 
 #define RR_PROBE_INTERVAL_MS 2500u
 #define RR_WAIT_NOTICE_INTERVAL_PASSES 24u
+#define RR_WAIT_REPEAT_INTERVAL_PASSES 24u
+#define RR_FOLLOWUP_UPLOAD_PASSES 48u
+#define RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS 3u
 #define RR_TEXT_SAMPLE_MAX 768u
+#define RR_URI_LOG_MAX 4096u
+#define RR_MAX_TRACKED_WEBVIEWS 8u
 #define RR_MIN_BODY_BYTES 96u
 
 struct rr_glist {
@@ -59,6 +65,11 @@ typedef int (*rr_is_a_fn)(void *, rr_gtype);
 typedef const char *(*rr_type_name_fn)(void *);
 
 struct rr_allocation { int x; int y; int width; int height; };
+struct rr_webview_uri_seen {
+    void *widget;
+    unsigned long uri_hash;
+    unsigned int seen_this_pass;
+};
 typedef int (*rr_widget_flag_fn)(void *);
 typedef void (*rr_widget_allocation_fn)(void *, struct rr_allocation *);
 typedef const char *(*rr_webview_uri_fn)(void *);
@@ -78,6 +89,8 @@ typedef int (*rr_spawn_command_line_async_fn)(const char *, void **);
 static rr_spawn_command_line_async_fn rr_spawn_command_line_async;
 static unsigned int rr_wait_upload_started;
 static unsigned int rr_success_upload_started;
+static unsigned int rr_followup_upload_started;
+static unsigned int rr_followup_upload_attempts;
 
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
@@ -123,6 +136,9 @@ static unsigned int rr_webview_uri_set_count;
 static unsigned int rr_webview_royalroad_host_count;
 static unsigned int rr_webview_zero_area_count;
 static unsigned int rr_truncated;
+static struct rr_webview_uri_seen rr_uri_seen[RR_MAX_TRACKED_WEBVIEWS];
+static unsigned int rr_uri_seen_count;
+static unsigned int rr_uri_seen_overflow;
 static unsigned int rr_used_container_forall;
 #define RR_MAX_TYPE_SAMPLES 18u
 #define RR_MAX_CANDIDATE_TYPES 12u
@@ -275,7 +291,7 @@ static void rr_log_symbols_and_scan(const char *result) {
     unsigned int used = 0;
     message[0] = '\0';
 
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 result=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v10 result=");
     rr_text(message, &used, sizeof(message), result);
     rr_text(message, &used, sizeof(message), " process=");
     rr_text(message, &used, sizeof(message),
@@ -396,7 +412,7 @@ static int rr_starts_with_ci(const char *value, const char *prefix) {
     return 1;
 }
 
-/* Match the host internally; never include the page URI in a diagnostic. */
+/* Match the Royal Road host internally; the bounded URI is logged separately. */
 static int rr_is_royalroad_uri(const char *uri) {
     const char *host;
     unsigned int i;
@@ -412,19 +428,75 @@ static int rr_is_royalroad_uri(const char *uri) {
            host[13] == '?' || host[13] == '#' || host[13] == ':';
 }
 
+static unsigned long rr_hash_bounded_uri(const char *uri) {
+    unsigned long hash = 2166136261ul;
+    unsigned int i = 0u;
+    if (!uri) return 0ul;
+    while (uri[i] && i < RR_URI_LOG_MAX) {
+        hash ^= (unsigned char)uri[i];
+        hash *= 16777619ul;
+        ++i;
+    }
+    hash ^= i;
+    return hash;
+}
+
+/* Return true only for a new WebView or a changed URI, avoiding repeated logs. */
+static void rr_reset_uri_seen_flags(void) {
+    unsigned int i;
+    for (i = 0u; i < rr_uri_seen_count; ++i)
+        rr_uri_seen[i].seen_this_pass = 0u;
+}
+
+static void rr_prune_unseen_uri_webviews(void) {
+    unsigned int read_index, write_index = 0u;
+    for (read_index = 0u; read_index < rr_uri_seen_count; ++read_index) {
+        if (!rr_uri_seen[read_index].seen_this_pass) continue;
+        if (write_index != read_index)
+            rr_uri_seen[write_index] = rr_uri_seen[read_index];
+        ++write_index;
+    }
+    rr_uri_seen_count = write_index;
+}
+
+static int rr_uri_changed_for_webview(void *widget, const char *uri) {
+    unsigned int i;
+    unsigned long hash;
+    int has_uri = uri && uri[0];
+    if (!widget) return 0;
+    hash = has_uri ? rr_hash_bounded_uri(uri) : 0ul;
+    for (i = 0u; i < rr_uri_seen_count; ++i) {
+        if (rr_uri_seen[i].widget != widget) continue;
+        rr_uri_seen[i].seen_this_pass = 1u;
+        if (rr_uri_seen[i].uri_hash == hash) return 0;
+        rr_uri_seen[i].uri_hash = hash;
+        return has_uri;
+    }
+    if (rr_uri_seen_count >= RR_MAX_TRACKED_WEBVIEWS) {
+        ++rr_uri_seen_overflow;
+        return 0;
+    }
+    rr_uri_seen[rr_uri_seen_count].widget = widget;
+    rr_uri_seen[rr_uri_seen_count].uri_hash = hash;
+    rr_uri_seen[rr_uri_seen_count].seen_this_pass = 1u;
+    ++rr_uri_seen_count;
+    return has_uri;
+}
+
+static void rr_log_webview_uri(const char *source, unsigned int index,
+        unsigned int visible, unsigned int mapped, unsigned int royalroad_host,
+        int width, int height);
+
 static void rr_consider_webview(void *widget) {
     struct rr_allocation allocation;
     const char *uri;
-    unsigned long area;
+    unsigned long area = 0ul;
     unsigned int visible, mapped, royalroad;
     if (!widget || !rr_context ||
         !rr_is_supported_process_name(rr_context->process)) return;
     if (!rr_widget_get_visible || !rr_widget_get_mapped ||
         !rr_widget_get_allocation || !rr_webview_get_uri) return;
 
-    /* Count each predicate separately. A zero final match must show whether
-     * the URI was absent, the host differed, or GTK visibility/mapping failed.
-     * The URI is inspected only in memory and is never copied into a log. */
     visible = rr_widget_get_visible(widget) ? 1u : 0u;
     mapped = rr_widget_get_mapped(widget) ? 1u : 0u;
     if (visible) ++rr_webview_visible_count;
@@ -435,16 +507,24 @@ static void rr_consider_webview(void *widget) {
     if (uri && uri[0]) ++rr_webview_uri_set_count;
     royalroad = rr_is_royalroad_uri(uri) ? 1u : 0u;
     if (royalroad) ++rr_webview_royalroad_host_count;
-    if (!visible || !mapped || !royalroad) return;
 
     allocation.x = allocation.y = allocation.width = allocation.height = 0;
     rr_widget_get_allocation(widget, &allocation);
+    if (allocation.width > 0 && allocation.height > 0) {
+        area = (unsigned long)allocation.width * (unsigned long)allocation.height;
+    }
+
+    if (uri && uri[0] && rr_uri_changed_for_webview(widget, uri)) {
+        rr_log_webview_uri(uri, rr_webview_count, visible, mapped, royalroad,
+                           allocation.width, allocation.height);
+    }
+
+    if (!visible || !mapped || !royalroad) return;
     if (allocation.width <= 0 || allocation.height <= 0) {
         ++rr_webview_zero_area_count;
         return;
     }
     ++rr_visible_royalroad_views;
-    area = (unsigned long)allocation.width * (unsigned long)allocation.height;
     if (!rr_selected_webview || area > rr_selected_area) {
         rr_selected_webview = widget;
         rr_selected_area = area;
@@ -513,6 +593,76 @@ static unsigned long rr_bounded_string_length(const char *value) {
     return length;
 }
 
+/* Preserve complete UTF-8 code points while bounding full URI log lines. */
+static unsigned int rr_copy_bounded_uri(char *out, unsigned int capacity,
+                                        const char *source) {
+    unsigned int i = 0u, used = 0u;
+    if (!out || capacity == 0u) return 0u;
+    out[0] = '\0';
+    if (!source) return 0u;
+    while (source[i] && used + 1u < capacity) {
+        unsigned char first = (unsigned char)source[i];
+        unsigned int width, j;
+        if (first < 0x20u || first == 0x7fu) {
+            out[used++] = '_';
+            ++i;
+            continue;
+        }
+        width = rr_utf8_width(first);
+        for (j = 1u; j < width; ++j) {
+            if (!source[i + j] ||
+                (((unsigned char)source[i + j] & 0xc0u) != 0x80u)) {
+                width = 1u;
+                break;
+            }
+        }
+        if (used + width + 1u > capacity) break;
+        for (j = 0u; j < width; ++j) out[used++] = source[i + j];
+        i += width;
+    }
+    out[used] = '\0';
+    return used;
+}
+
+static void rr_log_webview_uri(const char *source, unsigned int index,
+        unsigned int visible, unsigned int mapped, unsigned int royalroad_host,
+        int width, int height) {
+    char message[RR_URI_LOG_MAX + 512u];
+    unsigned long source_bytes = rr_bounded_string_length(source);
+    unsigned int used = 0u, copied;
+    message[0] = '\0';
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v10 webview-uri process=");
+    rr_text(message, &used, sizeof(message),
+            rr_context && rr_context->process ? rr_context->process : "unknown");
+    rr_text(message, &used, sizeof(message), " index=");
+    rr_number(message, &used, sizeof(message), index);
+    rr_text(message, &used, sizeof(message), " visible=");
+    rr_number(message, &used, sizeof(message), visible);
+    rr_text(message, &used, sizeof(message), " mapped=");
+    rr_number(message, &used, sizeof(message), mapped);
+    rr_text(message, &used, sizeof(message), " royalroad_host=");
+    rr_number(message, &used, sizeof(message), royalroad_host);
+    rr_text(message, &used, sizeof(message), " width=");
+    rr_number(message, &used, sizeof(message),
+              width > 0 ? (unsigned long)width : 0ul);
+    rr_text(message, &used, sizeof(message), " height=");
+    rr_number(message, &used, sizeof(message),
+              height > 0 ? (unsigned long)height : 0ul);
+    rr_text(message, &used, sizeof(message), " uri_bytes=");
+    rr_number(message, &used, sizeof(message), source_bytes);
+    rr_text(message, &used, sizeof(message), " uri_truncated=");
+    rr_text(message, &used, sizeof(message),
+            source_bytes > RR_URI_LOG_MAX ? "yes" : "no");
+    rr_text(message, &used, sizeof(message), " uri=");
+    copied = rr_copy_bounded_uri(message + used, RR_URI_LOG_MAX + 1u, source);
+    if (copied) {
+        used += copied;
+    } else {
+        rr_text(message, &used, sizeof(message), "(empty)");
+    }
+    rr_api->log(rr_context, RR_LOG_INFO, message);
+}
+
 static void rr_log_page_sample(const char *source_kind,
                                unsigned long source_bytes,
                                unsigned long chapter_matches,
@@ -521,7 +671,7 @@ static void rr_log_page_sample(const char *source_kind,
     char message[1280];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 page-text result=found process=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v10 page-text result=found process=");
     rr_text(message, &used, sizeof(message),
             rr_context && rr_context->process ? rr_context->process : "unknown");
     rr_text(message, &used, sizeof(message), " host=royalroad.com");
@@ -548,7 +698,7 @@ static void rr_log_page_not_ready(const char *reason) {
     char message[512];
     unsigned int used = 0u;
     message[0] = '\0';
-    rr_text(message, &used, sizeof(message), "RRWVPROBE v9 page-text result=not-ready process=");
+    rr_text(message, &used, sizeof(message), "RRWVPROBE v10 page-text result=not-ready process=");
     rr_text(message, &used, sizeof(message),
             rr_context && rr_context->process ? rr_context->process : "unknown");
     rr_text(message, &used, sizeof(message), " reason=");
@@ -569,7 +719,7 @@ static int rr_should_continue_probe(int sample_found, int required_apis_availabl
 static int rr_should_log_wait_notice(unsigned int passes) {
     static unsigned int next_notice_pass = RR_WAIT_NOTICE_INTERVAL_PASSES;
     if (passes < next_notice_pass) return 0;
-    next_notice_pass += 120u;
+    next_notice_pass += RR_WAIT_REPEAT_INTERVAL_PASSES;
     return 1;
 }
 
@@ -583,28 +733,60 @@ static int rr_claim_auto_upload(unsigned int *started) {
  * KPPMainApp owns the single initial waiting-state upload, avoiding duplicate
  * reports from the two process instances. Either process may upload a sample.
  */
+static int rr_should_start_followup_upload(const char *process,
+        unsigned int passes, unsigned int already_started,
+        unsigned int attempts, unsigned int success_started) {
+    return rr_is_wait_upload_owner_for_process(process) &&
+           passes >= RR_FOLLOWUP_UPLOAD_PASSES &&
+           !already_started && !success_started &&
+           attempts < RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS;
+}
+
+static void rr_start_followup_auto_diagnostic_upload(void) {
+    if (!rr_should_start_followup_upload(
+            rr_context ? rr_context->process : (const char *)0,
+            rr_probe_passes, rr_followup_upload_started,
+            rr_followup_upload_attempts, rr_success_upload_started)) {
+        return;
+    }
+    ++rr_followup_upload_attempts;
+    if (!rr_spawn_command_line_async) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 follow-up auto-upload unavailable: GLib spawn API missing");
+        return;
+    }
+    if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
+        rr_followup_upload_started = 1u;
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 auto-upload scheduled: two-minute follow-up runtime snapshot");
+    } else {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 follow-up auto-upload failed to start; will retry on the next minute");
+    }
+}
+
 static void rr_start_auto_diagnostic_upload(int sample_found) {
     unsigned int *started = sample_found
         ? &rr_success_upload_started : &rr_wait_upload_started;
     if (!sample_found && !rr_is_wait_upload_owner()) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 initial wait upload delegated to KPPMainApp");
+                    "RRWVPROBE v10 initial wait upload delegated to KPPMainApp");
         return;
     }
     if (!rr_claim_auto_upload(started)) return;
     if (!rr_spawn_command_line_async) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 auto-upload unavailable: GLib spawn API missing");
+                    "RRWVPROBE v10 auto-upload unavailable: GLib spawn API missing");
         return;
     }
     if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
         rr_api->log(rr_context, RR_LOG_INFO,
                     sample_found
-                    ? "RRWVPROBE v9 auto-upload scheduled: page-text sample captured"
-                    : "RRWVPROBE v9 auto-upload scheduled: initial wait-state report");
+                    ? "RRWVPROBE v10 auto-upload scheduled: page-text sample captured"
+                    : "RRWVPROBE v10 auto-upload scheduled: initial wait-state report");
     } else {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 auto-upload failed to start; manual collector remains available");
+                    "RRWVPROBE v10 auto-upload failed to start; manual collector remains available");
     }
 }
 
@@ -717,7 +899,7 @@ static void rr_resolve_scan_apis(void) {
         RR_RTLD_DEFAULT, "g_spawn_command_line_async");
 }
 
-/* Poll while WebReader remains alive; report waiting state every five minutes. */
+/* Poll every 2.5 seconds; log a full URI only when a WebView navigates. */
 static int rr_probe_tick(void *unused) {
     struct rr_glist *windows;
     struct rr_glist *item;
@@ -734,6 +916,7 @@ static int rr_probe_tick(void *unused) {
     (void)unused;
 
     ++rr_probe_passes;
+    rr_reset_uri_seen_flags();
     rr_window_count = 0u;
     rr_widget_count = 0u;
     rr_webview_count = 0u;
@@ -761,6 +944,7 @@ static int rr_probe_tick(void *unused) {
         }
     }
     if (windows && rr_list_free) rr_list_free(windows);
+    rr_prune_unseen_uri_webviews();
 
     if (rr_selected_webview && rr_webview_get_document &&
         rr_document_get_body && rr_dom_node_get_text && rr_g_free) {
@@ -817,8 +1001,11 @@ static int rr_probe_tick(void *unused) {
             rr_log_symbols_and_scan("dom-api-unavailable");
             rr_log_page_not_ready("required-dom-api-missing");
             rr_start_auto_diagnostic_upload(0);
+            rr_start_followup_auto_diagnostic_upload();
         }
-        return rr_should_continue_probe(0, 0);
+        /* URI and GTK inspection still work; keep collecting full URLs even
+         * when this WebKit build lacks the legacy DOM text APIs. */
+        return rr_should_continue_probe(0, 1);
     }
 
     if (rr_should_log_wait_notice(rr_probe_passes)) {
@@ -839,9 +1026,10 @@ static int rr_probe_tick(void *unused) {
             rr_log_page_not_ready("body-text-empty-or-too-short");
         }
         rr_start_auto_diagnostic_upload(0);
+        rr_start_followup_auto_diagnostic_upload();
     }
 
-    /* Keep watching after the first minute: WebReader often stays alive at Home. */
+    /* Keep watching indefinitely after the first minute; navigation may happen later. */
     return rr_should_continue_probe(0, 1);
 }
 
@@ -851,7 +1039,7 @@ static int rr_start_probe(void *unused) {
     if (!rr_context->process ||
         !rr_is_supported_process_name(rr_context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 skipped: KPPMainApp and WebReader only");
+                    "RRWVPROBE v10 skipped: KPPMainApp and WebReader only");
         return 0;
     }
 
@@ -866,7 +1054,7 @@ static int rr_start_probe(void *unused) {
     }
     if (!rr_timeout_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 notice: timeout API missing; using one immediate page-text pass");
+                    "RRWVPROBE v10 notice: timeout API missing; using one immediate page-text pass");
         rr_probe_tick((void *)0);
         if (!rr_success_upload_started && !rr_wait_upload_started)
             rr_start_auto_diagnostic_upload(0);
@@ -879,7 +1067,7 @@ static int rr_start_probe(void *unused) {
         unsigned int used = 0u;
         message[0] = '\0';
         rr_text(message, &used, sizeof(message),
-                "RRWVPROBE v9 initialised in process=");
+                "RRWVPROBE v10 initialised in process=");
         rr_text(message, &used, sizeof(message), rr_context->process);
         rr_text(message, &used, sizeof(message),
                 "; monitoring for a visible Royal Road page-text sample");
@@ -903,7 +1091,7 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
 
     if (!context->process || !rr_is_supported_process_name(context->process)) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 skipped: unsupported process context");
+                    "RRWVPROBE v10 skipped: unsupported process context");
         return 0;
     }
 
@@ -913,13 +1101,13 @@ int kppmod_init_v2(const struct kppmod_api_v2 *api,
     rr_used_container_forall = 0u;
     if (!idle_add) {
         rr_api->log(rr_context, RR_LOG_INFO,
-                    "RRWVPROBE v9 result=glib-idle-unavailable");
+                    "RRWVPROBE v10 result=glib-idle-unavailable");
         rr_start_auto_diagnostic_upload(0);
         return 0;
     }
 
     rr_api->log(rr_context, RR_LOG_INFO,
-                "RRWVPROBE v9 initialised; persistent KPPMainApp/WebReader Royal Road page-text monitor scheduled");
+                "RRWVPROBE v10 initialised; persistent KPPMainApp/WebReader Royal Road page-text monitor scheduled");
     idle_add(rr_start_probe, (void *)0);
     return 0;
 }
