@@ -427,7 +427,9 @@ jobs:
           grep -Fq 'RRWVPROBE v10 result=' scripts/native/rr_webview_probe.c
           grep -Fq 'RRWVPROBE v10 webview-uri process=' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_URI_LOG_MAX 4096u' scripts/native/rr_webview_probe.c
-          grep -Fq 'RR_MAX_URI_SNAPSHOTS 8u' scripts/native/rr_webview_probe.c
+          grep -Fq 'RR_MAX_TRACKED_WEBVIEWS 8u' scripts/native/rr_webview_probe.c
+          grep -Fq 'rr_uri_changed_for_webview' scripts/native/rr_webview_probe.c
+          grep -Fq 'test_uri_change_detection_logs_only_navigation_changes' scripts/native/test_rr_webview_probe.c
           grep -Fq 'rr_copy_bounded_uri' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_start_followup_auto_diagnostic_upload' scripts/native/rr_webview_probe.c
           grep -Fq 'two-minute follow-up runtime snapshot' scripts/native/rr_webview_probe.c
