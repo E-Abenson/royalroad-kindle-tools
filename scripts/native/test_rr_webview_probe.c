@@ -30,10 +30,14 @@ static void test_persistent_monitor_decisions(void) {
     assert(rr_should_log_wait_notice(23u) == 0);
     assert(rr_should_log_wait_notice(24u) == 1);
     assert(rr_should_log_wait_notice(25u) == 0);
-    assert(rr_should_log_wait_notice(143u) == 0);
-    assert(rr_should_log_wait_notice(144u) == 1);
-    assert(rr_should_log_wait_notice(263u) == 0);
-    assert(rr_should_log_wait_notice(264u) == 1);
+    assert(rr_should_log_wait_notice(47u) == 0);
+    assert(rr_should_log_wait_notice(48u) == 1);
+    assert(rr_should_log_wait_notice(49u) == 0);
+    assert(rr_should_log_wait_notice(71u) == 0);
+    assert(rr_should_log_wait_notice(72u) == 1);
+    assert(rr_should_log_wait_notice(73u) == 0);
+    assert(rr_should_log_wait_notice(95u) == 0);
+    assert(rr_should_log_wait_notice(96u) == 1);
 }
 
 static void test_followup_upload_is_delayed_and_bounded(void) {
