@@ -130,6 +130,7 @@ static void test_uri_change_detection_logs_only_navigation_changes(void) {
     rr_uri_seen_count = 0u;
     rr_uri_seen_overflow = 0u;
 
+    rr_reset_uri_seen_flags();
     assert(rr_uri_changed_for_webview(&widget_a, first) == 1);
     assert(rr_uri_changed_for_webview(&widget_a, first) == 0);
     assert(rr_uri_changed_for_webview(&widget_a, second) == 1);
@@ -137,6 +138,18 @@ static void test_uri_change_detection_logs_only_navigation_changes(void) {
     assert(rr_uri_changed_for_webview(&widget_b, first) == 1);
     assert(rr_uri_seen_count == 2u);
     assert(rr_uri_seen_overflow == 0u);
+
+    /* The second scan sees only widget_a; prune the destroyed widget_b. */
+    rr_reset_uri_seen_flags();
+    assert(rr_uri_changed_for_webview(&widget_a, second) == 0);
+    rr_prune_unseen_uri_webviews();
+    assert(rr_uri_seen_count == 1u);
+    assert(rr_uri_seen[0].widget == &widget_a);
+
+    /* A recreated WebView can now be tracked and its URL logged again. */
+    rr_reset_uri_seen_flags();
+    assert(rr_uri_changed_for_webview(&widget_b, first) == 1);
+    assert(rr_uri_seen_count == 2u);
 }
 
 static void test_full_uri_is_logged_with_path_query_and_fragment(void) {
