@@ -12,8 +12,8 @@ sh -n "$DIAG"
 
 for required in \
   "RR-PROBE-RUNTIME-DIAGNOSTIC-V1" \
-  "/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe" \
-  "/var/local/kppmods/current/lib/kppmods/extensions/royalroad-webview-probe" \
+  'SOURCE_EXT="$SDK_ROOT/usr/lib/kppmods/extensions/royalroad-webview-probe"' \
+  'RUNTIME_EXT="$RUNTIME_CURRENT/lib/kppmods/extensions/royalroad-webview-probe"' \
   "libkppmods-rr-webview-probe.so" \
   "/proc/" \
   "kppmod_list" \
