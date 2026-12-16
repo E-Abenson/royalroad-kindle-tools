@@ -7,18 +7,21 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 - **KPP-WebKit-Process-Check** — one-shot, consolidated, read-only KPP runtime collection. The KPPMainApp/WebReader probe starts it automatically in the background and uploads reports to the configured Dropbox folder; manual launch is only a fallback.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 - **KPP Recovery** — safe-mode recovery and restoration of backed-up KPP Mods core files after an interrupted package operation.
+- **RR-Probe-Runtime-Diagnostic** — one-time, read-only comparison of the installed probe, immutable KPP runtime cache, live broker state and the module mapped into KPPMainApp/WebReader. Uploads its report to Dropbox and removes its launcher after confirmed upload.
 
 The current native probe can take a small, read-only sample of visible Royal Road page text from the Kindle's built-in browser, whether its live WebView is hosted in KPPMainApp or WebReader. A complete chapter extractor is still under development.
 
 ## WebView probe
 
-The optional **Royal Road WebView Probe** is a read-only ARMHF extension for KPP Mods r32. Payload **1.0.8-r3** targets both **KPPMainApp** and **webreader**, scans GTK widget trees for a visible, mapped Royal Road WebView, prefers the .chapter-content element, and falls back to body text. It records at most 768 UTF-8 bytes. It checks the page host internally and does not log the URL, inspect cookies, execute JavaScript, or modify the DOM. It remains a diagnostic sample, not a full chapter exporter.
+The optional **Royal Road Content Diagnostic** is a read-only ARMHF KPP Mods extension (internal ID `royalroad-webview-probe`) for KPP Mods r32. Payload **1.0.8-r4** targets both **KPPMainApp** and **WebReader**. It scans GTK widget trees every 2.5 seconds and logs a full WebKit URI when one of up to eight tracked views changes navigation, including its path, query and fragment (maximum 4096 bytes). Each record also identifies its process, view index, visibility, mapping, dimensions and Royal Road host match. URLs may contain private query values, so those diagnostic reports should be treated as sensitive. The probe does not access cookies, execute JavaScript or modify the DOM; its separate optional page-text sample is capped at 768 bytes.
 
-The one-time **Install Royal Road WebView Probe** launcher (tools **1.1.215**) now performs a source-store-only installation. It verifies the payload checksum, stages and verifies the extension, repairs only known legacy probe transaction folders, and saves the probe as disabled for the next KPP Mods start. It deliberately does **not** run the runtime-cache preparation command, enable/reload the extension, stop appmgrd, restart KPPMainApp or webreader, or replace the KPP Mods executable. This avoids changing the active immutable runtime cache while the Kindle UI may still be using it.
+The one-time **Install-RR-WebView-Probe** launcher (tools package **1.1.217**) installs the verified payload into the SDK source store only. It deliberately does **not** rebuild the immutable runtime cache, reload KPP Mods or restart KPPMainApp/WebReader. Therefore an r4 file in the source store does not prove that r4 is active in the current runtime.
 
-The currently running broker retains its existing in-memory state. After the next normal KPP Mods startup, the newly installed probe should appear under **Settings → Extensions** as disabled. Enable it there only after KPP has started normally and remained stable. The installer saves failures locally first and queues the Dropbox upload separately, so network delays cannot block the Kindle screen.
+### One-time runtime diagnostic
 
-The probe checks the visible WebKit view in both supported target processes. A mapped native module by itself does not establish that a Royal Road page is visible; the Dropbox reports distinguish KPPMainApp from WebReader and report whether a visible Royal Road host was found.
+The **RR-Probe-Runtime-Diagnostic** launcher compares the SDK source-store manifest and native-library hash with the active runtime-cache copy, reports the live `kppmod list` enabled/available state, checks which probe library is mapped into the current KPPMainApp and WebReader processes, and records the current process-specific RRWVPROBE version/status lines. It redacts URI and page-sample values. The report is uploaded automatically to the configured Dropbox folder. It does not alter KPP Mods settings or files, prepare/rebuild the runtime cache, or restart any Kindle process. The launcher removes itself only after Dropbox confirms the upload.
+
+The comparison distinguishes a stale runtime cache from a source/cache mismatch, an unloaded module, a disabled/unavailable broker entry, or a native module whose embedded version marker does not match its manifest. It is intended to be run once before choosing any repair; do not reinstall KPP Mods just to investigate a version mismatch.
 
 ## KPP crash recovery
 
