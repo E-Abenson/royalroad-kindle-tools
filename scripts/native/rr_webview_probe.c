@@ -971,8 +971,11 @@ static int rr_probe_tick(void *unused) {
             rr_log_webview_uris();
             rr_log_page_not_ready("required-dom-api-missing");
             rr_start_auto_diagnostic_upload(0);
+            rr_start_followup_auto_diagnostic_upload();
         }
-        return rr_should_continue_probe(0, 0);
+        /* URI and GTK inspection still work; keep collecting full URLs even
+         * when this WebKit build lacks the legacy DOM text APIs. */
+        return rr_should_continue_probe(0, 1);
     }
 
     if (rr_should_log_wait_notice(rr_probe_passes)) {
