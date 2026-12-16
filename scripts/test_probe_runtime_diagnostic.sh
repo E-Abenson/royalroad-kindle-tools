@@ -18,6 +18,7 @@ for required in \
   "/proc/" \
   "kppmod_list" \
   "kppmod_health" \
+  "skipped=timeout-utility-unavailable" \
   "PROBE_MODULE_MAP" \
   "PROBE_MAPPED_OBJECT_SHA256" \
   "PROBE_MAPPED_OBJECT_MARKER" \
