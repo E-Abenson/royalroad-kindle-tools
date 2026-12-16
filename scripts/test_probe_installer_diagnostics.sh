@@ -21,7 +21,7 @@ for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
 done
 
 # Probe installation must never mutate the live runtime cache or trigger a KPP reload.
-grep -Fq 'TOOLS_VERSION=1.1.216' "$PROBE_INSTALLER"
+grep -Fq 'TOOLS_VERSION=1.1.217' "$PROBE_INSTALLER"
 grep -Fq 'PROBE_VERSION=1.0.8-r4' "$PROBE_INSTALLER"
 grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$PROBE_INSTALLER"
 grep -Fq 'sha256sum -c' "$PROBE_INSTALLER"
