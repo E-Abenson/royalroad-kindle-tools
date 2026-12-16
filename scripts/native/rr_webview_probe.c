@@ -581,9 +581,11 @@ static void rr_log_webview_uris(void) {
     for (i = 0u; i < rr_uri_snapshot_count; ++i) {
         const struct rr_webview_uri_snapshot *snapshot = &rr_uri_snapshots[i];
         const char *source = snapshot->uri ? snapshot->uri : "";
+        char uri[RR_URI_LOG_MAX + 1u];
         char message[RR_URI_LOG_MAX + 512u];
         unsigned long source_bytes = rr_bounded_string_length(source);
-        unsigned int used = 0u, copied;
+        unsigned int copied = rr_copy_bounded_uri(uri, sizeof(uri), source);
+        unsigned int used = 0u;
         message[0] = '\0';
         rr_text(message, &used, sizeof(message), "RRWVPROBE v10 webview-uri process=");
         rr_text(message, &used, sizeof(message),
@@ -605,19 +607,9 @@ static void rr_log_webview_uris(void) {
         rr_text(message, &used, sizeof(message), " uri_bytes=");
         rr_number(message, &used, sizeof(message), source_bytes);
         rr_text(message, &used, sizeof(message), " uri_truncated=");
-        /* Copy into the same bounded line buffer to avoid a second 4 KiB stack buffer. */
-        copied = rr_copy_bounded_uri(message + used, sizeof(message) - used - 1u, source);
-        rr_text(message, &used, sizeof(message), copied < source_bytes ? "yes uri=" : "no uri=");
-        /* Move the URI after its flag: the copier wrote it before the flag, so rebuild in order. */
-        if (copied) {
-            char uri[RR_URI_LOG_MAX + 1u];
-            rr_copy_bounded_uri(uri, sizeof(uri), source);
-            used -= copied;
-            message[used] = '\0';
-            rr_text(message, &used, sizeof(message), uri);
-        } else {
-            rr_text(message, &used, sizeof(message), "(empty)");
-        }
+        rr_text(message, &used, sizeof(message), source_bytes > copied ? "yes" : "no");
+        rr_text(message, &used, sizeof(message), " uri=");
+        rr_text(message, &used, sizeof(message), copied ? uri : "(empty)");
         rr_api->log(rr_context, RR_LOG_INFO, message);
     }
     if (rr_uri_snapshot_overflow) {
