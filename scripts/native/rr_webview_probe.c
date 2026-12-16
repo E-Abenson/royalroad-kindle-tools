@@ -68,6 +68,7 @@ struct rr_allocation { int x; int y; int width; int height; };
 struct rr_webview_uri_seen {
     void *widget;
     unsigned long uri_hash;
+    unsigned int seen_this_pass;
 };
 typedef int (*rr_widget_flag_fn)(void *);
 typedef void (*rr_widget_allocation_fn)(void *, struct rr_allocation *);
@@ -441,16 +442,35 @@ static unsigned long rr_hash_bounded_uri(const char *uri) {
 }
 
 /* Return true only for a new WebView or a changed URI, avoiding repeated logs. */
+static void rr_reset_uri_seen_flags(void) {
+    unsigned int i;
+    for (i = 0u; i < rr_uri_seen_count; ++i)
+        rr_uri_seen[i].seen_this_pass = 0u;
+}
+
+static void rr_prune_unseen_uri_webviews(void) {
+    unsigned int read_index, write_index = 0u;
+    for (read_index = 0u; read_index < rr_uri_seen_count; ++read_index) {
+        if (!rr_uri_seen[read_index].seen_this_pass) continue;
+        if (write_index != read_index)
+            rr_uri_seen[write_index] = rr_uri_seen[read_index];
+        ++write_index;
+    }
+    rr_uri_seen_count = write_index;
+}
+
 static int rr_uri_changed_for_webview(void *widget, const char *uri) {
     unsigned int i;
     unsigned long hash;
-    if (!widget || !uri || !uri[0]) return 0;
-    hash = rr_hash_bounded_uri(uri);
+    int has_uri = uri && uri[0];
+    if (!widget) return 0;
+    hash = has_uri ? rr_hash_bounded_uri(uri) : 0ul;
     for (i = 0u; i < rr_uri_seen_count; ++i) {
         if (rr_uri_seen[i].widget != widget) continue;
+        rr_uri_seen[i].seen_this_pass = 1u;
         if (rr_uri_seen[i].uri_hash == hash) return 0;
         rr_uri_seen[i].uri_hash = hash;
-        return 1;
+        return has_uri;
     }
     if (rr_uri_seen_count >= RR_MAX_TRACKED_WEBVIEWS) {
         ++rr_uri_seen_overflow;
@@ -458,8 +478,9 @@ static int rr_uri_changed_for_webview(void *widget, const char *uri) {
     }
     rr_uri_seen[rr_uri_seen_count].widget = widget;
     rr_uri_seen[rr_uri_seen_count].uri_hash = hash;
+    rr_uri_seen[rr_uri_seen_count].seen_this_pass = 1u;
     ++rr_uri_seen_count;
-    return 1;
+    return has_uri;
 }
 
 static void rr_log_webview_uri(const char *source, unsigned int index,
@@ -895,6 +916,7 @@ static int rr_probe_tick(void *unused) {
     (void)unused;
 
     ++rr_probe_passes;
+    rr_reset_uri_seen_flags();
     rr_window_count = 0u;
     rr_widget_count = 0u;
     rr_webview_count = 0u;
@@ -922,6 +944,7 @@ static int rr_probe_tick(void *unused) {
         }
     }
     if (windows && rr_list_free) rr_list_free(windows);
+    rr_prune_unseen_uri_webviews();
 
     if (rr_selected_webview && rr_webview_get_document &&
         rr_document_get_body && rr_dom_node_get_text && rr_g_free) {
