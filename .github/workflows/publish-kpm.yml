@@ -59,7 +59,7 @@ jobs:
         run: |
           set -eu
           installer="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
-          grep -Fq 'TOOLS_VERSION=1.1.217' "$installer"
+          grep -Fq 'TOOLS_VERSION=1.1.218' "$installer"
           grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$installer"
           grep -Fq 'sha256sum -c' "$installer"
           grep -Fq 'activation=deferred-next-kppmods-start' "$installer"
@@ -75,6 +75,7 @@ jobs:
         run: |
           set -eu
           sh scripts/test_probe_installer_diagnostics.sh
+          sh scripts/test_probe_runtime_diagnostic.sh
       - name: Test KPP watchdog and recovery launcher
         run: |
           set -eu
@@ -368,6 +369,11 @@ jobs:
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
+          test -s kpm/package/scriptlets/RR-Probe-Runtime-Diagnostic.sh
+          grep -Fq 'install-launcher|RR-Probe-Runtime-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'RR-Probe-Runtime-Diagnostic.sh' kpm/package/uninstall.sh
+          grep -Fq 'rr-probe-runtime-diagnostic-complete' kpm/package/install.sh
+          grep -Fq 'rr-probe-runtime-diagnostic-complete' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/KPP-Recovery.sh
           test -s kpm/package/files/kppmods-recovery/common.sh
           test -s kpm/package/files/kppmods-recovery/watchdog.sh
@@ -769,6 +775,7 @@ jobs:
           grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
           test "$(wc -l < "$RUNNER_TEMP/rr-webview-probe-payload-files.txt" | tr -d ' ')" = "2"
           grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/RR-Probe-Runtime-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPP-Recovery.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kppmods-recovery/common.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kppmods-recovery/watchdog.sh' dist/PACKAGE-CONTENTS.txt
@@ -829,7 +836,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute, a follow-up after about two minutes, and an immediate report when WebReader first detects a visible Royal Road URL—even while chapter text is loading. A successful page-text capture also triggers a report. Full URL reports may contain sensitive query parameters. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
+            --notes "Royal Road Kindle Tools package with bundled private Dropbox report-upload helpers and the manual KOReader Dropbox plugin. Includes a one-pass raw KPP/WebKit process snapshot and a dual-process KPPMainApp/WebReader diagnostic. The native probe logs full WebView URLs when navigation changes (paths, query strings and fragments; bounded to 4096 bytes per URL), sends an initial automatic Dropbox report after about one minute, a follow-up after about two minutes, and an immediate report when WebReader first detects a visible Royal Road URL—even while chapter text is loading. A successful page-text capture also triggers a report. Full URL reports may contain sensitive query parameters. Includes a one-time read-only Royal Road probe runtime diagnostic that compares the SDK source-store extension, active immutable runtime-cache copy, live KPP broker enabled/available state and the exact shared library mapped into running KPPMainApp/WebReader processes. It uploads the report to Dropbox without changing KPP Mods state or restarting the Kindle, and removes its launcher only after confirmed upload. Legacy Dropbox setup/test launchers are retired. The Rav Zvi USB Overlay Fix remains a separate package. Batch Preparation remains optional."
       - name: Update KPM repository manifest
         # Publish only from a PR-merged event targeting main. A simultaneous push event
         # remains validation-only and cannot race this release.

@@ -38,6 +38,12 @@ install_scriptlet() {
     say "Royal Road WebView Probe source files are verified; not reinstalling its completed one-time launcher."
     return 0
   fi
+  if [ "$(basename "$DEST")" = "RR-Probe-Runtime-Diagnostic.sh" ] &&
+     [ -s "$DROPBOX_ROOT/kppmods/rr-probe-runtime-diagnostic-complete" ]; then
+    rm -f "$DEST"
+    say "Royal Road probe runtime diagnostic already uploaded; not reinstalling its one-time launcher."
+    return 0
+  fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     say "Already current; leaving unchanged: $(basename "$DEST")"
     return 0
