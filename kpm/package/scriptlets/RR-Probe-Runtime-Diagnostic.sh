@@ -119,13 +119,12 @@ if [ -x "$KPPMOD_CLI" ]; then
   capture_command() {
     LABEL="$1"
     shift
-    if [ -n "$TIMEOUT_BIN" ]; then
-      OUTPUT="$("$TIMEOUT_BIN" 8 "$@" 2>&1)"
-      RC=$?
-    else
-      OUTPUT="$("$@" 2>&1)"
-      RC=$?
+    if [ -z "$TIMEOUT_BIN" ]; then
+      say "COMMAND label=$LABEL skipped=timeout-utility-unavailable"
+      return 0
     fi
+    OUTPUT="$("$TIMEOUT_BIN" 8 "$@" 2>&1)"
+    RC=$?
     say "COMMAND label=$LABEL exit_code=$RC"
     printf '%s\n' "$OUTPUT" | head -c 8192 >> "$TEMP"
     printf '\n' >> "$TEMP"
