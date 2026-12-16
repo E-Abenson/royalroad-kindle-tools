@@ -401,6 +401,11 @@ jobs:
           grep -Fq 'RR_WAIT_REPEAT_INTERVAL_PASSES 24u' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_FOLLOWUP_UPLOAD_PASSES 48u' scripts/native/rr_webview_probe.c
           grep -Fq 'RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS 3u' scripts/native/rr_webview_probe.c
+          grep -Fq 'RR_URL_UPLOAD_RETRY_PASSES 24u' scripts/native/rr_webview_probe.c
+          grep -Fq 'RR_MAX_URL_UPLOAD_ATTEMPTS 3u' scripts/native/rr_webview_probe.c
+          grep -Fq 'rr_should_start_url_auto_upload' scripts/native/rr_webview_probe.c
+          grep -Fq 'first visible Royal Road URL detected' scripts/native/rr_webview_probe.c
+          grep -Fq 'test_url_upload_is_triggered_once_when_webreader_sees_royalroad' scripts/native/test_rr_webview_probe.c
           grep -Fq 'rr_should_continue_probe' scripts/native/rr_webview_probe.c
           grep -Fq 'rr_should_log_wait_notice' scripts/native/rr_webview_probe.c
           grep -Fq 'g_spawn_command_line_async' scripts/native/rr_webview_probe.c

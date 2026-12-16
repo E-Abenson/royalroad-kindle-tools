@@ -1,7 +1,8 @@
 #!/bin/sh
 # KPP-RAW-RUNTIME-SNAPSHOT-V3
-# One short, read-only snapshot. All interpretation is performed off-device.
-# No page data, memory, command lines, environments, or browser databases are read.
+# One short, read-only process/WebKit/X11 snapshot. All interpretation is performed off-device.
+# This shell collector does not inspect page data, process memory, command lines, environments, or browser databases.
+# It includes bounded full WebView URI records emitted by the optional native probe; query strings may contain sensitive values.
 
 DOCS="/mnt/us/documents"
 HELPER_DIR="/mnt/us/.royalroadtools/dropbox-uploader"

@@ -42,6 +42,8 @@ extern void *dlsym(void *handle, const char *symbol);
 #define RR_WAIT_REPEAT_INTERVAL_PASSES 24u
 #define RR_FOLLOWUP_UPLOAD_PASSES 48u
 #define RR_MAX_FOLLOWUP_UPLOAD_ATTEMPTS 3u
+#define RR_URL_UPLOAD_RETRY_PASSES 24u
+#define RR_MAX_URL_UPLOAD_ATTEMPTS 3u
 #define RR_TEXT_SAMPLE_MAX 768u
 #define RR_URI_LOG_MAX 4096u
 #define RR_MAX_TRACKED_WEBVIEWS 8u
@@ -91,6 +93,10 @@ static unsigned int rr_wait_upload_started;
 static unsigned int rr_success_upload_started;
 static unsigned int rr_followup_upload_started;
 static unsigned int rr_followup_upload_attempts;
+static unsigned int rr_royalroad_url_seen;
+static unsigned int rr_url_upload_started;
+static unsigned int rr_url_upload_attempts;
+static unsigned int rr_url_upload_last_attempt_pass;
 
 static const struct kppmod_api_v2 *rr_api;
 static const struct kppmod_context_v2 *rr_context;
@@ -519,6 +525,10 @@ static void rr_consider_webview(void *widget) {
                            allocation.width, allocation.height);
     }
 
+    if (visible && mapped && royalroad && allocation.width > 0 &&
+        allocation.height > 0) {
+        rr_royalroad_url_seen = 1u;
+    }
     if (!visible || !mapped || !royalroad) return;
     if (allocation.width <= 0 || allocation.height <= 0) {
         ++rr_webview_zero_area_count;
@@ -765,6 +775,46 @@ static void rr_start_followup_auto_diagnostic_upload(void) {
     }
 }
 
+
+static int rr_should_start_url_auto_upload(const char *process,
+        unsigned int royalroad_url_seen, unsigned int passes,
+        unsigned int already_started, unsigned int attempts,
+        unsigned int last_attempt_pass, unsigned int success_started) {
+    if (!rr_equal(process, "webreader") || !royalroad_url_seen ||
+        already_started || success_started ||
+        attempts >= RR_MAX_URL_UPLOAD_ATTEMPTS) {
+        return 0;
+    }
+    if (attempts == 0u) return 1;
+    return passes >= last_attempt_pass &&
+           passes - last_attempt_pass >= RR_URL_UPLOAD_RETRY_PASSES;
+}
+
+static void rr_start_url_auto_diagnostic_upload(void) {
+    if (!rr_should_start_url_auto_upload(
+            rr_context ? rr_context->process : (const char *)0,
+            rr_royalroad_url_seen, rr_probe_passes, rr_url_upload_started,
+            rr_url_upload_attempts, rr_url_upload_last_attempt_pass,
+            rr_success_upload_started)) {
+        return;
+    }
+    ++rr_url_upload_attempts;
+    rr_url_upload_last_attempt_pass = rr_probe_passes;
+    if (!rr_spawn_command_line_async) {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 URL auto-upload unavailable: GLib spawn API missing; will retry");
+        return;
+    }
+    if (rr_spawn_command_line_async(RR_AUTO_DIAGNOSTIC_COMMAND, (void **)0)) {
+        rr_url_upload_started = 1u;
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 auto-upload scheduled: first visible Royal Road URL detected");
+    } else {
+        rr_api->log(rr_context, RR_LOG_INFO,
+                    "RRWVPROBE v10 URL auto-upload failed to start; will retry");
+    }
+}
+
 static void rr_start_auto_diagnostic_upload(int sample_found) {
     unsigned int *started = sample_found
         ? &rr_success_upload_started : &rr_wait_upload_started;
@@ -1005,8 +1055,11 @@ static int rr_probe_tick(void *unused) {
         }
         /* URI and GTK inspection still work; keep collecting full URLs even
          * when this WebKit build lacks the legacy DOM text APIs. */
+        rr_start_url_auto_diagnostic_upload();
         return rr_should_continue_probe(0, 1);
     }
+
+    rr_start_url_auto_diagnostic_upload();
 
     if (rr_should_log_wait_notice(rr_probe_passes)) {
         if (!rr_webview_count) {
