@@ -878,7 +878,7 @@ static void rr_resolve_scan_apis(void) {
         RR_RTLD_DEFAULT, "g_spawn_command_line_async");
 }
 
-/* Poll while WebReader remains alive; write URI snapshots every minute. */
+/* Poll every 2.5 seconds; log a full URI only when a WebView navigates. */
 static int rr_probe_tick(void *unused) {
     struct rr_glist *windows;
     struct rr_glist *item;
