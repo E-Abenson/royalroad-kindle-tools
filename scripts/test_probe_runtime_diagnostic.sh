@@ -19,6 +19,9 @@ for required in \
   "kppmod_list" \
   "kppmod_health" \
   "PROBE_MODULE_MAP" \
+  "PROBE_MAPPED_OBJECT_SHA256" \
+  "PROBE_MAPPED_OBJECT_MARKER" \
+  "/map_files/" \
   "RRWVPROBE" \
   "SOURCE_RUNTIME_COMPARISON" \
   "dropbox-auto-upload.sh" \
