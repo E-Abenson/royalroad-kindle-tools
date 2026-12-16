@@ -74,7 +74,9 @@ say "- Captures process state, memory-size fields, thread count, raw /proc/PID/s
 say "- Captures X11 top-level client window IDs, process IDs and WM_CLASS using one bounded read-only X11 query."
 say "- Reads only local X11 socket metadata and matching file-descriptor links for candidate processes."
 say "- The raw collector does not read /proc/PID/mem, cmdline, environ, page URLs, window titles, cookies, browser databases, HTML, DOM, JavaScript values or page text."
-say "- Separately, the optional native probe may record at most 768 bytes of text from a visible Royal Road WebView in KPPMainApp or webreader; it checks the host internally and never logs the URL."
+say "- The native probe logs full WebKit URIs for up to 8 views in KPPMainApp or webreader every minute, including paths, query strings and fragments (maximum 4096 bytes per URI)."
+say "- Full URLs can contain private identifiers or sensitive query parameters; treat this report as sensitive."
+say "- Separately, the native probe may record at most 768 bytes of text from a visible Royal Road WebView; it does not access cookies."
 say "- The native probe does not access cookies, execute JavaScript, or modify the DOM."
 say "- Does not run Python, ELF inspection, disassembly, hashing, recursive filesystem scans, network discovery, LIPC writes or browser actions."
 say "- The authenticated Dropbox uploader runs once, only after the report has been saved."
@@ -242,6 +244,11 @@ if [ -d "$NATIVE_STATUS_DIR" ]; then
       say "NATIVE_STATUS_FILE $(basename "$STATUS")"
       tail -n 80 "$STATUS" 2>/dev/null | while IFS= read -r LINE; do
         case "$LINE" in
+          *"RRWVPROBE v10 webview-uri "*)
+            # Full URIs were explicitly requested for diagnosis. Preserve query strings,
+            # even when they contain words that would suppress ordinary native log lines.
+            say "NATIVE_STATUS $LINE"
+            ;;
           *token*|*TOKEN*|*password*|*PASSWORD*|*secret*|*SECRET*|*authorization*|*Authorization*)
             say "NATIVE_STATUS [sensitive-looking line suppressed]"
             ;;
