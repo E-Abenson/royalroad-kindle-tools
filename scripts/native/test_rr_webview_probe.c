@@ -120,6 +120,25 @@ static void capture_uri_log(const struct kppmod_context_v2 *context,
     snprintf(captured_uri_log, sizeof(captured_uri_log), "%s", message);
 }
 
+static void test_uri_change_detection_logs_only_navigation_changes(void) {
+    static int widget_a, widget_b;
+    const char *first =
+        "https://www.royalroad.com/fiction/12345/example/chapter/67890/"
+        "chapter-title?token=diagnostic-value&filter=all#chapter";
+    const char *second =
+        "https://www.royalroad.com/fiction/12345/example/chapter/67891/next";
+    rr_uri_seen_count = 0u;
+    rr_uri_seen_overflow = 0u;
+
+    assert(rr_uri_changed_for_webview(&widget_a, first) == 1);
+    assert(rr_uri_changed_for_webview(&widget_a, first) == 0);
+    assert(rr_uri_changed_for_webview(&widget_a, second) == 1);
+    assert(rr_uri_changed_for_webview(&widget_a, second) == 0);
+    assert(rr_uri_changed_for_webview(&widget_b, first) == 1);
+    assert(rr_uri_seen_count == 2u);
+    assert(rr_uri_seen_overflow == 0u);
+}
+
 static void test_full_uri_is_logged_with_path_query_and_fragment(void) {
     static const char url[] =
         "https://www.royalroad.com/fiction/12345/example/chapter/67890/"
@@ -135,18 +154,9 @@ static void test_full_uri_is_logged_with_path_query_and_fragment(void) {
 
     rr_api = &api;
     rr_context = &context;
-    rr_uri_snapshot_count = 1u;
-    rr_uri_snapshot_overflow = 0u;
-    rr_uri_snapshots[0].uri = url;
-    rr_uri_snapshots[0].index = 2u;
-    rr_uri_snapshots[0].visible = 1u;
-    rr_uri_snapshots[0].mapped = 1u;
-    rr_uri_snapshots[0].royalroad_host = 1u;
-    rr_uri_snapshots[0].width = 600;
-    rr_uri_snapshots[0].height = 800;
     captured_uri_log[0] = '\0';
 
-    rr_log_webview_uris();
+    rr_log_webview_uri(url, 2u, 1u, 1u, 1u, 600, 800);
 
     assert(strstr(captured_uri_log, url) != (char *)0);
     assert(strstr(captured_uri_log, "uri_truncated=no") != (char *)0);
@@ -178,6 +188,7 @@ int main(void) {
     test_followup_upload_is_delayed_and_bounded();
     test_auto_upload_one_shot_guards();
     test_royalroad_host_matching();
+    test_uri_change_detection_logs_only_navigation_changes();
     test_full_uri_is_logged_with_path_query_and_fragment();
     test_uri_log_is_bounded_and_sanitizes_controls();
     test_whitespace_and_quote_normalization();
