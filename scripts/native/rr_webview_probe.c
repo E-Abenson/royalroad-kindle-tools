@@ -585,11 +585,9 @@ static void rr_log_webview_uris(void) {
     for (i = 0u; i < rr_uri_snapshot_count; ++i) {
         const struct rr_webview_uri_snapshot *snapshot = &rr_uri_snapshots[i];
         const char *source = snapshot->uri ? snapshot->uri : "";
-        char uri[RR_URI_LOG_MAX + 1u];
         char message[RR_URI_LOG_MAX + 512u];
         unsigned long source_bytes = rr_bounded_string_length(source);
-        unsigned int copied = rr_copy_bounded_uri(uri, sizeof(uri), source);
-        unsigned int used = 0u;
+        unsigned int used = 0u, copied;
         message[0] = '\0';
         rr_text(message, &used, sizeof(message), "RRWVPROBE v10 webview-uri process=");
         rr_text(message, &used, sizeof(message),
@@ -611,9 +609,16 @@ static void rr_log_webview_uris(void) {
         rr_text(message, &used, sizeof(message), " uri_bytes=");
         rr_number(message, &used, sizeof(message), source_bytes);
         rr_text(message, &used, sizeof(message), " uri_truncated=");
-        rr_text(message, &used, sizeof(message), source_bytes > copied ? "yes" : "no");
+        rr_text(message, &used, sizeof(message),
+                source_bytes > RR_URI_LOG_MAX ? "yes" : "no");
         rr_text(message, &used, sizeof(message), " uri=");
-        rr_text(message, &used, sizeof(message), copied ? uri : "(empty)");
+        copied = rr_copy_bounded_uri(message + used,
+                                     RR_URI_LOG_MAX + 1u, source);
+        if (copied) {
+            used += copied;
+        } else {
+            rr_text(message, &used, sizeof(message), "(empty)");
+        }
         rr_api->log(rr_context, RR_LOG_INFO, message);
     }
     if (rr_uri_snapshot_overflow) {
