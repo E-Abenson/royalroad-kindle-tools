@@ -74,7 +74,7 @@ say "- Captures process state, memory-size fields, thread count, raw /proc/PID/s
 say "- Captures X11 top-level client window IDs, process IDs and WM_CLASS using one bounded read-only X11 query."
 say "- Reads only local X11 socket metadata and matching file-descriptor links for candidate processes."
 say "- The raw collector does not read /proc/PID/mem, cmdline, environ, page URLs, window titles, cookies, browser databases, HTML, DOM, JavaScript values or page text."
-say "- The native probe logs full WebKit URIs for up to 8 views in KPPMainApp or webreader every minute, including paths, query strings and fragments (maximum 4096 bytes per URI)."
+say "- The native probe logs a full WebKit URI whenever one of up to 8 tracked views changes, including paths, query strings and fragments (maximum 4096 bytes per URI)."
 say "- Full URLs can contain private identifiers or sensitive query parameters; treat this report as sensitive."
 say "- Separately, the native probe may record at most 768 bytes of text from a visible Royal Road WebView; it does not access cookies."
 say "- The native probe does not access cookies, execute JavaScript, or modify the DOM."
