@@ -140,8 +140,12 @@ cleanup() {
   [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_DIR"
   [ "$INSTALL_STAGE_CREATED" -eq 0 ] || rm -rf "$INSTALL_STAGE"
   if [ "$BACKUP_MOVED" -eq 1 ] && [ -d "$BACKUP_DIR" ]; then
-    rm -rf "$EXTENSION_DIR"
-    mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
+    if [ "$ACTIVATION_STARTED" -eq 0 ]; then
+      rm -rf "$EXTENSION_DIR"
+      mv "$BACKUP_DIR" "$EXTENSION_DIR" 2>/dev/null || true
+    else
+      say "The previous verified probe source is preserved at $BACKUP_DIR; automatic rollback was not attempted after KPP activation began."
+    fi
   fi
   if [ "$LOCK_OWNED" -eq 1 ]; then
     rm -f "$STATUS_FILE"
@@ -189,8 +193,8 @@ if [ "$WORKER_MODE" -eq 0 ]; then
     echo "The probe installer is already running." >&2
     exit 1
   }
-  say "Starting detached source-store-only probe installation."
-  screen_status "Preparing safe install"
+  say "Starting detached probe refresh using the supported KPP Mods runtime activation."
+  screen_status "Preparing probe refresh"
   setsid /bin/sh -c 'sleep 2; exec /bin/sh "$1" --worker' sh "$SELF" \
     </dev/null >/dev/null 2>&1 &
   exit 0
@@ -365,9 +369,9 @@ recover_legacy_extension_artifacts() {
 }
 recover_legacy_extension_artifacts "$EXTENSION_PARENT" source 1
 if [ -d "$RUNTIME_EXTENSION_PARENT" ]; then
-  recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0
+  say "The active runtime cache will be refreshed by KPP Mods itself; the installer will not edit that cache directly."
 else
-  say "The active runtime extension directory is not present; the installer will not create or rebuild the live cache."
+  say "No current runtime extension directory was found; KPP Mods startup will prepare the cache from the SDK source store."
 fi
 
 PREINSTALL_LIST="$("$KPPMOD_CLI" list 2>&1)" || fail "Could not inspect the current KPP Mods extension list: $PREINSTALL_LIST"
