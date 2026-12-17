@@ -140,6 +140,14 @@ recover_legacy_extension_artifacts "$RUNTIME_PARENT" runtime 0
 [ -s "$PROBE_DIR/legacy-extension-artifacts/runtime/.royalroad-webview-probe.backup.66666.999994/manifest.json" ]
 [ ! -e "$RUNTIME_PARENT/.royalroad-webview-probe.backup.66666" ]
 
+# The installer must leave the immutable runtime cache to KPP Mods' own
+# --prepare-runtime operation rather than moving files out of the active cache.
+if grep -Fq 'recover_legacy_extension_artifacts "$RUNTIME_EXTENSION_PARENT" runtime 0' "$INSTALLER"; then
+  echo "The probe installer still edits the active runtime cache directly." >&2
+  exit 1
+fi
+grep -Fq 'runtime_cache=verified-r4' "$INSTALLER"
+
 # Case 7: the KPM install hook must redeploy the repair launcher for an old
 # r2 marker, then retire it after the deferred safe-install marker is recorded.
 INSTALL_HOOK="kpm/package/install.sh"
@@ -180,12 +188,12 @@ cmp -s "$SOURCE" "$DEST" || {
 printf '%s\n' '{"version": "1.0.8-r4"}' > "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json"
 cat > "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" <<'MARKER'
 installed_version=1.0.8-r4
-runtime_recovery_schema=deferred-activation-no-live-cache-mutation-v1
+runtime_recovery_schema=runtime-refresh-verified-v1
 extension_id=royalroad-webview-probe
 native_target=kppmainapp+webreader
 enabled=false
-activation=deferred-next-kppmods-start
-runtime_cache=unchanged
+activation=official-kppmods-start
+runtime_cache=verified-r4
 MARKER
 printf '%s\n' 'old launcher' > "$DEST"
 install_scriptlet "$SOURCE" "$DEST"
