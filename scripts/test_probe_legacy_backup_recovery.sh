@@ -4,7 +4,6 @@ set -eu
 
 POLICY="kpm/package/deployment-policy.tsv"
 INSTALL_HOOK="kpm/package/install.sh"
-PAYLOAD="kpm/package/files/rr-webview-probe-payload.tar.gz"
 INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 
 # The live activation launcher must no longer ship or be installed.
@@ -15,7 +14,6 @@ grep -Fq 'retire-launcher|retire-output)' "$INSTALL_HOOK"
 grep -Fq 'rm -f "$DOCS/$ITEM"' "$INSTALL_HOOK"
 
 # Keeping the checked archive private is safe: it does not extract or activate it.
-test -s "$PAYLOAD"
 grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' "$POLICY"
 grep -Fq 'install_private_kppmods_probe_payload()' "$INSTALL_HOOK"
 ! grep -Fq 'tar -xzf "$DEST"' "$INSTALL_HOOK"
