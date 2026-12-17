@@ -21,20 +21,25 @@ for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
 done
 
 # Probe installation must never mutate the live runtime cache or trigger a KPP reload.
-grep -Fq 'TOOLS_VERSION=1.1.218' "$PROBE_INSTALLER"
+grep -Fq 'TOOLS_VERSION=1.1.219' "$PROBE_INSTALLER"
 grep -Fq 'PROBE_VERSION=1.0.8-r4' "$PROBE_INSTALLER"
-grep -Fq 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1' "$PROBE_INSTALLER"
+grep -Fq 'RECOVERY_SCHEMA=runtime-refresh-verified-v1' "$PROBE_INSTALLER"
 grep -Fq 'sha256sum -c' "$PROBE_INSTALLER"
-grep -Fq 'Saved royalroad-webview-probe as disabled for the next KPP Mods start.' "$PROBE_INSTALLER"
-grep -Fq 'runtime_cache=unchanged' "$PROBE_INSTALLER"
-grep -Fq 'activation=deferred-next-kppmods-start' "$PROBE_INSTALLER"
+grep -Fq 'sync_probe_disabled_state' "$PROBE_INSTALLER"
+grep -Fq 'activation=official-kppmods-start' "$PROBE_INSTALLER"
+grep -Fq 'runtime_cache=verified-r4' "$PROBE_INSTALLER"
+grep -Fq 'process_maps_probe' "$PROBE_INSTALLER"
+grep -Fq 'cmp -s "$EXTENSION_DIR/manifest.json" "$RUNTIME_EXTENSION_DIR/manifest.json"' "$PROBE_INSTALLER"
+grep -Fq '/bin/sh "$SDK_RUN" "$SDK_START"' "$PROBE_INSTALLER"
 grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$PROBE_INSTALLER"
 grep -Fq 'FAILURE_DIAGNOSTICS_BEGIN' "$PROBE_INSTALLER"
 grep -Fq 'FAILURE_DIAGNOSTICS_END' "$PROBE_INSTALLER"
 grep -Fq 'upstart-kppmainapp' "$PROBE_INSTALLER"
 grep -Fq 'kppmod-health' "$PROBE_INSTALLER"
 grep -Fq 'kppmod-list' "$PROBE_INSTALLER"
-! grep -Eq '^[[:space:]]*("[^"]*kppmod"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart)|[^#]*--prepare-runtime)' "$PROBE_INSTALLER"
+! grep -Eq '^[[:space:]]*("[^"]*kppmod"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart))' "$PROBE_INSTALLER"
+grep -Fq 'kppmod --prepare-runtime' "$PROBE_INSTALLER"
+grep -Fq '"$runtime/bin/kppmod" reload "$@"' "$PROBE_INSTALLER"
 grep -Fq 'flock -x 8' "$PROBE_INSTALLER"
 grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$PROBE_INSTALLER"
 test "$(grep -Fc 'rm -f "$SELF"' "$PROBE_INSTALLER")" -eq 1
@@ -98,4 +103,4 @@ EXPECTED='["hide-help","royalroad-webview-probe"]'
 grep -Fq 'sh scripts/test_probe_installer_diagnostics.sh' "$WORKFLOW"
 grep -Fq 'sh scripts/test_kppmods_recovery.sh' "$WORKFLOW"
 
-echo "Verified deferred/no-restart probe installation, safe-mode extension selection, independent KPP watchdog, visible recovery status, and retained core-file backup."
+echo "Verified source-store probe refresh, preserved broker setting, official KPP Mods runtime activation, mapped-library checks, independent watchdog, visible recovery status, and retained core-file backup."
