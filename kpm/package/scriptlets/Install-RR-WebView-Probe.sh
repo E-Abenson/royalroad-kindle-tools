@@ -463,11 +463,130 @@ printf '%s\n' "$NEXT_DISABLED" > "$TEMP_STATE" || fail "Could not stage the safe
 chmod 600 "$TEMP_STATE" || fail "Could not protect the safe disabled state."
 mv -f "$TEMP_STATE" "$DISABLED_FILE" || fail "Could not atomically save the safe disabled state."
 TEMP_STATE=
-say "Saved royalroad-webview-probe as disabled for the next KPP Mods start."
-say "The running broker, active runtime cache, KPPMainApp and WebReader were not restarted or reconfigured."
+EXPECTED_PROBE_ENABLED="$PREINSTALL_PROBE_ENABLED"
+say "Saved KPP Mods disabled.json consistently with the live broker: probe enabled=$EXPECTED_PROBE_ENABLED."
+flock -u 8 || fail "Could not release the KPP Mods state lock before runtime activation."
+exec 8>&-
+
+screen_status "Refreshing KPP runtime"
+[ -s "$SDK_ACTIVATE" ] && [ -s "$SDK_RUN" ] ||
+  fail "The SDK activation or command runner is missing; the new probe source remains staged."
+/bin/sh "$SDK_ACTIVATE" || fail "The eInk SDK could not be activated for this boot."
+[ -s "$SDK_ENV" ] || fail "The SDK environment is missing after activation."
+. "$SDK_ENV"
+KPPMOD_CLI="$(command -v kppmod 2>/dev/null || :)"
+[ -n "$KPPMOD_CLI" ] && [ -x "$KPPMOD_CLI" ] ||
+  fail "The KPP Mods command is unavailable after SDK activation."
+[ -s "$SDK_START" ] && [ -x "$SDK_START" ] ||
+  fail "The official KPP Mods startup helper is unavailable after SDK activation."
+grep -Fq 'kppmod --prepare-runtime' "$SDK_START" ||
+  fail "The startup helper is missing the reviewed KPP Mods runtime preparation command."
+grep -Fq '"$runtime/bin/kppmod" reload "$@"' "$SDK_START" ||
+  fail "The startup helper is missing the reviewed KPP Mods process reload command."
+
+ACTIVATION_STARTED=1
+say "Starting the official KPP Mods startup helper. It prepares the active runtime cache from the SDK source store, then reloads KPP."
+say "KPPMainApp/WebReader restart is expected; open browser navigation will be cleared."
+/bin/sh "$SDK_RUN" "$SDK_START" >>"$LOG" 2>&1 </dev/null &
+STARTUP_PID=$!
+
+screen_status "Waiting for KPP Mods"
+STARTUP_WAIT=0
+BROKER_READY=0
+while [ "$STARTUP_WAIT" -lt 180 ]; do
+  HEALTH_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1 || :)"
+  case "$HEALTH_OUTPUT" in
+    *'"ready":true'*) BROKER_READY=1; break ;;
+  esac
+  if [ "$((STARTUP_WAIT % 10))" -eq 0 ]; then
+    say "Waiting for KPP Mods broker: elapsed $STARTUP_WAIT seconds; health=$HEALTH_OUTPUT"
+    screen_status "Waiting for KPP Mods"
+  fi
+  sleep 1
+  STARTUP_WAIT=$((STARTUP_WAIT + 1))
+done
+[ "$BROKER_READY" -eq 1 ] ||
+  fail "KPP Mods did not become ready after runtime preparation. The previous source backup is preserved; inspect the recovery report."
+
+POSTINSTALL_LIST="$("$KPPMOD_CLI" list 2>&1)" ||
+  fail "Could not read KPP Mods extension state after refresh: $POSTINSTALL_LIST"
+POSTINSTALL_PROBE_ENTRY="$(printf '%s\n' "$POSTINSTALL_LIST" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
+case "$EXPECTED_PROBE_ENABLED:$POSTINSTALL_PROBE_ENTRY" in
+  true:*'"enabled":true'*'"available":true'*) ;;
+  false:*'"enabled":false'*'"available":true'*) ;;
+  *) fail "The live broker did not preserve the probe's enabled/available state after refresh: $POSTINSTALL_PROBE_ENTRY" ;;
+esac
+
+RUNTIME_LINK="$(readlink "$RUNTIME_CURRENT" 2>/dev/null || :)"
+case "$RUNTIME_LINK" in
+  runtimes/runtime.*) RUNTIME_ROOT="/var/local/kppmods/$RUNTIME_LINK" ;;
+  /var/local/kppmods/runtimes/runtime.*) RUNTIME_ROOT="$RUNTIME_LINK" ;;
+  *) fail "The active KPP Mods runtime symlink has an unexpected target: $RUNTIME_LINK" ;;
+esac
+RUNTIME_EXTENSION_DIR="$RUNTIME_ROOT/lib/kppmods/extensions/royalroad-webview-probe"
+RUNTIME_MODULE="$RUNTIME_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so"
+SOURCE_MODULE="$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so"
+[ -s "$RUNTIME_EXTENSION_DIR/manifest.json" ] && [ -s "$RUNTIME_MODULE" ] ||
+  fail "The rebuilt active runtime cache does not contain the probe."
+grep -Fq '"version": "1.0.8-r4"' "$RUNTIME_EXTENSION_DIR/manifest.json" ||
+  fail "The active runtime cache manifest is not r4."
+cmp -s "$EXTENSION_DIR/manifest.json" "$RUNTIME_EXTENSION_DIR/manifest.json" ||
+  fail "The SDK source-store and active runtime manifests differ."
+SOURCE_SHA="$(sha256sum "$SOURCE_MODULE" | awk '{print $1}')"
+RUNTIME_SHA="$(sha256sum "$RUNTIME_MODULE" | awk '{print $1}')"
+[ -n "$SOURCE_SHA" ] && [ "$SOURCE_SHA" = "$RUNTIME_SHA" ] ||
+  fail "The active runtime native library hash differs from the verified source-store payload."
+say "Source-store and active-runtime native SHA-256 values match: $RUNTIME_SHA"
+
+KPPMAINAPP_MAPPED=not-expected
+WEBREADER_MAPPED=not-expected
+if [ "$EXPECTED_PROBE_ENABLED" = true ]; then
+  process_maps_probe() {
+    WANTED_COMM="$1"
+    MAPPED_PID=
+    for COMM_FILE in /proc/[0-9]*/comm; do
+      [ -r "$COMM_FILE" ] || continue
+      COMM_VALUE="$(cat "$COMM_FILE" 2>/dev/null || :)"
+      [ "$COMM_VALUE" = "$WANTED_COMM" ] || continue
+      CANDIDATE_PID="$(basename "$(dirname "$COMM_FILE")")"
+      if grep -F "$RUNTIME_MODULE" "/proc/$CANDIDATE_PID/maps" >/dev/null 2>&1; then
+        MAPPED_PID="$CANDIDATE_PID"
+        return 0
+      fi
+    done
+    return 1
+  }
+  KPPMAINAPP_MAPPED=0
+  WEBREADER_MAPPED=0
+  MAP_WAIT=0
+  while [ "$MAP_WAIT" -lt 120 ]; do
+    if [ "$KPPMAINAPP_WAS_RUNNING" -eq 1 ] && [ "$KPPMAINAPP_MAPPED" -eq 0 ] && process_maps_probe KPPMainApp; then
+      KPPMAINAPP_MAPPED=1
+      say "Verified r4 native library mapped in KPPMainApp pid=$MAPPED_PID."
+    fi
+    if [ "$WEBREADER_WAS_RUNNING" -eq 1 ] && [ "$WEBREADER_MAPPED" -eq 0 ] && process_maps_probe webreader; then
+      WEBREADER_MAPPED=1
+      say "Verified r4 native library mapped in WebReader pid=$MAPPED_PID."
+    fi
+    if { [ "$KPPMAINAPP_WAS_RUNNING" -eq 0 ] || [ "$KPPMAINAPP_MAPPED" -eq 1 ]; } &&
+       { [ "$WEBREADER_WAS_RUNNING" -eq 0 ] || [ "$WEBREADER_MAPPED" -eq 1 ]; }; then
+      break
+    fi
+    if [ "$((MAP_WAIT % 10))" -eq 0 ]; then
+      screen_status "Verifying browser modules"
+      say "Waiting for mapped r4 modules: elapsed $MAP_WAIT seconds; KPPMainApp=$KPPMAINAPP_MAPPED WebReader=$WEBREADER_MAPPED"
+    fi
+    sleep 1
+    MAP_WAIT=$((MAP_WAIT + 1))
+  done
+  [ "$KPPMAINAPP_WAS_RUNNING" -eq 0 ] || [ "$KPPMAINAPP_MAPPED" -eq 1 ] ||
+    fail "KPPMainApp did not map the refreshed r4 native library."
+  [ "$WEBREADER_WAS_RUNNING" -eq 0 ] || [ "$WEBREADER_MAPPED" -eq 1 ] ||
+    fail "WebReader did not map the refreshed r4 native library."
+fi
 
 if [ "$BACKUP_MOVED" -eq 1 ]; then
-  rm -rf "$BACKUP_DIR" || fail "The new probe is installed but its prior backup could not be retired."
+  rm -rf "$BACKUP_DIR" || fail "The runtime is verified but the previous source backup could not be retired."
   BACKUP_MOVED=0
 fi
 
@@ -475,19 +594,23 @@ fi
   printf 'installed_version=%s\n' "$PROBE_VERSION"
   printf 'runtime_recovery_schema=%s\n' "$RECOVERY_SCHEMA"
   printf 'extension_id=royalroad-webview-probe\n'
-  printf 'enabled=false\n'
+  printf 'enabled=%s\n' "$EXPECTED_PROBE_ENABLED"
   printf 'enabled_before_install=%s\n' "$PREINSTALL_PROBE_ENABLED"
   printf 'install_method=direct-sdk-source-store\n'
-  printf 'activation=deferred-next-kppmods-start\n'
-  printf 'runtime_cache=unchanged\n'
+  printf 'activation=official-kppmods-start\n'
+  printf 'runtime_cache=verified-r4\n'
+  printf 'source_sha256=%s\n' "$SOURCE_SHA"
+  printf 'runtime_sha256=%s\n' "$RUNTIME_SHA"
+  printf 'kppmainapp_mapping=%s\n' "$KPPMAINAPP_MAPPED"
+  printf 'webreader_mapping=%s\n' "$WEBREADER_MAPPED"
   printf 'native_target=kppmainapp+webreader\n'
   printf 'installed_at=%s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown)"
 } > "$PROBE_DIR/rr-webview-probe-installed"
 chmod 600 "$PROBE_DIR/rr-webview-probe-installed"
 
 INSTALL_SUCCEEDED=1
-say "SUCCESS: probe files are installed and verified in the KPP Mods source store."
-say "The probe is disabled for the next KPP Mods start. No live runtime-cache rebuild, appmgrd stop, KPPMainApp/WebReader restart, or broker configuration change was attempted."
-say "After KPP next starts normally, the extension should appear in Settings > Extensions as disabled. Enable it there only after a stable start."
-screen_status "Installed - activation deferred"
+say "SUCCESS: r4 is installed in both the SDK source store and the active KPP Mods runtime cache."
+say "The broker's pre-existing enabled state ($EXPECTED_PROBE_ENABLED) was preserved."
+say "KPP Mods prepared the runtime cache and reloaded the active processes through its official startup helper; no manual runtime file copy or KPP Mods package reinstall was used."
+screen_status "Probe r4 installed"
 exit 0
