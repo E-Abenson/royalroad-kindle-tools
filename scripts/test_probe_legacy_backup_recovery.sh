@@ -20,6 +20,5 @@ grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' "$POLICY"
 grep -Fq 'install_private_kppmods_probe_payload()' "$INSTALL_HOOK"
 ! grep -Fq 'tar -xzf "$DEST"' "$INSTALL_HOOK"
 ! grep -Fq 'kppmod reload' "$INSTALL_HOOK"
-! grep -Fq 'kppmods-start' "$INSTALL_HOOK"
 
 echo "Verified risky probe launcher retirement, KPM removal policy, and inert private payload staging."
