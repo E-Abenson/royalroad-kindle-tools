@@ -32,7 +32,7 @@ done
 test -s "$UPSTART" || { echo "FAIL: Upstart watchdog job file is missing." >&2; exit 1; }
 
 # The probe's install path may not switch/rebuild the live runtime or restart Kindle UI.
-must_contain "$PROBE" 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1'
+must_contain "$PROBE" 'RECOVERY_SCHEMA=runtime-refresh-verified-v1'
 must_contain "$PROBE" 'activation=deferred-next-kppmods-start'
 must_contain "$PROBE" 'runtime_cache=unchanged'
 must_contain "$PROBE" 'sha256sum -c'
