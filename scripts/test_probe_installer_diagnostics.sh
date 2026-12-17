@@ -20,15 +20,18 @@ for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   sh -n "$FILE"
 done
 
-# Probe installation must never mutate the live runtime cache or trigger a KPP reload.
+# KPP Mods, not the installer, must rebuild and reload its immutable runtime.
 grep -Fq 'TOOLS_VERSION=1.1.219' "$PROBE_INSTALLER"
 grep -Fq 'PROBE_VERSION=1.0.8-r4' "$PROBE_INSTALLER"
 grep -Fq 'RECOVERY_SCHEMA=runtime-refresh-verified-v1' "$PROBE_INSTALLER"
 grep -Fq 'sha256sum -c' "$PROBE_INSTALLER"
-grep -Fq 'sync_probe_disabled_state' "$PROBE_INSTALLER"
+grep -Fq 'PREINSTALL_PROBE_ENABLED' "$PROBE_INSTALLER"
+grep -Fq 'NEXT_DISABLED=' "$PROBE_INSTALLER"
 grep -Fq 'activation=official-kppmods-start' "$PROBE_INSTALLER"
 grep -Fq 'runtime_cache=verified-r4' "$PROBE_INSTALLER"
 grep -Fq 'process_maps_probe' "$PROBE_INSTALLER"
+grep -Fq 'activation=official-kppmods-start' "$PROBE_INSTALLER"
+grep -Fq 'runtime_cache=verified-r4' "$PROBE_INSTALLER"
 grep -Fq 'cmp -s "$EXTENSION_DIR/manifest.json" "$RUNTIME_EXTENSION_DIR/manifest.json"' "$PROBE_INSTALLER"
 grep -Fq '/bin/sh "$SDK_RUN" "$SDK_START"' "$PROBE_INSTALLER"
 grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$PROBE_INSTALLER"
