@@ -6,7 +6,7 @@ install-launcher|KPM-Update-All.sh
 install-launcher|KPP-WebKit-Process-Check.sh
 install-launcher|RR-Probe-Runtime-Diagnostic.sh
 install-launcher|Install-KPP-Mods.sh
-install-launcher|Install-RR-WebView-Probe.sh
+retire-launcher|Install-RR-WebView-Probe.sh
 install-launcher|KPP-Recovery.sh
 install-kppmods-probe-payload|royalroad-webview-probe
 install-kppmods-recovery|recovery-watchdog

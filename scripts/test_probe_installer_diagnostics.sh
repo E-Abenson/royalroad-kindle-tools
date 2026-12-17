@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-PROBE_INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 RECOVERY_LAUNCHER="kpm/package/scriptlets/KPP-Recovery.sh"
 RECOVERY_COMMON="kpm/package/files/kppmods-recovery/common.sh"
 RECOVERY_WATCHDOG="kpm/package/files/kppmods-recovery/watchdog.sh"
@@ -11,41 +10,20 @@ INSTALL_HOOK="kpm/package/install.sh"
 POLICY="kpm/package/deployment-policy.tsv"
 WORKFLOW=".github/workflows/publish-kpm.yml"
 
-for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$RECOVERY_CONF" "$KPP_SETUP" "$INSTALL_HOOK" "$POLICY"; do
   test -s "$FILE"
 done
-for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$KPP_SETUP" "$INSTALL_HOOK"; do
   sh -n "$FILE"
 done
 
-# KPP Mods, not the installer, must rebuild and reload its immutable runtime.
-grep -Fq 'TOOLS_VERSION=1.1.219' "$PROBE_INSTALLER"
-grep -Fq 'PROBE_VERSION=1.0.8-r4' "$PROBE_INSTALLER"
-grep -Fq 'RECOVERY_SCHEMA=runtime-refresh-verified-v1' "$PROBE_INSTALLER"
-grep -Fq 'sha256sum -c' "$PROBE_INSTALLER"
-grep -Fq 'PREINSTALL_PROBE_ENABLED' "$PROBE_INSTALLER"
-grep -Fq 'NEXT_DISABLED=' "$PROBE_INSTALLER"
-grep -Fq 'activation=official-kppmods-start' "$PROBE_INSTALLER"
-grep -Fq 'runtime_cache=verified-r4' "$PROBE_INSTALLER"
-grep -Fq 'process_maps_probe' "$PROBE_INSTALLER"
-grep -Fq 'activation=official-kppmods-start' "$PROBE_INSTALLER"
-grep -Fq 'runtime_cache=verified-r4' "$PROBE_INSTALLER"
-grep -Fq 'cmp -s "$EXTENSION_DIR/manifest.json" "$RUNTIME_EXTENSION_DIR/manifest.json"' "$PROBE_INSTALLER"
-grep -Fq '/bin/sh "$SDK_RUN" "$SDK_START"' "$PROBE_INSTALLER"
-grep -Fq 'Failure report saved locally; Dropbox upload queued in the background.' "$PROBE_INSTALLER"
-grep -Fq 'FAILURE_DIAGNOSTICS_BEGIN' "$PROBE_INSTALLER"
-grep -Fq 'FAILURE_DIAGNOSTICS_END' "$PROBE_INSTALLER"
-grep -Fq 'upstart-kppmainapp' "$PROBE_INSTALLER"
-grep -Fq 'kppmod-health' "$PROBE_INSTALLER"
-grep -Fq 'kppmod-list' "$PROBE_INSTALLER"
-! grep -Eq '^[[:space:]]*("[^"]*kppmod"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart))' "$PROBE_INSTALLER"
-grep -Fq 'kppmod --prepare-runtime' "$PROBE_INSTALLER"
-grep -Fq '"$runtime/bin/kppmod" reload "$@"' "$PROBE_INSTALLER"
-grep -Fq 'flock -x 8' "$PROBE_INSTALLER"
-grep -Fq 'mv -f "$TEMP_STATE" "$DISABLED_FILE"' "$PROBE_INSTALLER"
-test "$(grep -Fc 'rm -f "$SELF"' "$PROBE_INSTALLER")" -eq 1
+# The probe runtime refresh launcher is retired because it reloads KPP browser jobs.
+test ! -e kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+grep -Fqx 'retire-launcher|Install-RR-WebView-Probe.sh' "$POLICY"
+! grep -Fqx 'install-launcher|Install-RR-WebView-Probe.sh' "$POLICY"
+grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' "$POLICY"
 
 # Recovery service is independent of KPPMainApp and displays a visible fault.
 grep -Fq 'start on (started appmgrd or started kppmods)' "$RECOVERY_CONF"
@@ -106,4 +84,4 @@ EXPECTED='["hide-help","royalroad-webview-probe"]'
 grep -Fq 'sh scripts/test_probe_installer_diagnostics.sh' "$WORKFLOW"
 grep -Fq 'sh scripts/test_kppmods_recovery.sh' "$WORKFLOW"
 
-echo "Verified source-store probe refresh, preserved broker setting, official KPP Mods runtime activation, mapped-library checks, independent watchdog, visible recovery status, and retained core-file backup."
+echo "Verified retired probe activation launcher, independent watchdog, visible recovery status, and retained KPP core-file backup."
