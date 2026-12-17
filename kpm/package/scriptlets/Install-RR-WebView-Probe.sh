@@ -413,7 +413,7 @@ chmod 755 "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" || fail "Could not
 [ -s "$INSTALL_STAGE/manifest.json" ] && [ -s "$INSTALL_STAGE/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The staged source-store folder failed final verification."
 
-screen_status "Installing disabled probe"
+screen_status "Installing latest probe"
 if [ -e "$EXTENSION_DIR" ]; then
   mv "$EXTENSION_DIR" "$BACKUP_DIR" || fail "Could not preserve the previous probe version."
   BACKUP_MOVED=1
@@ -423,8 +423,8 @@ INSTALL_STAGE_CREATED=0
 [ -s "$EXTENSION_DIR/manifest.json" ] && [ -s "$EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] ||
   fail "The installed source-store folder failed verification."
 
-# Persist only the next-start disabled set. Leave the live broker and
-# runtime untouched while KPPMainApp/WebReader are running.
+# Reconcile saved state with the actual live broker choice before activation.
+# An earlier source-only installer may have left disabled.json out of sync.
 [ -d "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ] || fail "KPP Mods persistent state directory is missing."
 [ ! -L "$DISABLED_FILE" ] || fail "KPP Mods disabled state is a symbolic link."
 [ -d "$RUNTIME_STATE_DIR" ] && [ ! -L "$RUNTIME_STATE_DIR" ] || fail "KPP Mods runtime state directory is missing."
@@ -440,16 +440,24 @@ if [ -s "$DISABLED_FILE" ]; then
 else
   CURRENT_DISABLED='["fake-registration","koreader"]'
 fi
-if printf '%s\n' "$CURRENT_DISABLED" | grep -Fq '"royalroad-webview-probe"'; then
-  NEXT_DISABLED="$CURRENT_DISABLED"
+if [ "$PREINSTALL_PROBE_ENABLED" = true ]; then
+  NEXT_DISABLED="$(printf '%s\n' "$CURRENT_DISABLED" | sed \
+    -e 's/,"royalroad-webview-probe"//g' \
+    -e 's/"royalroad-webview-probe",//g' \
+    -e 's/"royalroad-webview-probe"//g')"
 else
-  ITEMS="$(printf '%s' "$CURRENT_DISABLED" | sed 's/^\[//;s/\]$//')"
-  if [ -z "$ITEMS" ]; then
-    NEXT_DISABLED='["royalroad-webview-probe"]'
-  else
-    NEXT_DISABLED="[$ITEMS,\"royalroad-webview-probe\"]"
+  NEXT_DISABLED="$CURRENT_DISABLED"
+  if ! printf '%s\n' "$CURRENT_DISABLED" | grep -Fq '"royalroad-webview-probe"'; then
+    ITEMS="$(printf '%s' "$CURRENT_DISABLED" | sed 's/^\[//;s/\]$//')"
+    if [ -z "$ITEMS" ]; then
+      NEXT_DISABLED='["royalroad-webview-probe"]'
+    else
+      NEXT_DISABLED="[$ITEMS,\"royalroad-webview-probe\"]"
+    fi
   fi
 fi
+printf '%s\n' "$NEXT_DISABLED" | grep -Eq '^\[\]$|^\["[a-z0-9.-]+"(,"[a-z0-9.-]+")*\]$' ||
+  fail "The reconciled KPP Mods disabled state is invalid."
 TEMP_STATE="$DISABLED_FILE.new.$$"
 printf '%s\n' "$NEXT_DISABLED" > "$TEMP_STATE" || fail "Could not stage the safe disabled state."
 chmod 600 "$TEMP_STATE" || fail "Could not protect the safe disabled state."
