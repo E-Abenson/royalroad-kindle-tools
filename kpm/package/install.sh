@@ -6,7 +6,6 @@ DOCS="/mnt/us/documents"
 INTERNAL_DIR="$DOCS/.royalroadtools"
 DROPBOX_ROOT="/mnt/us/.royalroadtools"
 DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"
-KPPMODS_PROBE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"
 POLICY="deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL_DIR"
 # One-time migration from the former queue-based cleaner. This package install
@@ -25,19 +24,6 @@ install_scriptlet() {
   if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
     rm -f "$DEST"
     say "KPP Mods setup already completed; not reinstalling its one-time launcher."
-    return 0
-  fi
-  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
-     grep -Fqx 'installed_version=1.0.8-r4' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
-     grep -Fqx 'runtime_recovery_schema=runtime-refresh-verified-v1' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
-     grep -Fqx 'activation=official-kppmods-start' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
-     grep -Fqx 'runtime_cache=verified-r4' "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null &&
-     [ -s "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json" ] &&
-     grep -Fq '"version": "1.0.8-r4"' "$KPPMODS_PROBE_EXTENSION_DIR/manifest.json" &&
-     [ -s "$KPPMODS_PROBE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] &&
-     grep -Fqx "native_target=kppmainapp+webreader" "$DROPBOX_ROOT/kppmods/rr-webview-probe-installed" 2>/dev/null; then
-    rm -f "$DEST"
-    say "Royal Road WebView Probe source and active runtime are verified; not reinstalling its completed one-time launcher."
     return 0
   fi
   if [ "$(basename "$DEST")" = "RR-Probe-Runtime-Diagnostic.sh" ] &&
