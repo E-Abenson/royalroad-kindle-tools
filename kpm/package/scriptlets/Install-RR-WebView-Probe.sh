@@ -583,11 +583,11 @@ if [ "$EXPECTED_PROBE_ENABLED" = true ]; then
   WEBREADER_MAPPED=0
   MAP_WAIT=0
   while [ "$MAP_WAIT" -lt 120 ]; do
-    if [ "$KPPMAINAPP_WAS_RUNNING" -eq 1 ] && [ "$KPPMAINAPP_MAPPED" -eq 0 ] && process_maps_probe KPPMainApp; then
+    if [ "$KPPMAINAPP_MAPPED" -eq 0 ] && process_maps_probe KPPMainApp; then
       KPPMAINAPP_MAPPED=1
       say "Verified r4 native library mapped in KPPMainApp pid=$MAPPED_PID."
     fi
-    if [ "$WEBREADER_WAS_RUNNING" -eq 1 ] && [ "$WEBREADER_MAPPED" -eq 0 ] && process_maps_probe webreader; then
+    if [ "$WEBREADER_MAPPED" -eq 0 ] && process_maps_probe webreader; then
       WEBREADER_MAPPED=1
       say "Verified r4 native library mapped in WebReader pid=$MAPPED_PID."
     fi
