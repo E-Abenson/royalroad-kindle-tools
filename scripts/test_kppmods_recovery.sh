@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 
-PROBE="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 RECOVERY="kpm/package/scriptlets/KPP-Recovery.sh"
 COMMON="kpm/package/files/kppmods-recovery/common.sh"
 WATCHDOG="kpm/package/files/kppmods-recovery/watchdog.sh"
@@ -25,28 +24,16 @@ must_not_contain() {
   fi
 }
 
-for FILE in "$PROBE" "$RECOVERY" "$COMMON" "$WATCHDOG" "$HOOK" "$SETUP"; do
+for FILE in "$RECOVERY" "$COMMON" "$WATCHDOG" "$HOOK" "$SETUP"; do
   test -s "$FILE" || { echo "FAIL: missing/empty file $FILE" >&2; exit 1; }
   sh -n "$FILE" || { echo "FAIL: shell syntax failed for $FILE" >&2; exit 1; }
 done
 test -s "$UPSTART" || { echo "FAIL: Upstart watchdog job file is missing." >&2; exit 1; }
 
-# The probe installer must refresh the active runtime through the official KPP Mods
-# startup helper, without hand-editing the cache or issuing custom process kills.
-must_contain "$PROBE" 'RECOVERY_SCHEMA=runtime-refresh-verified-v1'
-must_contain "$PROBE" 'PREINSTALL_PROBE_ENABLED'
-must_contain "$PROBE" 'activation=official-kppmods-start'
-must_contain "$PROBE" 'runtime_cache=verified-r4'
-must_contain "$PROBE" 'sha256sum -c'
-must_contain "$PROBE" 'flock -x 8'
-must_contain "$PROBE" 'kppmod --prepare-runtime'
-must_contain "$PROBE" '"$runtime/bin/kppmod" reload "$@"'
-must_contain "$PROBE" '/bin/sh "$SDK_RUN" "$SDK_START"'
-must_contain "$PROBE" 'process_maps_probe'
-if grep -Eq '^[[:space:]]*/sbin/initctl[[:space:]]+(stop|restart)' "$PROBE"; then
-  echo "FAIL: probe installer contains custom Upstart process kills/restarts." >&2
-  exit 1
-fi
+# The unsafe probe activation launcher is retired and KPM removes stale copies.
+test ! -e kpm/package/scriptlets/Install-RR-WebView-Probe.sh
+must_contain "$POLICY" 'retire-launcher|Install-RR-WebView-Probe.sh'
+must_not_contain "$POLICY" 'install-launcher|Install-RR-WebView-Probe.sh'
 
 # Worker lock handoff: the UI launcher does not reserve the lock its child needs.
 PARENT_BLOCK="$(sed -n '/^if \[ "\$WORKER" -eq 0 \]; then$/,/^fi$/p' "$RECOVERY")"
