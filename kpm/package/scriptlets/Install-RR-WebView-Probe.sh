@@ -591,8 +591,7 @@ if [ "$EXPECTED_PROBE_ENABLED" = true ]; then
       WEBREADER_MAPPED=1
       say "Verified r4 native library mapped in WebReader pid=$MAPPED_PID."
     fi
-    if { [ "$KPPMAINAPP_WAS_RUNNING" -eq 0 ] || [ "$KPPMAINAPP_MAPPED" -eq 1 ]; } &&
-       { [ "$WEBREADER_WAS_RUNNING" -eq 0 ] || [ "$WEBREADER_MAPPED" -eq 1 ]; }; then
+    if [ "$KPPMAINAPP_MAPPED" -eq 1 ] && [ "$WEBREADER_MAPPED" -eq 1 ]; then
       break
     fi
     if [ "$((MAP_WAIT % 10))" -eq 0 ]; then
