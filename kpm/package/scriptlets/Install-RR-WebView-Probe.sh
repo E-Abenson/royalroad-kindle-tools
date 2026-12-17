@@ -490,7 +490,30 @@ say "KPPMainApp/WebReader restart is expected; open browser navigation will be c
 /bin/sh "$SDK_RUN" "$SDK_START" >>"$LOG" 2>&1 </dev/null &
 STARTUP_PID=$!
 
-screen_status "Waiting for KPP Mods"
+screen_status "Waiting for KPP Mods startup"
+STARTUP_WAIT=0
+while [ "$STARTUP_WAIT" -lt 180 ]; do
+  if [ ! -r "/proc/$STARTUP_PID/stat" ]; then
+    break
+  fi
+  STARTUP_STATE="$(sed 's/.*) //' "/proc/$STARTUP_PID/stat" 2>/dev/null | cut -d ' ' -f 1)"
+  case "$STARTUP_STATE" in Z|X) break ;; esac
+  if [ "$((STARTUP_WAIT % 10))" -eq 0 ]; then
+    say "Waiting for the official KPP Mods startup to finish: elapsed $STARTUP_WAIT seconds."
+    screen_status "Waiting for KPP Mods"
+  fi
+  sleep 1
+  STARTUP_WAIT=$((STARTUP_WAIT + 1))
+done
+[ "$STARTUP_WAIT" -lt 180 ] ||
+  fail "The official KPP Mods startup helper did not finish within 180 seconds; the previous source backup is preserved."
+if wait "$STARTUP_PID"; then
+  say "The official KPP Mods startup helper completed successfully."
+else
+  STARTUP_RC=$?
+  fail "The official KPP Mods startup helper exited with status $STARTUP_RC; the previous source backup is preserved."
+fi
+
 STARTUP_WAIT=0
 BROKER_READY=0
 while [ "$STARTUP_WAIT" -lt 180 ]; do
@@ -542,12 +565,12 @@ KPPMAINAPP_MAPPED=not-expected
 WEBREADER_MAPPED=not-expected
 if [ "$EXPECTED_PROBE_ENABLED" = true ]; then
   process_maps_probe() {
-    WANTED_COMM="$1"
+    WANTED_COMM="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
     MAPPED_PID=
     for COMM_FILE in /proc/[0-9]*/comm; do
       [ -r "$COMM_FILE" ] || continue
-      COMM_VALUE="$(cat "$COMM_FILE" 2>/dev/null || :)"
-      [ "$COMM_VALUE" = "$WANTED_COMM" ] || continue
+      COMM_VALUE="$(cat "$COMM_FILE" 2>/dev/null | tr '[:upper:]' '[:lower:]' || :)"
+      case "$COMM_VALUE" in *"$WANTED_COMM"*) ;; *) continue ;; esac
       CANDIDATE_PID="$(basename "$(dirname "$COMM_FILE")")"
       if grep -F "$RUNTIME_MODULE" "/proc/$CANDIDATE_PID/maps" >/dev/null 2>&1; then
         MAPPED_PID="$CANDIDATE_PID"
@@ -579,9 +602,9 @@ if [ "$EXPECTED_PROBE_ENABLED" = true ]; then
     sleep 1
     MAP_WAIT=$((MAP_WAIT + 1))
   done
-  [ "$KPPMAINAPP_WAS_RUNNING" -eq 0 ] || [ "$KPPMAINAPP_MAPPED" -eq 1 ] ||
+  [ "$KPPMAINAPP_MAPPED" -eq 1 ] ||
     fail "KPPMainApp did not map the refreshed r4 native library."
-  [ "$WEBREADER_WAS_RUNNING" -eq 0 ] || [ "$WEBREADER_MAPPED" -eq 1 ] ||
+  [ "$WEBREADER_MAPPED" -eq 1 ] ||
     fail "WebReader did not map the refreshed r4 native library."
 fi
 
