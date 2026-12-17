@@ -376,7 +376,7 @@ fi
 
 PREINSTALL_LIST="$("$KPPMOD_CLI" list 2>&1)" || fail "Could not inspect the current KPP Mods extension list: $PREINSTALL_LIST"
 PREINSTALL_PROBE_ENTRY="$(printf '%s\n' "$PREINSTALL_LIST" | tr '{' '\n' | grep -F 'royalroad-webview-probe' | head -n 1)"
-PREINSTALL_PROBE_ENABLED=not-installed
+PREINSTALL_PROBE_ENABLED=unknown
 if [ -n "$PREINSTALL_PROBE_ENTRY" ]; then
   case "$PREINSTALL_PROBE_ENTRY" in
     *'"enabled":true'*) PREINSTALL_PROBE_ENABLED=true ;;
@@ -384,7 +384,24 @@ if [ -n "$PREINSTALL_PROBE_ENTRY" ]; then
     *) PREINSTALL_PROBE_ENABLED=unknown ;;
   esac
 fi
+case "$PREINSTALL_PROBE_ENABLED" in
+  true|false) ;;
+  *) fail "The live broker did not provide a definite probe enabled state; refusing to guess or change Settings." ;;
+esac
+PREINSTALL_KPPMAINAPP_STATUS="$(/sbin/initctl status kppmainapp 2>&1 || :)"
+case "$PREINSTALL_KPPMAINAPP_STATUS" in
+  *start/running*) KPPMAINAPP_WAS_RUNNING=1 ;;
+  *stop/waiting*) KPPMAINAPP_WAS_RUNNING=0 ;;
+  *) fail "KPPMainApp has an unexpected state; refusing runtime activation: $PREINSTALL_KPPMAINAPP_STATUS" ;;
+esac
+PREINSTALL_WEBREADER_STATUS="$(/sbin/initctl status webreader 2>&1 || :)"
+case "$PREINSTALL_WEBREADER_STATUS" in
+  *start/running*) WEBREADER_WAS_RUNNING=1 ;;
+  *stop/waiting*) WEBREADER_WAS_RUNNING=0 ;;
+  *) fail "WebReader has an unexpected state; refusing runtime activation: $PREINSTALL_WEBREADER_STATUS" ;;
+esac
 say "Live broker state before install: probe enabled=$PREINSTALL_PROBE_ENABLED."
+say "Pre-activation process state: KPPMainApp=$PREINSTALL_KPPMAINAPP_STATUS; WebReader=$PREINSTALL_WEBREADER_STATUS."
 
 [ ! -e "$INSTALL_STAGE" ] && [ ! -L "$INSTALL_STAGE" ] || fail "A previous staging folder exists; refusing to overwrite it."
 [ ! -e "$BACKUP_DIR" ] && [ ! -L "$BACKUP_DIR" ] || fail "A previous backup folder exists; refusing to overwrite it."
