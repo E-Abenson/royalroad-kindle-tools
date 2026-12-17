@@ -149,7 +149,7 @@ fi
 grep -Fq 'runtime_cache=verified-r4' "$INSTALLER"
 
 # Case 7: the KPM install hook must redeploy the repair launcher for an old
-# r2 marker, then retire it after the deferred safe-install marker is recorded.
+# r2 marker, then retire it only after the runtime-refresh verification marker is recorded.
 INSTALL_HOOK="kpm/package/install.sh"
 HOOK_FUNCTION="$ROOT/install-scriptlet-function.sh"
 awk '
