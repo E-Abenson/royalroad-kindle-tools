@@ -1,6 +1,6 @@
 #!/bin/sh
 # Name: Install Royal Road WebView Probe
-# Install the verified source-store payload without touching the live KPP runtime.
+# Install the verified probe source payload, then refresh the active KPP Mods runtime through its supported startup path.
 set -eu
 umask 077
 
@@ -12,6 +12,9 @@ PAYLOAD="$PROBE_DIR/rr-webview-probe-payload.tar.gz"
 CHECKSUM="$PAYLOAD.sha256"
 SDK_ROOT=/mnt/us/.eink-sdk
 SDK_ENV="$SDK_ROOT/control/env"
+SDK_ACTIVATE="$SDK_ROOT/control/activate"
+SDK_RUN="$SDK_ROOT/control/run"
+SDK_START=/var/run/eink-sdk/usr/bin/kppmods-start
 KPPMODS_MARKER="$DOCS/.royalroadtools/kppmods-setup-complete"
 EXTENSION_PARENT="$SDK_ROOT/usr/lib/kppmods/extensions"
 EXTENSION_DIR="$EXTENSION_PARENT/royalroad-webview-probe"
@@ -21,14 +24,16 @@ DISABLED_FILE="$STATE_DIR/disabled.json"
 RUNTIME_STATE_DIR=/var/local/kppmods/state
 LOG="$PROBE_DIR/rr-webview-probe-install.log"
 STATUS_FILE="$PROBE_DIR/rr-webview-probe-install-status"
-TOOLS_VERSION=1.1.218
+RUNTIME_CURRENT=/var/local/kppmods/current
+TOOLS_VERSION=1.1.219
 PROBE_VERSION=1.0.8-r4
-RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1
+RECOVERY_SCHEMA=runtime-refresh-verified-v1
 LOCK=/tmp/rr-webview-probe-install.lock
 WORKER_MODE=0
 LOCK_OWNED=0
 FAILURE_RECORDED=0
 INSTALL_SUCCEEDED=0
+ACTIVATION_STARTED=0
 STAGE_CREATED=0
 INSTALL_STAGE_CREATED=0
 BACKUP_MOVED=0
