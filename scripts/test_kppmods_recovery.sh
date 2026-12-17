@@ -31,14 +31,20 @@ for FILE in "$PROBE" "$RECOVERY" "$COMMON" "$WATCHDOG" "$HOOK" "$SETUP"; do
 done
 test -s "$UPSTART" || { echo "FAIL: Upstart watchdog job file is missing." >&2; exit 1; }
 
-# The probe's install path may not switch/rebuild the live runtime or restart Kindle UI.
-must_contain "$PROBE" 'RECOVERY_SCHEMA=deferred-activation-no-live-cache-mutation-v1'
-must_contain "$PROBE" 'activation=deferred-next-kppmods-start'
-must_contain "$PROBE" 'runtime_cache=unchanged'
+# The probe installer must refresh the active runtime through the official KPP Mods
+# startup helper, without hand-editing the cache or issuing custom process kills.
+must_contain "$PROBE" 'RECOVERY_SCHEMA=runtime-refresh-verified-v1'
+must_contain "$PROBE" 'PREINSTALL_PROBE_ENABLED'
+must_contain "$PROBE" 'activation=official-kppmods-start'
+must_contain "$PROBE" 'runtime_cache=verified-r4'
 must_contain "$PROBE" 'sha256sum -c'
 must_contain "$PROBE" 'flock -x 8'
-if grep -Eq '^[[:space:]]*("\$KPPMOD_CLI"[[:space:]]+(enable|reload)|/sbin/initctl[[:space:]]+(stop|restart)|[^#]*--prepare-runtime)' "$PROBE"; then
-  echo "FAIL: probe installer contains a live activation/reload." >&2
+must_contain "$PROBE" 'kppmod --prepare-runtime'
+must_contain "$PROBE" '"$runtime/bin/kppmod" reload "$@"'
+must_contain "$PROBE" '/bin/sh "$SDK_RUN" "$SDK_START"'
+must_contain "$PROBE" 'process_maps_probe'
+if grep -Eq '^[[:space:]]*/sbin/initctl[[:space:]]+(stop|restart)' "$PROBE"; then
+  echo "FAIL: probe installer contains custom Upstart process kills/restarts." >&2
   exit 1
 fi
 

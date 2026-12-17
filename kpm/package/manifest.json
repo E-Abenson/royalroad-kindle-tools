@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only KPP/WebKit process diagnostics including bounded full WebView URIs and automatic reports after startup and Royal Road navigation, a bounded Royal Road page-text sample from KPPMainApp or WebReader, managed KOReader maintenance, an independent KPP recovery watchdog with safe mode and backed-up core-file restoration, and a read-only one-time probe runtime diagnostic that compares source-store, immutable runtime-cache and mapped browser-library versions and uploads to Dropbox. The probe is installed into the KPP Mods source store but is disabled until a later normal KPP Mods start; the installer never rebuilds the live runtime cache or restarts KPP.",
+  "description": "KPM Update All, read-only KPP/WebKit process diagnostics including bounded full WebView URIs and automatic reports after startup and Royal Road navigation, a bounded Royal Road page-text sample from KPPMainApp or WebReader, managed KOReader maintenance, an independent KPP recovery watchdog with safe mode and backed-up core-file restoration, and a one-time probe installer that stages the SDK source payload, preserves the live broker setting, invokes the supported KPP Mods startup to refresh the runtime cache, and verifies the mapped native library.",
   "version": [
     1,
     1,
