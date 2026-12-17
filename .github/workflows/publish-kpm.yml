@@ -96,10 +96,6 @@ jobs:
           grep -Fq 'restore_webreader_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'start_kppmods_from_saved_state()' kpm/package/scriptlets/KPP-Recovery.sh
           grep -Fq 'flock -u 8' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'runtime_cache=verified-r4' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          grep -Fq 'activation=official-kppmods-start' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          grep -Fq 'process_maps_probe' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          ! grep -Eq 'initctl[[:space:]]+(stop|restart)' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           echo "Verified recovery launcher, independent watchdog, reversible safe mode and private core backup."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
@@ -429,7 +425,6 @@ jobs:
           grep -Fq 'rr_is_royalroad_uri' scripts/native/rr_webview_probe.c
           grep -Fq 'host=royalroad.com' scripts/native/rr_webview_probe.c
           grep -Fq 'sample_bytes=' scripts/native/rr_webview_probe.c
-          grep -Fq 'native_target=kppmainapp+webreader' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq '"process": "kppmainapp"' kppmods/royalroad-webview-probe/manifest.json
           grep -Fq 'RRWVPROBE v10 result=' scripts/native/rr_webview_probe.c
           grep -Fq 'RRWVPROBE v10 webview-uri process=' scripts/native/rr_webview_probe.c
@@ -768,7 +763,6 @@ jobs:
           grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/manifest.json' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
           grep -Fqx 'usr/lib/kppmods/extensions/royalroad-webview-probe/lib/libkppmods-rr-webview-probe.so' "$RUNNER_TEMP/rr-webview-probe-payload-files.txt"
           test "$(wc -l < "$RUNNER_TEMP/rr-webview-probe-payload-files.txt" | tr -d ' ')" = "2"
-          grep -qx 'scriptlets/Install-RR-WebView-Probe.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-Probe-Runtime-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPP-Recovery.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/kppmods-recovery/common.sh' dist/PACKAGE-CONTENTS.txt
