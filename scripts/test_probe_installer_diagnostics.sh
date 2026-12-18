@@ -11,11 +11,11 @@ INSTALL_HOOK="kpm/package/install.sh"
 POLICY="kpm/package/deployment-policy.tsv"
 WORKFLOW=".github/workflows/publish-kpm.yml"
 
-for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$RECOVERY_CONF" "$KPP_SETUP" "$INSTALL_HOOK" "$POLICY"; do
   test -s "$FILE"
 done
-for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$KPP_SETUP" "$INSTALL_HOOK"; do
   sh -n "$FILE"
 done
