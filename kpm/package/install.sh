@@ -26,6 +26,10 @@ probe_source_install_complete() {
   grep -Fqx 'source_store=verified-r4' "$PROBE_SOURCE_MARKER" &&
   grep -Fqx 'extension_settings_changed=no' "$PROBE_SOURCE_MARKER" &&
   grep -Fqx 'runtime_reload=requested-no' "$PROBE_SOURCE_MARKER" &&
+  [ -d "$PROBE_SOURCE_EXTENSION_DIR" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR" ] &&
+  [ -d "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
   [ -s "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
   [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
   grep -Fq '"id": "royalroad-webview-probe"' "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" &&
