@@ -30,10 +30,13 @@ for FILE in "$RECOVERY" "$COMMON" "$WATCHDOG" "$HOOK" "$SETUP"; do
 done
 test -s "$UPSTART" || { echo "FAIL: Upstart watchdog job file is missing." >&2; exit 1; }
 
-# The unsafe probe activation launcher is retired and KPM removes stale copies.
-test ! -e kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-must_contain "$POLICY" 'retire-launcher|Install-RR-WebView-Probe.sh'
-must_not_contain "$POLICY" 'install-launcher|Install-RR-WebView-Probe.sh'
+# The restored installer only stages the extension in the SDK source store.
+must_contain "$POLICY" 'install-launcher|Install-RR-WebView-Probe.sh'
+must_contain "kpm/package/scriptlets/Install-RR-WebView-Probe.sh" 'runtime_reload=requested-no'
+must_contain "kpm/package/scriptlets/Install-RR-WebView-Probe.sh" 'extension_settings_changed=no'
+must_not_contain "kpm/package/scriptlets/Install-RR-WebView-Probe.sh" 'disabled.json'
+must_not_contain "kpm/package/scriptlets/Install-RR-WebView-Probe.sh" 'kppmods-start'
+must_not_contain "kpm/package/scriptlets/Install-RR-WebView-Probe.sh" '/sbin/initctl'
 
 # Worker lock handoff: the UI launcher does not reserve the lock its child needs.
 PARENT_BLOCK="$(sed -n '/^if \[ "\$WORKER" -eq 0 \]; then$/,/^fi$/p' "$RECOVERY")"
