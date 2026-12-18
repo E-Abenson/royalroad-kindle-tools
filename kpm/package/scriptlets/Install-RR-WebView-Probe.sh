@@ -109,6 +109,10 @@ fi
   echo "The private Royal Road tools directory is missing or unsafe." >&2
   exit 1
 }
+[ -d "$DOCS/.royalroadtools" ] && [ ! -L "$DOCS/.royalroadtools" ] || {
+  echo "The private Documents metadata directory is missing or unsafe." >&2
+  exit 1
+}
 [ -d "$PROBE_DIR" ] && [ ! -L "$PROBE_DIR" ] || {
   echo "The private probe payload directory is missing or unsafe." >&2
   exit 1
