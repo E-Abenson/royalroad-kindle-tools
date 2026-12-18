@@ -67,14 +67,11 @@ extension_settings_changed=no
 runtime_reload=requested-no
 MARKER
 
-if ! sh -c '. "$1"; probe_source_install_complete' sh "$FUNCTION_FILE"; then
-  # Run again with the test fixture paths exported into the function's shell.
-  if ! PROBE_SOURCE_MARKER="$PROBE_SOURCE_MARKER" \
-       PROBE_SOURCE_EXTENSION_DIR="$PROBE_SOURCE_EXTENSION_DIR" \
-       sh -c '. "$1"; probe_source_install_complete' sh "$FUNCTION_FILE"; then
-    echo "KPM failed to recognize a verified r4 source-store install." >&2
-    exit 1
-  fi
+if ! PROBE_SOURCE_MARKER="$PROBE_SOURCE_MARKER" \
+     PROBE_SOURCE_EXTENSION_DIR="$PROBE_SOURCE_EXTENSION_DIR" \
+     sh -c '. "$1"; probe_source_install_complete' sh "$FUNCTION_FILE"; then
+  echo "KPM failed to recognize a verified r4 source-store install." >&2
+  exit 1
 fi
 
 printf '%s\n' 'not-the-module-hash' > "$PROBE_SOURCE_MARKER"
