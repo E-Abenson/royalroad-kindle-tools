@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM Update All, read-only KPP/WebKit process diagnostics including bounded full WebView URIs and automatic reports after startup and Royal Road navigation, a bounded Royal Road page-text sample from KPPMainApp or WebReader, managed KOReader maintenance, an independent KPP recovery watchdog with safe mode and backed-up core-file restoration, and private staging of an optional diagnostic payload without changing KPP Mods settings, rebuilding its active runtime cache, or restarting browser processes.",
+  "description": "KPM Update All, read-only KPP/WebKit process diagnostics including bounded full WebView URIs and automatic reports after startup and Royal Road navigation, a bounded Royal Road page-text sample from KPPMainApp or WebReader, managed KOReader maintenance, an independent KPP recovery watchdog with safe mode and backed-up core-file restoration, and a one-time source-store-only Royal Road Content Diagnostic installer that verifies probe r4 without changing KPP Mods settings, rebuilding the active runtime cache, or restarting browser processes.",
   "version": [
     1,
     1,

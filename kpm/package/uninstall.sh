@@ -44,6 +44,7 @@ done
 rm -f "/mnt/us/.royalroadtools/bin/kpp-x11-active-window"
 rmdir "/mnt/us/.royalroadtools/bin" 2>/dev/null || true
 rm -f "/mnt/us/.royalroadtools/kppmods/rr-probe-runtime-diagnostic-complete"
+rm -f "/mnt/us/.royalroadtools/kppmods/rr-webview-probe-source-installed"
 rm -f "$DOCS/.royalroadtools/version-info.sh" "$DOCS/.royalroadtools/cleanup.sh" \
   "$DOCS/.royalroadtools/bytecode-export.sh" \
   "$DOCS/.royalroadtools/inspector-upload.sh" \

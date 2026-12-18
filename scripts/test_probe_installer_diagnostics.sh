@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+PROBE_INSTALLER="kpm/package/scriptlets/Install-RR-WebView-Probe.sh"
 RECOVERY_LAUNCHER="kpm/package/scriptlets/KPP-Recovery.sh"
 RECOVERY_COMMON="kpm/package/files/kppmods-recovery/common.sh"
 RECOVERY_WATCHDOG="kpm/package/files/kppmods-recovery/watchdog.sh"
@@ -10,19 +11,23 @@ INSTALL_HOOK="kpm/package/install.sh"
 POLICY="kpm/package/deployment-policy.tsv"
 WORKFLOW=".github/workflows/publish-kpm.yml"
 
-for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$RECOVERY_CONF" "$KPP_SETUP" "$INSTALL_HOOK" "$POLICY"; do
   test -s "$FILE"
 done
-for FILE in "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
+for FILE in "$PROBE_INSTALLER" "$RECOVERY_LAUNCHER" "$RECOVERY_COMMON" \
   "$RECOVERY_WATCHDOG" "$KPP_SETUP" "$INSTALL_HOOK"; do
   sh -n "$FILE"
 done
 
-# The probe runtime refresh launcher is retired because it reloads KPP browser jobs.
-test ! -e kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-grep -Fqx 'retire-launcher|Install-RR-WebView-Probe.sh' "$POLICY"
-! grep -Fqx 'install-launcher|Install-RR-WebView-Probe.sh' "$POLICY"
+# Probe installation is restricted to the SDK source store and is not an activation path.
+grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' "$POLICY"
+grep -Fq 'source_store=verified-r4' "$PROBE_INSTALLER"
+grep -Fq 'extension_settings_changed=no' "$PROBE_INSTALLER"
+grep -Fq 'runtime_reload=requested-no' "$PROBE_INSTALLER"
+! grep -Fq 'disabled.json' "$PROBE_INSTALLER"
+! grep -Fq 'kppmods-start' "$PROBE_INSTALLER"
+! grep -Fq '/sbin/initctl' "$PROBE_INSTALLER"
 grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' "$POLICY"
 
 # Recovery service is independent of KPPMainApp and displays a visible fault.

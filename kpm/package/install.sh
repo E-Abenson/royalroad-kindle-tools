@@ -6,6 +6,8 @@ DOCS="/mnt/us/documents"
 INTERNAL_DIR="$DOCS/.royalroadtools"
 DROPBOX_ROOT="/mnt/us/.royalroadtools"
 DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"
+PROBE_SOURCE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"
+PROBE_SOURCE_MARKER="$DROPBOX_ROOT/kppmods/rr-webview-probe-source-installed"
 POLICY="deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL_DIR"
 # One-time migration from the former queue-based cleaner. This package install
@@ -18,12 +20,39 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
   "$INTERNAL_DIR/cleanup.sh"
 say() { printf '%s\n' "$*"; }
 
+probe_source_install_complete() {
+  [ -s "$PROBE_SOURCE_MARKER" ] && [ ! -L "$PROBE_SOURCE_MARKER" ] &&
+  grep -Fqx 'installed_version=1.0.8-r4' "$PROBE_SOURCE_MARKER" &&
+  grep -Fqx 'source_store=verified-r4' "$PROBE_SOURCE_MARKER" &&
+  grep -Fqx 'extension_settings_changed=no' "$PROBE_SOURCE_MARKER" &&
+  grep -Fqx 'runtime_reload=requested-no' "$PROBE_SOURCE_MARKER" &&
+  [ -d "$PROBE_SOURCE_EXTENSION_DIR" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR" ] &&
+  [ -d "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
+  [ -s "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
+  grep -Fq '"id": "royalroad-webview-probe"' "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" &&
+  grep -Fq '"version": "1.0.8-r4"' "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" &&
+  [ -s "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] &&
+  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] || return 1
+  MARKED_NATIVE_SHA="$(sed -n 's/^native_sha256=//p' "$PROBE_SOURCE_MARKER")"
+  CURRENT_NATIVE_SHA="$(sha256sum "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" 2>/dev/null | awk '{print $1}')"
+  [ -n "$MARKED_NATIVE_SHA" ] && [ "$MARKED_NATIVE_SHA" = "$CURRENT_NATIVE_SHA" ]
+}
+
 install_scriptlet() {
   SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$(date +%s)"
   # One-time launchers stay removed after their private completion marker exists.
   if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
     rm -f "$DEST"
     say "KPP Mods setup already completed; not reinstalling its one-time launcher."
+    return 0
+  fi
+  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
+     probe_source_install_complete; then
+    rm -f "$DEST"
+    say "Royal Road Content Diagnostic r4 is verified in the SDK source store; not reinstalling the one-time launcher."
     return 0
   fi
   if [ "$(basename "$DEST")" = "RR-Probe-Runtime-Diagnostic.sh" ] &&
