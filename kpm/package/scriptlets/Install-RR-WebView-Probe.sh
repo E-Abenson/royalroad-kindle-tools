@@ -21,7 +21,8 @@ LOCK="$PROBE_DIR/.rr-webview-probe-source-install.lock"
 STAGE_ROOT="$PROBE_DIR/.rr-webview-probe-stage.$$"
 NEW_EXTENSION_DIR="$PROBE_DIR/.rr-webview-probe-source-new.$$"
 BACKUP_DIR="$PROBE_DIR/.rr-webview-probe-source-backup.$$"
-LEGACY_ROOT="$PROBE_DIR/legacy-extension-artifacts/source"
+LEGACY_PARENT="$PROBE_DIR/legacy-extension-artifacts"
+LEGACY_ROOT="$LEGACY_PARENT/source"
 TXN_ID="$(date '+%Y%m%d%H%M%S' 2>/dev/null || echo unknown)"
 TOOLS_VERSION=1.1.221
 PROBE_VERSION=1.0.8-r4
@@ -86,7 +87,7 @@ finish() {
   [ "$STAGE_CREATED" -eq 0 ] || rm -rf "$STAGE_ROOT"
   [ "$NEW_CREATED" -eq 0 ] || rm -rf "$NEW_EXTENSION_DIR"
   [ -z "$TEMP_MARKER" ] || rm -f "$TEMP_MARKER"
-  queue_report_upload
+  queue_report_upload || true
   rmdir "$LOCK" 2>/dev/null || true
   exit "$EXIT_STATUS"
 }
@@ -215,13 +216,21 @@ for LEGACY_ARTIFACT in \
   LEGACY_FOUND=1
   [ -d "$LEGACY_ARTIFACT" ] && [ ! -L "$LEGACY_ARTIFACT" ] ||
     fail "A legacy source transaction path is not a real directory: $LEGACY_ARTIFACT"
+  [ ! -L "$LEGACY_PARENT" ] ||
+    fail "The private legacy-artifact parent is a symbolic link."
+  if [ ! -d "$LEGACY_PARENT" ]; then
+    [ ! -e "$LEGACY_PARENT" ] ||
+      fail "The private legacy-artifact parent exists but is not a directory."
+    mkdir "$LEGACY_PARENT" ||
+      fail "Could not create the private legacy-artifact parent."
+  fi
   [ ! -L "$LEGACY_ROOT" ] ||
-    fail "The private legacy-artifact directory is a symbolic link."
+    fail "The private legacy-artifact scope is a symbolic link."
   if [ ! -d "$LEGACY_ROOT" ]; then
     [ ! -e "$LEGACY_ROOT" ] ||
-      fail "The private legacy-artifact path exists but is not a directory."
-    mkdir -p "$LEGACY_ROOT" ||
-      fail "Could not create the private legacy-artifact directory."
+      fail "The private legacy-artifact scope exists but is not a directory."
+    mkdir "$LEGACY_ROOT" ||
+      fail "Could not create the private legacy-artifact scope."
   fi
   LEGACY_NAME="$(basename "$LEGACY_ARTIFACT")"
   LEGACY_DEST="$LEGACY_ROOT/$LEGACY_NAME.$TXN_ID"
