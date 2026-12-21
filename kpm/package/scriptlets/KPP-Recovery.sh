@@ -96,6 +96,9 @@ fail() {
   FAILURE_REPORTED=1
   say "ERROR: $*"
   screen_status "Recovery failed" "KPP Mods files kept" "See Dropbox report"
+  if [ "$APPMGRD_CONTEXT_REQUESTED" -eq 1 ]; then
+    say "A request to launch the saved Kindle UI context was accepted by appmgrd before the readiness failure."
+  fi
   if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ] && [ "$APPMGRD_RESTORE_ATTEMPTS" -lt 2 ]; then
     restore_appmgrd_after_reload || say "CRITICAL: Kindle Home could not be relaunched automatically."
   fi
