@@ -56,6 +56,7 @@ jobs:
           done
           ! grep -Eiq 'kppmod|kppmods|opkg|kppmods-start|lipc-set-prop|initctl[[:space:]]+(start|stop|restart)' kpm/package/install.sh
           ! grep -Eiq 'kppmod|kppmods|opkg|kppmods-start|lipc-set-prop|initctl[[:space:]]+(start|stop|restart)' kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
+          ! grep -Eiq 'kppmod|opkg|initctl|lipc|/var/local/kppmods|/mnt/us/[.]eink-sdk|KPPBrowser[.]db|disabled[.]json' kpm/package/uninstall.sh
           ! grep -Fq 'install-kppmods-probe-payload|' kpm/package/deployment-policy.tsv
           ! grep -Fq 'install-kppmods-recovery|' kpm/package/deployment-policy.tsv
           echo "Standalone diagnostic has no KPP Mods activation, recovery, or process-control path."
