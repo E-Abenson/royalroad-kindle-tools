@@ -40,7 +40,7 @@ install_scriptlet() {
 
 
 # Install the independent manual Dropbox file browser for KOReader.
-# It shares the same private three-line credential file with the bundled automatic KPP uploader.
+# It shares the same private three-line credential file with the bundled automatic Dropbox report uploader.
 install_dropbox_koreader_plugin() {
   SOURCE_ARCHIVE="files/dropbox.koplugin.tar.gz"
   KO_ROOT="/mnt/us/koreader"
