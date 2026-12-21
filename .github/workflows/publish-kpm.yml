@@ -47,6 +47,7 @@ jobs:
             echo "Checking $file"
             sh -n "$file"
           done
+          sh scripts/test_standalone_webreader_diagnostic.sh
       - name: Test KPPMainApp/WebReader Royal Road host matching and text bounds
         run: |
           set -eu
@@ -69,31 +70,24 @@ jobs:
           set -eu
           sh scripts/test_kppmods_recovery.sh
           sh scripts/test_kpp_state_recovery_diagnostic.sh
-      - name: Verify KPP recovery package deployment
+      - name: Verify standalone shell diagnostic and retire KPP-dependent launchers
         run: |
           set -eu
-          test -s kpm/package/scriptlets/KPP-Recovery.sh
-          test -s kpm/package/files/kppmods-recovery/common.sh
-          test -s kpm/package/files/kppmods-recovery/watchdog.sh
-          test -s kpm/package/files/kppmods-recovery/royalroad-kppmods-recovery.conf
-          grep -Fq 'install-launcher|KPP-Recovery.sh' kpm/package/deployment-policy.tsv
-          test -s kpm/package/scriptlets/KPP-State-Recovery-Diagnostic.sh
-          grep -Fq 'install-launcher|KPP-State-Recovery-Diagnostic.sh' kpm/package/deployment-policy.tsv
-          grep -Fq 'KPP-State-Recovery-Diagnostic.sh' kpm/package/uninstall.sh
-          grep -Fq 'state-diagnostic-complete' kpm/package/install.sh
-          grep -Fq 'state-diagnostic-complete' kpm/package/uninstall.sh
-          grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
-          grep -Fq 'install_private_kppmods_recovery()' kpm/package/install.sh
-          grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/install.sh
-          grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'initctl start royalroad-kppmods-recovery' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'safe_stop_kppmainapp_for_reload()' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'restore_appmgrd_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'stop_webreader_for_cache_safety()' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'restore_webreader_after_reload()' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'start_kppmods_from_saved_state()' kpm/package/scriptlets/KPP-Recovery.sh
-          grep -Fq 'flock -u 8' kpm/package/scriptlets/KPP-Recovery.sh
-          echo "Verified recovery launcher, independent watchdog, reversible safe mode and private core backup."
+          sh scripts/test_standalone_webreader_diagnostic.sh
+          test -s kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
+          grep -Fq 'install-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          for launcher in KPP-WebKit-Process-Check.sh RR-Probe-Runtime-Diagnostic.sh KPP-State-Recovery-Diagnostic.sh Install-KPP-Mods.sh Install-RR-WebView-Probe.sh KPP-Recovery.sh; do
+            grep -Fq "retire-launcher|$launcher" kpm/package/deployment-policy.tsv
+            if grep -Fq "install-launcher|$launcher" kpm/package/deployment-policy.tsv; then
+              echo "Legacy KPP launcher is still configured for installation: $launcher"
+              exit 1
+            fi
+          done
+          ! ! grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
+          ! ! grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
+          ! grep -Fq 'install_private_x11_helper || exit 1' kpm/package/install.sh
+          grep -Fq 'dropbox-auto-upload.sh' kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
+          echo "Verified the passive shell diagnostic and that KPP launchers/payloads are no longer deployed."
       - name: Verify the pinned upstream eInk SDK, KPP Mods package, and activation hook
         run: |
           set -eu
@@ -350,7 +344,7 @@ jobs:
           test ! -e kpm/package/scriptlets/Inspect-USB-Screen.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/install.sh
           grep -Fq 'deployment-policy.tsv' kpm/package/scriptlets/KPM-Update-All.sh
-          grep -Fq 'install-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-launcher|KPP-WebKit-Process-Check.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'KPP-WebKit-Process-Check.sh' kpm/package/uninstall.sh
           grep -Fq '/proc/[0-9]*/maps' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
           grep -Fq 'plugwebview' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
@@ -360,13 +354,13 @@ jobs:
           grep -Fq 'install_private_x11_helper()' kpm/package/install.sh
           grep -Fq 'kpp-x11-active-window' kpm/package/uninstall.sh
           test -s kpm/package/scriptlets/Install-RR-WebView-Probe.sh
-          grep -Fq 'install-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-launcher|Install-RR-WebView-Probe.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'source_store=verified-r4' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           ! grep -Fq 'kppmods-start' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           ! grep -Fq 'disabled.json' kpm/package/scriptlets/Install-RR-WebView-Probe.sh
           grep -Fq 'rr-webview-probe-source-installed' kpm/package/install.sh
           test -s kpm/package/scriptlets/RR-Probe-Runtime-Diagnostic.sh
-          grep -Fq 'install-launcher|RR-Probe-Runtime-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-launcher|RR-Probe-Runtime-Diagnostic.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'RR-Probe-Runtime-Diagnostic.sh' kpm/package/uninstall.sh
           grep -Fq 'rr-probe-runtime-diagnostic-complete' kpm/package/install.sh
           grep -Fq 'rr-probe-runtime-diagnostic-complete' kpm/package/uninstall.sh
@@ -375,7 +369,7 @@ jobs:
           test -s kpm/package/files/kppmods-recovery/watchdog.sh
           test -s kpm/package/files/kppmods-recovery/royalroad-kppmods-recovery.conf
           test -s scripts/test_kppmods_recovery.sh
-          grep -Fq 'install-launcher|KPP-Recovery.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-launcher|KPP-Recovery.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/install.sh
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
