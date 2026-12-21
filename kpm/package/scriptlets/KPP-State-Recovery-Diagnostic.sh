@@ -185,6 +185,10 @@ else
   say "OPKG_RESULT=missing"
 fi
 capture_text_file kppmods_setup_complete "$DOCS/.royalroadtools/kppmods-setup-complete" 40
+capture_text_file tools_package_version "$DOCS/.RoyalRoadTools-installed-version.txt" 40
+show_path kppmods_manual_launcher "$DOCS/kppmods.sh"
+show_path kpp_recovery_launcher "$DOCS/KPP-Recovery.sh"
+show_path kpp_setup_launcher "$DOCS/Install-KPP-Mods.sh"
 capture_text_file sdk_ready_marker "$DOCS/.royalroadtools/eink-sdk-ready" 40
 capture_log_tail kppmods_setup_log "$DOCS/.royalroadtools/kppmods-setup.log" 100
 say ""
@@ -198,6 +202,8 @@ show_path kppmods_share_root "$SDK_ROOT/usr/share/kppmods"
 show_path opkg_status_database "$SDK_ROOT/var/lib/opkg/status"
 show_path source_disabled_json "$SDK_ROOT/var/lib/kppmods/disabled.json"
 show_path runtime_disabled_json "$RUNTIME_STATE/disabled.json"
+capture_text_file source_disabled_json "$SDK_ROOT/var/lib/kppmods/disabled.json" 40
+capture_text_file runtime_disabled_json "$RUNTIME_STATE/disabled.json" 40
 if [ -x "$KPPMOD" ]; then
   run_capture kppmod_health "$KPPMOD" --request health
   run_capture kppmod_list "$KPPMOD" list
@@ -309,13 +315,26 @@ for PATH_VALUE in \
   show_path "recovery_state_$(basename "$PATH_VALUE")" "$PATH_VALUE"
 done
 capture_text_file last_good_disabled "$RECOVERY_ROOT/last-good-disabled.json" 20
+capture_text_file last_good_enabled_extensions "$RECOVERY_ROOT/last-good-enabled-extensions.txt" 100
+capture_text_file last_good_enabled_inventory "$RECOVERY_ROOT/last-good-enabled-inventory.txt" 120
+capture_text_file previous_good_enabled_extensions "$RECOVERY_ROOT/previous-good-enabled-extensions.txt" 100
+capture_text_file previous_good_enabled_inventory "$RECOVERY_ROOT/previous-good-inventory.txt" 120
 capture_text_file previous_good_disabled "$RECOVERY_ROOT/previous-good-disabled.json" 20
 capture_text_file pending_disabled "$RECOVERY_ROOT/pending-disabled.json" 20
 capture_text_file pending_enabled "$RECOVERY_ROOT/pending-enabled-extensions.txt" 80
+capture_text_file pending_inventory "$RECOVERY_ROOT/pending-inventory.txt" 120
 capture_text_file rollback_disabled "$RECOVERY_ROOT/rollback-disabled.json" 20
 capture_log_tail watchdog_log "$RECOVERY_ROOT/watchdog.log" 180
 capture_log_tail recovery_log "$RECOVERY_ROOT/recovery.log" 180
 capture_log_tail recovery_worker_log "$RECOVERY_ROOT/recovery-worker.log" 180
+for SNAPSHOT in "$RECOVERY_ROOT"/KPP-Recovery-Watchdog-*.txt; do
+  [ -f "$SNAPSHOT" ] && [ ! -L "$SNAPSHOT" ] || continue
+  capture_log_tail "watchdog_snapshot_$(basename "$SNAPSHOT")" "$SNAPSHOT" 160
+done
+for UPLOAD_STATE in "$RECOVERY_ROOT"/watchdog-upload-*.status "$RECOVERY_ROOT"/upload-*.status; do
+  [ -f "$UPLOAD_STATE" ] && [ ! -L "$UPLOAD_STATE" ] || continue
+  capture_text_file "recovery_upload_$(basename "$UPLOAD_STATE")" "$UPLOAD_STATE" 20
+done
 say ""
 
 progress "Checking recent crash records"
