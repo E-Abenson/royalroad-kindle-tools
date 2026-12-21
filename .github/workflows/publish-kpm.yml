@@ -83,8 +83,8 @@ jobs:
               exit 1
             fi
           done
-          ! ! grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
-          ! ! grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
+          ! grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
+          ! grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
           ! grep -Fq 'install_private_x11_helper || exit 1' kpm/package/install.sh
           grep -Fq 'dropbox-auto-upload.sh' kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
           echo "Verified the passive shell diagnostic and that KPP launchers/payloads are no longer deployed."
