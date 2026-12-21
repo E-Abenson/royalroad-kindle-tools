@@ -2,12 +2,12 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "Policy-managed Kindle maintenance with KPM Update All, one-pass raw KPP/WebKit process snapshots, a persistent KPPMainApp/WebReader Royal Road page-text monitor, private Dropbox report uploads, and an optional standalone Rav Zvi USB overlay recovery package.",
+  "description": "Kindle maintenance with a standalone, passive shell-based WebReader diagnostic, private Dropbox reporting, and KOReader utilities. KPP-dependent probe and recovery launchers are retired.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "KPM Update All, one-pass raw KPP/WebKit process snapshots, a persistent KPPMainApp/WebReader Royal Road page-text monitor, private Dropbox report upload, and the managed KOReader Dropbox plugin. Old Dropbox setup/test add-ons are retired; the separate optional Rav Zvi USB Overlay Fix and user data are preserved.",
+      "description": "KPM maintenance, a passive standalone POSIX shell diagnostic for Kindle Home and WebReader with private Dropbox reports, and the managed KOReader Dropbox plugin. The native KPP Mods probe and project recovery launchers are retired from deployment.",
       "artifacts": [
         {
           "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.223/royalroad-kindle-tools_1.1.223_kindlehf.kpkg",
