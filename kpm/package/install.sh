@@ -616,7 +616,6 @@ while IFS='|' read -r ACTION ITEM; do
     *) say "ERROR: Unknown deployment-policy action: $ACTION"; exit 1 ;;
   esac
 done < "$POLICY"
-install_private_x11_helper || exit 1
 [ "$INSTALL_KPPMODS_PROBE_PAYLOAD" -eq 1 ] && install_private_kppmods_probe_payload
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
