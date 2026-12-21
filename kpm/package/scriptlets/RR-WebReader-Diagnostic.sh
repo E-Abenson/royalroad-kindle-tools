@@ -29,7 +29,7 @@ worker_cleanup() {
   rmdir "$LOCK" 2>/dev/null || true
 }
 worker_fail() {
-  say "ERROR: $*" >> "$REPORT"
+  say "ERROR: $*"
   exit 1
 }
 
@@ -152,6 +152,8 @@ run_worker() {
   [ -d "$LOCK" ] || exit 1
   [ "$(id -u 2>/dev/null || echo 1)" = 0 ] || exit 1
   [ ! -L "$WORK_DIR" ] || exit 1
+  : > "$WORKER_LOG" || exit 1
+  chmod 600 "$WORKER_LOG" 2>/dev/null || true
   : > "$TEMP_REPORT" || exit 1
   chmod 600 "$TEMP_REPORT" 2>/dev/null || true
   trap worker_cleanup EXIT
@@ -159,6 +161,7 @@ run_worker() {
 
   # All diagnostic output is written to a private local report. The launcher
   # stays detached so the user can use WebReader during the observation window.
+  exec >>"$TEMP_REPORT" 2>>"$WORKER_LOG"
   exec 3>>"$WORKER_LOG"
   printf '[%s] Standalone WebReader diagnostic started.\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo now)" >&3
 
