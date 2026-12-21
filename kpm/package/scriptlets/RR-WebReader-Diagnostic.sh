@@ -63,8 +63,9 @@ capture_process_snapshot() {
     [ -d "$PROC" ] || continue
     PID="${PROC##*/}"
     COMM="$(cat "$PROC/comm" 2>/dev/null || :)"
-    case "$COMM" in
-      *appmgrd*|*webreader*|*WebReader*|*KPPMainApp*|*kindle*Home*) ;;
+    COMM_LOWER="$(printf '%s' "$COMM" | tr '[:upper:]' '[:lower:]')"
+    case "$COMM_LOWER" in
+      *appmgrd*|*webreader*|*kppmainapp*|*kindle*home*) ;;
       *) continue ;;
     esac
     FOUND=$((FOUND + 1))
