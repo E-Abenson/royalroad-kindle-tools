@@ -6,8 +6,6 @@ DOCS="/mnt/us/documents"
 INTERNAL_DIR="$DOCS/.royalroadtools"
 DROPBOX_ROOT="/mnt/us/.royalroadtools"
 DROPBOX_DIR="$DROPBOX_ROOT/dropbox-uploader"
-PROBE_SOURCE_EXTENSION_DIR="/mnt/us/.eink-sdk/usr/lib/kppmods/extensions/royalroad-webview-probe"
-PROBE_SOURCE_MARKER="$DROPBOX_ROOT/kppmods/rr-webview-probe-source-installed"
 POLICY="deployment-policy.tsv"
 mkdir -p "$DOCS" "$INTERNAL_DIR"
 # One-time migration from the former queue-based cleaner. This package install
@@ -20,53 +18,8 @@ rm -f "$DOCS/RoyalRoadTools-Cleanup.sh" \
   "$INTERNAL_DIR/cleanup.sh"
 say() { printf '%s\n' "$*"; }
 
-probe_source_install_complete() {
-  [ -s "$PROBE_SOURCE_MARKER" ] && [ ! -L "$PROBE_SOURCE_MARKER" ] &&
-  grep -Fqx 'installed_version=1.0.8-r4' "$PROBE_SOURCE_MARKER" &&
-  grep -Fqx 'source_store=verified-r4' "$PROBE_SOURCE_MARKER" &&
-  grep -Fqx 'extension_settings_changed=no' "$PROBE_SOURCE_MARKER" &&
-  grep -Fqx 'runtime_reload=requested-no' "$PROBE_SOURCE_MARKER" &&
-  [ -d "$PROBE_SOURCE_EXTENSION_DIR" ] &&
-  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR" ] &&
-  [ -d "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
-  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/lib" ] &&
-  [ -s "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
-  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" ] &&
-  grep -Fq '"id": "royalroad-webview-probe"' "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" &&
-  grep -Fq '"version": "1.0.8-r4"' "$PROBE_SOURCE_EXTENSION_DIR/manifest.json" &&
-  [ -s "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] &&
-  [ ! -L "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" ] || return 1
-  MARKED_NATIVE_SHA="$(sed -n 's/^native_sha256=//p' "$PROBE_SOURCE_MARKER")"
-  CURRENT_NATIVE_SHA="$(sha256sum "$PROBE_SOURCE_EXTENSION_DIR/lib/libkppmods-rr-webview-probe.so" 2>/dev/null | awk '{print $1}')"
-  [ -n "$MARKED_NATIVE_SHA" ] && [ "$MARKED_NATIVE_SHA" = "$CURRENT_NATIVE_SHA" ]
-}
-
 install_scriptlet() {
   SOURCE="$1"; DEST="$2"; TEMP="$DEST.new.$(date +%s)"
-  # One-time launchers stay removed after their private completion marker exists.
-  if [ "$(basename "$DEST")" = "Install-KPP-Mods.sh" ] && [ -f "$INTERNAL_DIR/kppmods-setup-complete" ] && [ -x "/mnt/us/.eink-sdk/usr/bin/kppmod" ] && [ -x "$DOCS/kppmods.sh" ]; then
-    rm -f "$DEST"
-    say "KPP Mods setup already completed; not reinstalling its one-time launcher."
-    return 0
-  fi
-  if [ "$(basename "$DEST")" = "Install-RR-WebView-Probe.sh" ] &&
-     probe_source_install_complete; then
-    rm -f "$DEST"
-    say "Royal Road Content Diagnostic r4 is verified in the SDK source store; not reinstalling the one-time launcher."
-    return 0
-  fi
-  if [ "$(basename "$DEST")" = "RR-Probe-Runtime-Diagnostic.sh" ] &&
-     [ -s "$DROPBOX_ROOT/kppmods/rr-probe-runtime-diagnostic-complete" ]; then
-    rm -f "$DEST"
-    say "Royal Road probe runtime diagnostic already uploaded; not reinstalling its one-time launcher."
-    return 0
-  fi
-  if [ "$(basename "$DEST")" = "KPP-State-Recovery-Diagnostic.sh" ] &&
-     [ -s "$DROPBOX_ROOT/kppmods-recovery/state-diagnostic-complete" ]; then
-    rm -f "$DEST"
-    say "KPP state and recovery diagnostic already uploaded; not reinstalling its one-time launcher."
-    return 0
-  fi
   if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
     say "Already current; leaving unchanged: $(basename "$DEST")"
     return 0
@@ -368,201 +321,6 @@ install_private_dropbox_helper() {
   say "Installed private Dropbox helper: $ITEM"
 }
 
-install_private_x11_helper() {
-  SOURCE="files/kpp-x11-active-window"
-  DEST_DIR="$DROPBOX_ROOT/bin"
-  DEST="$DEST_DIR/kpp-x11-active-window"
-  TEMP="$DEST.new.$(date +%s)"
-
-  [ -s "$SOURCE" ] || { say "ERROR: ARMHF X11 helper source is missing: $SOURCE"; return 1; }
-  [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install the X11 helper through a symbolic link."; return 1; }
-  mkdir -p "$DROPBOX_ROOT" "$DEST_DIR" || return 1
-  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through an X11 helper directory symlink."; return 1; }
-  chmod 700 "$DROPBOX_ROOT" "$DEST_DIR" 2>/dev/null || true
-
-  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
-    chmod 700 "$DEST" 2>/dev/null || true
-    say "Private ARMHF X11 helper is already current."
-    return 0
-  fi
-
-  rm -f "$TEMP"
-  cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
-  chmod 700 "$TEMP" || { rm -f "$TEMP"; return 1; }
-  mv -f "$TEMP" "$DEST" || { rm -f "$TEMP"; return 1; }
-  say "Installed private read-only ARMHF X11 helper."
-}
-
-backup_kppmods_core() {
-  SDK_ROOT="/mnt/us/.eink-sdk"
-  RECOVERY_DIR="$DROPBOX_ROOT/kppmods-recovery"
-  [ -x "$SDK_ROOT/usr/bin/kppmod" ] && [ -d "$SDK_ROOT/usr/lib/kppmods" ] &&
-    [ -d "$SDK_ROOT/usr/share/kppmods" ] || {
-      say "KPP Mods core backup skipped; core source-store files are not all present."
-      return 0
-    }
-  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$RECOVERY_DIR" ] || {
-    say "ERROR: Refusing to write the KPP Mods core backup through a symbolic link."
-    return 1
-  }
-  mkdir -p "$DROPBOX_ROOT" "$RECOVERY_DIR" || return 1
-  chmod 700 "$DROPBOX_ROOT" "$RECOVERY_DIR" 2>/dev/null || true
-  TEMP="$RECOVERY_DIR/kppmods-core-backup.tar.gz.new.$$"
-  set --
-  set -- "$@" usr/bin/kppmod
-  [ -e "$SDK_ROOT/usr/bin/kppmods-start" ] && set -- "$@" usr/bin/kppmods-start
-  set -- "$@" usr/lib/kppmods usr/share/kppmods
-  rm -f "$TEMP"
-  if ! tar -czf "$TEMP" -C "$SDK_ROOT" "$@"; then
-    rm -f "$TEMP"
-    say "ERROR: Could not create the private KPP Mods core backup."
-    return 1
-  fi
-  MEMBERS="$(tar -tzf "$TEMP" 2>/dev/null)" || {
-    rm -f "$TEMP"
-    say "ERROR: The new KPP Mods core backup failed its archive check."
-    return 1
-  }
-  printf '%s\n' "$MEMBERS" | grep -Fq 'usr/bin/kppmod' &&
-  printf '%s\n' "$MEMBERS" | grep -Fq 'usr/lib/kppmods/' &&
-  printf '%s\n' "$MEMBERS" | grep -Fq 'usr/share/kppmods/' || {
-    rm -f "$TEMP"
-    say "ERROR: The new KPP Mods core backup is missing required files."
-    return 1
-  }
-  chmod 600 "$TEMP" || { rm -f "$TEMP"; return 1; }
-  mv -f "$TEMP" "$RECOVERY_DIR/kppmods-core-backup.tar.gz" || {
-    rm -f "$TEMP"
-    return 1
-  }
-  say "Saved a private KPP Mods core backup outside the opkg-managed directories."
-}
-
-install_private_kppmods_recovery() {
-  SOURCE_DIR="files/kppmods-recovery"
-  PRIVATE_DIR="$DROPBOX_ROOT/kppmods-recovery"
-  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$PRIVATE_DIR" ] || {
-    say "ERROR: Refusing to install KPP recovery files through a symbolic link."
-    return 1
-  }
-  mkdir -p "$DROPBOX_ROOT" "$PRIVATE_DIR" || return 1
-  chmod 700 "$DROPBOX_ROOT" "$PRIVATE_DIR" 2>/dev/null || true
-
-  for ITEM in common.sh watchdog.sh; do
-    SOURCE="$SOURCE_DIR/$ITEM"
-    DEST="$PRIVATE_DIR/$ITEM"
-    TEMP="$DEST.new.$$"
-    [ -s "$SOURCE" ] || {
-      say "ERROR: KPP recovery source file is missing: $SOURCE"
-      return 1
-    }
-    if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST"; then
-      continue
-    fi
-    cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
-    chmod 700 "$TEMP" || { rm -f "$TEMP"; return 1; }
-    mv -f "$TEMP" "$DEST" || { rm -f "$TEMP"; return 1; }
-  done
-
-
-  SOURCE_CONF="$SOURCE_DIR/royalroad-kppmods-recovery.conf"
-  DEST_CONF="$PRIVATE_DIR/royalroad-kppmods-recovery.conf"
-  TEMP_CONF="$DEST_CONF.new.$$"
-  [ -s "$SOURCE_CONF" ] || {
-    say "ERROR: KPP recovery Upstart source file is missing."
-    return 1
-  }
-  cp "$SOURCE_CONF" "$TEMP_CONF" || { rm -f "$TEMP_CONF"; return 1; }
-  chmod 644 "$TEMP_CONF" || { rm -f "$TEMP_CONF"; return 1; }
-  mv -f "$TEMP_CONF" "$DEST_CONF" || { rm -f "$TEMP_CONF"; return 1; }
-
-  # Persist the Upstart job in the SDK source store so the next normal
-  # kppmods-start cache build will include it. Also activate it in this boot
-  # when the KPP Mods overlay is already mounted.
-  SDK_ROOT="/mnt/us/.eink-sdk"
-  SOURCE_CONF="$SOURCE_DIR/royalroad-kppmods-recovery.conf"
-  SDK_CONF_DIR="$SDK_ROOT/usr/share/kppmods/upstart"
-  if [ -s "$SDK_ROOT/usr/bin/kppmod" ] && [ -d "$SDK_ROOT/usr/share/kppmods" ]; then
-    [ -s "$SOURCE_CONF" ] || {
-      say "ERROR: KPP recovery Upstart source file is missing."
-      return 1
-    }
-    mkdir -p "$SDK_CONF_DIR" || return 1
-    TEMP="$SDK_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
-    cp "$SOURCE_CONF" "$TEMP" || { rm -f "$TEMP"; return 1; }
-    chmod 644 "$TEMP" || { rm -f "$TEMP"; return 1; }
-    mv -f "$TEMP" "$SDK_CONF_DIR/royalroad-kppmods-recovery.conf" || return 1
-
-    RUNTIME_CONF_DIR="/var/local/kppmods/current/share/kppmods/upstart"
-    if [ -d "$RUNTIME_CONF_DIR" ] && [ ! -L "$RUNTIME_CONF_DIR" ]; then
-      TEMP="$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf.new.$$"
-      cp "$SOURCE_CONF" "$TEMP" && chmod 644 "$TEMP" &&
-        mv -f "$TEMP" "$RUNTIME_CONF_DIR/royalroad-kppmods-recovery.conf" ||
-        say "WARNING: Recovery job is saved for the next KPP Mods start; live runtime copy could not be updated."
-    fi
-
-    ACTIVE_OVERLAY="/var/run/kppmods-upstart"
-    if [ -d "$ACTIVE_OVERLAY" ] && [ -f "$ACTIVE_OVERLAY/.kppmods" ]; then
-      TEMP="$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf.new.$$"
-      cp "$SOURCE_CONF" "$TEMP" && chmod 644 "$TEMP" &&
-        mv -f "$TEMP" "$ACTIVE_OVERLAY/royalroad-kppmods-recovery.conf" || return 1
-      /sbin/initctl reload-configuration >/dev/null 2>&1 || return 1
-      RECOVERY_STATUS="$(/sbin/initctl status royalroad-kppmods-recovery 2>&1 || :)"
-      case "$RECOVERY_STATUS" in
-        *start/running*)
-          /sbin/initctl restart royalroad-kppmods-recovery >/dev/null 2>&1 ||
-            say "WARNING: Could not restart the updated watchdog; it will refresh on the next KPP Mods startup."
-          ;;
-        *)
-          /sbin/initctl start royalroad-kppmods-recovery >/dev/null 2>&1 ||
-            say "WARNING: The recovery job will start on the next KPP Mods startup."
-          ;;
-      esac
-    else
-      say "KPP Mods is not currently active; the recovery job will be loaded on its next normal startup."
-    fi
-  else
-    say "KPP Mods core is not installed yet; recovery launcher and private helpers are ready for the later KPP Mods setup."
-  fi
-
-  backup_kppmods_core || return 1
-  say "Installed the KPP recovery launcher, watchdog, safe-mode helper and core-file backup."
-}
-install_private_kppmods_probe_payload() {
-  SOURCE="files/rr-webview-probe-payload.tar.gz"
-  CHECKSUM_SOURCE="$SOURCE.sha256"
-  DEST_DIR="$DROPBOX_ROOT/kppmods"
-  DEST="$DEST_DIR/rr-webview-probe-payload.tar.gz"
-  TEMP="$DEST.new.$(date +%s)"
-
-  [ -s "$SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe payload is missing: $SOURCE"; return 1; }
-  [ -s "$CHECKSUM_SOURCE" ] || { say "ERROR: Direct-install KPP Mods probe checksum is missing: $CHECKSUM_SOURCE"; return 1; }
-  [ ! -L "$DROPBOX_ROOT" ] || { say "ERROR: Refusing to install the KPP Mods probe through a symbolic link."; return 1; }
-  mkdir -p "$DROPBOX_ROOT" "$DEST_DIR" || return 1
-  [ ! -L "$DROPBOX_ROOT" ] && [ ! -L "$DEST_DIR" ] || { say "ERROR: Refusing to write through a KPP Mods probe directory symlink."; return 1; }
-  chmod 700 "$DROPBOX_ROOT" "$DEST_DIR" 2>/dev/null || true
-
-  if [ -f "$DEST" ] && cmp -s "$SOURCE" "$DEST" &&
-     [ -f "$DEST.sha256" ] && cmp -s "$CHECKSUM_SOURCE" "$DEST.sha256"; then
-    chmod 600 "$DEST" "$DEST.sha256" 2>/dev/null || true
-    say "Private KPP Mods WebView probe payload is already current."
-  else
-    rm -f "$TEMP" "$TEMP.sha256"
-    cp "$SOURCE" "$TEMP" || { rm -f "$TEMP"; return 1; }
-    cp "$CHECKSUM_SOURCE" "$TEMP.sha256" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
-    chmod 600 "$TEMP" "$TEMP.sha256" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
-    mv -f "$TEMP" "$DEST" || { rm -f "$TEMP" "$TEMP.sha256"; return 1; }
-    mv -f "$TEMP.sha256" "$DEST.sha256" || { rm -f "$DEST" "$TEMP.sha256"; return 1; }
-    say "Installed the direct-install KPP Mods WebView probe payload outside Documents."
-  fi
-
-
-  # Remove only the obsolete IPK and checksum generated by the earlier,
-  # incorrect opkg-based installer. These are project-owned private artifacts.
-  rm -f "$DEST_DIR/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk" \
-        "$DEST_DIR/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk.sha256"
-}
-
 policy_has() {
   awk -F '|' -v action="$1" -v item="$2" '$1 == action && $2 == item { found=1 } END { exit !found }' "$POLICY"
 }
@@ -574,7 +332,6 @@ if [ ! -s "$POLICY" ]; then
 fi
 INSTALL_SCREENLOCKPIN_PLUGIN=0
 INSTALL_DROPBOX_PLUGIN=0
-INSTALL_KPPMODS_PROBE_PAYLOAD=0
 while IFS='|' read -r ACTION ITEM; do
   case "$ACTION" in
     ""|"#"*) continue ;;
@@ -597,14 +354,6 @@ while IFS='|' read -r ACTION ITEM; do
         *) say "ERROR: Unknown plugin in deployment policy: $ITEM"; exit 1 ;;
       esac
       ;;
-    install-kppmods-probe-payload)
-      [ "$ITEM" = "royalroad-webview-probe" ] || { say "ERROR: Unknown KPP Mods probe payload in deployment policy: $ITEM"; exit 1; }
-      INSTALL_KPPMODS_PROBE_PAYLOAD=1
-      ;;
-    install-kppmods-recovery)
-      [ "$ITEM" = "recovery-watchdog" ] || { say "ERROR: Unknown KPP Mods recovery option in deployment policy: $ITEM"; exit 1; }
-      install_private_kppmods_recovery || exit 1
-      ;;
     retire-launcher|retire-output)
       case "$ITEM" in ""|*/*|*[!A-Za-z0-9._-]*) say "ERROR: Unsafe retired filename in policy: $ITEM"; exit 1 ;; esac
       if [ -f "$DOCS/$ITEM" ] || [ -L "$DOCS/$ITEM" ]; then
@@ -616,7 +365,6 @@ while IFS='|' read -r ACTION ITEM; do
     *) say "ERROR: Unknown deployment-policy action: $ACTION"; exit 1 ;;
   esac
 done < "$POLICY"
-[ "$INSTALL_KPPMODS_PROBE_PAYLOAD" -eq 1 ] && install_private_kppmods_probe_payload
 [ "$INSTALL_SCREENLOCKPIN_PLUGIN" -eq 1 ] && install_screenlockpin_plugin
 [ "$INSTALL_DROPBOX_PLUGIN" -eq 1 ] && install_dropbox_koreader_plugin
 # Remove the old visible Dropbox setup/test launcher files. The importer and
@@ -648,7 +396,7 @@ if [ -s "$INTERNAL_DIR/dropbox-uploader.conf" ]; then
     "/mnt/us/downloads/dropbox-uploader.txt" "/mnt/us/downloads/dropbox-uploader.conf" \
     "/mnt/us/Downloads/dropbox-uploader.txt" "/mnt/us/Downloads/dropbox-uploader.conf"
 fi
-say "Deployment policy applied: maintenance, diagnostics, KPP Mods setup, and the optional disabled WebView probe installer are managed."
+say "Deployment policy applied: standalone diagnostics, maintenance, Dropbox support and KOReader plugins are managed. No KPP Mods component is installed or activated."
 say "The native exporter, Hermes exporter and USB screen inspector are retired and removed."
 say "The existing Rav Zvi USB overlay remains separate and is not installed or reapplied by the core package."
 
