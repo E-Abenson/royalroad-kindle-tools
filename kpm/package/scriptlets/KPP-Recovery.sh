@@ -26,6 +26,8 @@ WORKER=0
 LOCK_OWNED=0
 FAILURE_REPORTED=0
 APPMGRD_RESTORE_REQUIRED=0
+APPMGRD_RESTORE_ATTEMPTS=0
+APPMGRD_CONTEXT_REQUESTED=0
 RESUME_CONTEXT=app://com.lab126.booklet.home
 SAFE_STOP_PID=
 SAFE_STOP_PAUSED=0
@@ -94,8 +96,8 @@ fail() {
   FAILURE_REPORTED=1
   say "ERROR: $*"
   screen_status "Recovery failed" "KPP Mods files kept" "See Dropbox report"
-  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
-    restore_appmgrd_after_reload || say "CRITICAL: appmgrd could not be restored automatically."
+  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ] && [ "$APPMGRD_RESTORE_ATTEMPTS" -lt 2 ]; then
+    restore_appmgrd_after_reload || say "CRITICAL: Kindle Home could not be relaunched automatically."
   fi
   if [ "$WEBREADER_RESTART_REQUIRED" -eq 1 ]; then
     restore_webreader_after_reload || say "CRITICAL: WebReader could not be restored automatically."
@@ -107,8 +109,8 @@ fail() {
 finish() {
   RC="$1"
   trap - EXIT HUP INT TERM
-  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ]; then
-    restore_appmgrd_after_reload || say "CRITICAL: appmgrd restoration failed during final cleanup."
+  if [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ] && [ "$APPMGRD_RESTORE_ATTEMPTS" -lt 2 ]; then
+    restore_appmgrd_after_reload || say "CRITICAL: Kindle Home restoration failed during final cleanup."
   fi
   if [ "$WEBREADER_RESTART_REQUIRED" -eq 1 ]; then
     restore_webreader_after_reload || say "CRITICAL: WebReader restoration failed during final cleanup."
@@ -272,35 +274,63 @@ prepare_appmgrd_for_reload() {
 
 restore_appmgrd_after_reload() {
   [ "$APPMGRD_RESTORE_REQUIRED" -eq 1 ] || return 0
+  [ "$APPMGRD_RESTORE_ATTEMPTS" -lt 2 ] || {
+    say "ERROR: Kindle Home restoration already failed twice; refusing another restart loop."
+    return 1
+  }
+  APPMGRD_RESTORE_ATTEMPTS=$((APPMGRD_RESTORE_ATTEMPTS + 1))
+
   APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
   case "$APPMGRD_STATUS" in
     *start/running*) ;;
-    *)
+    *stop/waiting*)
       /sbin/initctl start appmgrd || {
-        say "ERROR: Could not restart appmgrd."
+        say "ERROR: Could not start appmgrd."
         return 1
       }
       ;;
+    *)
+      say "ERROR: appmgrd has an unexpected state: $APPMGRD_STATUS"
+      return 1
+      ;;
   esac
-  APPMGRD_TAB="$(printf '\t')"
-  APPMGRD_READY=0
+
+  # Restore the Kindle UI context BEFORE waiting for KPPMainApp's LIPC
+  # registration. KPPMainApp is launched by appmgrd when it receives this
+  # context request; waiting for KPPMainApp first creates a circular wait and
+  # leaves the Kindle on a blank screen.
   APPMGRD_WAIT=0
-  while [ "$APPMGRD_WAIT" -lt 60 ]; do
-    APPMGRD_PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
-    case "$APPMGRD_PROBE" in *"$APPMGRD_TAB"go*) APPMGRD_READY=1; break ;; esac
+  APPMGRD_READY=0
+  while [ "$APPMGRD_WAIT" -lt 25 ]; do
+    APPMGRD_STATUS="$(/sbin/initctl status appmgrd 2>&1 || :)"
+    case "$APPMGRD_STATUS" in
+      *start/running*)
+        if /usr/bin/lipc-get-prop com.lab126.appmgrd activeContext >/dev/null 2>&1; then
+          APPMGRD_READY=1
+          break
+        fi
+        ;;
+      *stop/waiting*)
+        say "WARNING: appmgrd returned to stop/waiting while its LIPC service was starting."
+        return 1
+        ;;
+    esac
     sleep 1
     APPMGRD_WAIT=$((APPMGRD_WAIT + 1))
   done
   [ "$APPMGRD_READY" -eq 1 ] || {
-    say "ERROR: KPPMainApp did not register with LIPC after appmgrd restart: $APPMGRD_PROBE"
+    say "ERROR: appmgrd did not expose its LIPC service within 25 seconds: $APPMGRD_STATUS"
     return 1
   }
+
   /usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT" || {
-    say "ERROR: Could not reopen Kindle interface context: $RESUME_CONTEXT"
+    say "ERROR: appmgrd rejected the Kindle UI context request: $RESUME_CONTEXT"
     return 1
   }
+  APPMGRD_CONTEXT_REQUESTED=1
   APPMGRD_RESTORE_REQUIRED=0
-  say "Restored Kindle interface context: $RESUME_CONTEXT"
+  say "Requested Kindle UI context before KPPMainApp readiness check: $RESUME_CONTEXT"
+  say "KPPMainApp LIPC readiness will now be checked separately from appmgrd restoration and KPP Mods health."
   return 0
 }
 
@@ -481,44 +511,92 @@ esac
 # appmgrd owns the Kindle UI context. Restart it before waiting for
 # KPPMainApp LIPC readiness; otherwise the service we stopped may be unable
 # to create the process the following loop is waiting for.
-restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."
+restore_appmgrd_after_reload || fail "appmgrd could not relaunch the saved Kindle UI context."
 
-screen_status "Waiting for Kindle UI" "Safe mode active" "KPP Mods not removed"
+screen_status "Restoring Kindle UI" "KPP Mods independent" "Safe mode active"
 READY_COUNT=0
 WAIT=0
+APP_CONTEXT_RETRIED=0
 while [ "$WAIT" -lt 150 ]; do
   STATUS="$(/sbin/initctl status kppmainapp 2>&1 || /sbin/initctl status KPPMainApp 2>&1 || :)"
   PROBE="$(/usr/bin/lipc-probe com.lab126.KPPMainApp 2>&1 || :)"
   TAB="$(printf '\t')"
-  case "$STATUS" in *start/running*) ;; *) STATUS=not-running ;; esac
-  case "$PROBE" in *"$TAB"go*) READY_COUNT=$((READY_COUNT + 1)) ;; *) READY_COUNT=0 ;; esac
+  case "$STATUS" in *start/running*) APP_UPSTART_READY=1 ;; *) APP_UPSTART_READY=0; STATUS=not-running ;; esac
+  case "$PROBE" in
+    *"$TAB"go*)
+      if [ "$APP_UPSTART_READY" -eq 1 ]; then READY_COUNT=$((READY_COUNT + 1)); else READY_COUNT=0; fi
+      ;;
+    *) READY_COUNT=0 ;;
+  esac
   if [ "$READY_COUNT" -ge 5 ]; then break; fi
+
+  # If the first context request did not create KPPMainApp, retry it once.
+  # This is a UI launch request only; it does not enable extensions or reload
+  # the KPP Mods runtime.
+  if [ "$WAIT" -eq 30 ] && [ "$APP_CONTEXT_RETRIED" -eq 0 ]; then
+    if /usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT"; then
+      APP_CONTEXT_RETRIED=1
+      say "KPPMainApp was not ready after 30 seconds; reissued the Kindle UI context request once."
+    else
+      say "WARNING: The one permitted Kindle UI context retry failed."
+      APP_CONTEXT_RETRIED=1
+    fi
+  fi
+
   if [ "$((WAIT % 5))" -eq 0 ]; then
-    screen_status "Waiting for Kindle UI" "Safe mode active" "Elapsed $WAIT s"
-    say "UI recovery check: upstart=$STATUS lipc=$(printf '%s' "$PROBE" | tr '\n' ' ')"
+    screen_status "Restoring Kindle UI" "KPP Mods independent" "Elapsed $WAIT s"
+    say "UI recovery check: upstart=$STATUS lipc=$(printf '%s' "$PROBE" | tr '\n' ' ') consecutive_ready=$READY_COUNT"
   fi
   sleep 1
   WAIT=$((WAIT + 1))
 done
 [ "$READY_COUNT" -ge 5 ] ||
-  fail "KPPMainApp did not become LIPC-ready within 150 seconds. KPP Mods and user data were preserved; see the report."
+  fail "Kindle UI context was requested, but KPPMainApp did not become LIPC-ready within 150 seconds. KPP Mods and user data were preserved; see the report."
 
+# Browser restoration is independent of the KPP Mods broker health check.
 restore_webreader_after_reload || fail "WebReader could not be restored after KPP safe mode."
+
+# Do not hold the Kindle UI hostage while KPP Mods initializes. Report broker
+# health only after the UI and WebReader have been restored.
+KPPMODS_READY=0
+KPPMODS_HEALTH_OUTPUT=
+KPPMODS_WAIT=0
+while [ "$KPPMODS_WAIT" -lt 25 ]; do
+  KPPMODS_HEALTH_OUTPUT="$("$KPPMOD_CLI" --request health </dev/null 2>&1 || :)"
+  case "$KPPMODS_HEALTH_OUTPUT" in
+    *'"ready":true'*) KPPMODS_READY=1; break ;;
+  esac
+  sleep 1
+  KPPMODS_WAIT=$((KPPMODS_WAIT + 1))
+done
+if [ "$KPPMODS_READY" -eq 1 ]; then
+  say "KPP Mods broker reports ready after the Kindle UI has been restored."
+else
+  say "WARNING: Kindle UI is restored, but KPP Mods broker is still unavailable after 25 seconds: $(printf '%s' "$KPPMODS_HEALTH_OUTPUT" | tr '\n' ' ')"
+  say "Optional extensions remain disabled; do not try to enable the Royal Road probe."
+fi
 
 if [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ] || [ "$MODE" = disable-offending ]; then
   rm -f "$BACKUP_ROOT/safe-mode-active"
-  if [ "$MODE" = disable-offending ]; then
-    say "SUCCESS: only extensions changed by the failed activation were disabled; other saved choices were retained."
-    screen_status "KPP RECOVERED" "Failed extension off" "Other settings kept"
-  else
-    say "SUCCESS: the saved known-good extension choices were restored."
-    screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
-  fi
 else
   : > "$BACKUP_ROOT/safe-mode-active"
   chmod 600 "$BACKUP_ROOT/safe-mode-active" 2>/dev/null || true
-  say "SUCCESS: KPPMainApp returned in safe mode; optional extensions remain installed but disabled."
-  screen_status "KPP RECOVERED" "Safe mode active" "No reinstall needed"
+fi
+
+if [ "$KPPMODS_READY" -eq 1 ]; then
+  if [ "$MODE" = disable-offending ]; then
+    say "SUCCESS: Kindle UI and KPP Mods are ready; only extensions changed by the failed activation remain disabled."
+    screen_status "KPP RECOVERED" "Failed extension off" "Other settings kept"
+  elif [ "$MODE" = restore-last-good ] || [ "$MODE" = restore-previous-good ]; then
+    say "SUCCESS: Kindle UI and KPP Mods are ready; saved known-good extension choices were restored."
+    screen_status "KPP RECOVERED" "Previous settings restored" "No packages removed"
+  else
+    say "SUCCESS: Kindle UI and KPP Mods are ready in safe mode; optional extensions remain installed but disabled."
+    screen_status "KPP RECOVERED" "Safe mode active" "No reinstall needed"
+  fi
+else
+  say "PARTIAL SUCCESS: Kindle UI and WebReader were restored in safe mode, but KPP Mods is not ready. Its package and user data were preserved."
+  screen_status "KINDLE UI RESTORED" "KPP Mods not ready" "Probe remains disabled"
 fi
 
 say "KPP Mods package files, extension directories, extension settings and user data were not deleted."
