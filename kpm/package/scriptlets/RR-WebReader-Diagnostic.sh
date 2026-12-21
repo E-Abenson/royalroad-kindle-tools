@@ -12,7 +12,6 @@ WORK_DIR="$PROJECT_ROOT/webreader-diagnostic"
 DROPBOX_HELPER="$PROJECT_ROOT/dropbox-uploader/dropbox-auto-upload.sh"
 LOCK=/tmp/rr-webreader-diagnostic.lock
 STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
-MODE=launcher
 
 say() {
   printf '%s\n' "$*"
@@ -31,7 +30,10 @@ worker_cleanup() {
   else
     [ -z "${TEMP_REPORT:-}" ] || rm -f "$TEMP_REPORT"
   fi
-  rmdir "$LOCK" 2>/dev/null || true
+  if [ -f "$LOCK/stamp" ] && [ "$(cat "$LOCK/stamp" 2>/dev/null)" = "$STAMP" ]; then
+    rm -f "$LOCK/stamp" "$LOCK/launcher.pid"
+    rmdir "$LOCK" 2>/dev/null || true
+  fi
 }
 worker_fail() {
   say "ERROR: $*"
@@ -146,7 +148,6 @@ capture_recent_logs() {
 }
 
 run_worker() {
-  MODE=worker
   REPORT="$WORK_DIR/RR-WebReader-Diagnostic-$STAMP.txt"
   TEMP_REPORT="$REPORT.tmp"
   WORKER_LOG="$WORK_DIR/RR-WebReader-Diagnostic-$STAMP-worker.log"
@@ -155,6 +156,7 @@ run_worker() {
   REMOTE_NAME="RR-WebReader-Diagnostic-$STAMP.txt"
 
   [ -d "$LOCK" ] || exit 1
+  [ "$(cat "$LOCK/stamp" 2>/dev/null || :)" = "$STAMP" ] || exit 1
   [ "$(id -u 2>/dev/null || echo 1)" = 0 ] || exit 1
   [ ! -L "$WORK_DIR" ] || exit 1
   : > "$WORKER_LOG" || exit 1
