@@ -25,7 +25,12 @@ redact_log_line() {
 }
 
 worker_cleanup() {
-  [ -z "${TEMP_REPORT:-}" ] || rm -f "$TEMP_REPORT"
+  if [ -n "${TEMP_REPORT:-}" ] && [ -s "$TEMP_REPORT" ] && [ ! -e "$REPORT" ]; then
+    printf '%s\n' "Diagnostic worker exited before normal completion; partial report retained." >> "$TEMP_REPORT"
+    mv -f "$TEMP_REPORT" "$REPORT" 2>/dev/null || true
+  else
+    [ -z "${TEMP_REPORT:-}" ] || rm -f "$TEMP_REPORT"
+  fi
   rmdir "$LOCK" 2>/dev/null || true
 }
 worker_fail() {
