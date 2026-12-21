@@ -20,7 +20,7 @@ must_not_contain() {
 }
 
 must_contain "$SCRIPT" 'KPP-STATE-RECOVERY-DIAGNOSTIC-V1'
-must_contain "$SCRIPT" 'opkg status kppmods'
+must_contain "$SCRIPT" 'opkg_status_kppmods'
 must_contain "$SCRIPT" 'kppmods-core-backup.tar.gz'
 must_contain "$SCRIPT" 'royalroad-kppmods-recovery'
 must_contain "$SCRIPT" 'last-good-disabled.json'
@@ -28,7 +28,7 @@ must_contain "$SCRIPT" 'pending-disabled.json'
 must_contain "$SCRIPT" 'rollback-disabled.json'
 must_contain "$SCRIPT" 'recovery-worker.log'
 must_contain "$SCRIPT" 'watchdog.log'
-must_contain "$SCRIPT" 'timeout 8'
+must_contain "$SCRIPT" '"$TIMEOUT_BIN" 8'
 must_contain "$SCRIPT" 'dropbox-auto-upload.sh'
 must_contain "$SCRIPT" 'KPP-State-Recovery-Diagnostic-$STAMP.txt'
 must_contain "$SCRIPT" 'URI AND SAMPLE VALUES REDACTED'
