@@ -68,6 +68,7 @@ jobs:
         run: |
           set -eu
           sh scripts/test_kppmods_recovery.sh
+          sh scripts/test_kpp_state_recovery_diagnostic.sh
       - name: Verify KPP recovery package deployment
         run: |
           set -eu
