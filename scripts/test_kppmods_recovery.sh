@@ -76,6 +76,8 @@ KPP_LIPC_PROBE_LINE="$(grep -nF '/usr/bin/lipc-probe com.lab126.KPPMainApp' "$RE
 must_contain "$RECOVERY" 'APPMGRD_RESTORE_ATTEMPTS" -lt 2'
 must_contain "$RECOVERY" 'KPP Mods broker is still unavailable after 25 seconds'
 must_contain "$RECOVERY" 'PARTIAL SUCCESS: Kindle UI and WebReader were restored in safe mode'
+must_contain "$RECOVERY" 'APPMGRD_CONTEXT_REQUESTED=1'
+must_contain "$RECOVERY" 'A request to launch the saved Kindle UI context was accepted by appmgrd before the readiness failure.'
 BROKER_HEALTH_LINE="$(grep -nF 'KPPMODS_HEALTH_OUTPUT=' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
 WEBREADER_RESTORE_LINE="$(grep -nF 'restore_webreader_after_reload || fail' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
 [ "$WEBREADER_RESTORE_LINE" -lt "$BROKER_HEALTH_LINE" ] || {
