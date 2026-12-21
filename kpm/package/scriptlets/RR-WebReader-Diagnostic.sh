@@ -10,7 +10,7 @@ SELF="$DOCS/RR-WebReader-Diagnostic.sh"
 PROJECT_ROOT=/mnt/us/.royalroadtools
 WORK_DIR="$PROJECT_ROOT/webreader-diagnostic"
 DROPBOX_HELPER="$PROJECT_ROOT/dropbox-uploader/dropbox-auto-upload.sh"
-LOCK="$WORK_DIR/active.lock"
+LOCK=/tmp/rr-webreader-diagnostic.lock
 STAMP="$(date '+%Y%m%d-%H%M%S' 2>/dev/null || echo unknown)"
 MODE=launcher
 
@@ -48,7 +48,7 @@ capture_command() {
   OUTPUT="$("$@" 2>&1)"
   RC=$?
   say "COMMAND label=$LABEL exit_code=$RC"
-  [ -z "$OUTPUT" ] || printf '%s\n' "$OUTPUT" | head -c 3000
+  [ -z "$OUTPUT" ] || printf '%s\n' "$OUTPUT" | head -n 40
   say ""
 }
 
@@ -98,7 +98,7 @@ capture_service_status() {
     OUTPUT="$(initctl status "$JOB" 2>&1)"
     RC=$?
     say "SERVICE_STATUS job=$JOB exit_code=$RC"
-    printf '%s\n' "$OUTPUT" | head -c 1500
+    printf '%s\n' "$OUTPUT" | head -n 20
   else
     say "SERVICE_STATUS job=$JOB unavailable-initctl"
   fi
