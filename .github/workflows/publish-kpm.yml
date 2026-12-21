@@ -370,10 +370,10 @@ jobs:
           test -s kpm/package/files/kppmods-recovery/royalroad-kppmods-recovery.conf
           test -s scripts/test_kppmods_recovery.sh
           grep -Fq 'retire-launcher|KPP-Recovery.sh' kpm/package/deployment-policy.tsv
-          grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
+          ! grep -Fq 'install-kppmods-recovery|recovery-watchdog' kpm/package/deployment-policy.tsv
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/install.sh
           grep -Fq 'kppmods-core-backup.tar.gz' kpm/package/scriptlets/Install-KPP-Mods.sh
-          grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
+          ! grep -Fq 'install-kppmods-probe-payload|royalroad-webview-probe' kpm/package/deployment-policy.tsv
           grep -Fq 'files/rr-webview-probe-payload.tar.gz' kpm/package/install.sh
           ! grep -Fq 'files/kppmods-royalroad-webview-probe_1.0.0-r1_kindlehf.ipk' kpm/package/install.sh
           grep -Fq 'NATIVE_STATUS' kpm/package/scriptlets/KPP-WebKit-Process-Check.sh
