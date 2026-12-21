@@ -21,7 +21,7 @@ say() {
 redact_log_line() {
   # Log context can contain URLs with private query strings. Keep the URL path,
   # but omit query parameters from this diagnostic report.
-  sed -E 's#(https?://[^?[:space:]]+)\?[^[:space:]]+#\1?[query-redacted]#g'
+  sed 's#?[^[:space:]]*#?[query-redacted]#g'
 }
 
 worker_cleanup() {
