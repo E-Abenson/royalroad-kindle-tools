@@ -57,6 +57,31 @@ must_contain "$RECOVERY" 'restore_appmgrd_after_reload()'
 must_contain "$RECOVERY" 'stop_webreader_for_cache_safety()'
 must_contain "$RECOVERY" 'restore_webreader_after_reload()'
 must_contain "$RECOVERY" 'restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."'
+
+# Regression: the appmgrd context launch must precede the KPPMainApp LIPC
+# readiness check. Waiting for KPPMainApp before asking appmgrd to launch it
+# caused the recovery worker to time out with a blank Kindle screen.
+APP_RESTORE_BLOCK="$(sed -n '/^restore_appmgrd_after_reload() {/,/^}/p' "$RECOVERY")"
+printf '%s\\n' "$APP_RESTORE_BLOCK" | grep -Fq '/usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT"' || {
+  echo "FAIL: appmgrd restoration does not explicitly relaunch the Kindle UI context." >&2; exit 1;
+}
+if printf '%s\\n' "$APP_RESTORE_BLOCK" | grep -Fq 'lipc-probe com.lab126.KPPMainApp'; then
+  echo "FAIL: appmgrd restoration still waits for KPPMainApp before launching the UI." >&2; exit 1
+fi
+CONTEXT_START_LINE="$(grep -nF '/usr/bin/lipc-set-prop com.lab126.appmgrd start "$RESUME_CONTEXT"' "$RECOVERY" | head -n 1 | cut -d: -f1)"
+KPP_LIPC_PROBE_LINE="$(grep -nF '/usr/bin/lipc-probe com.lab126.KPPMainApp' "$RECOVERY" | head -n 1 | cut -d: -f1)"
+[ -n "$CONTEXT_START_LINE" ] && [ -n "$KPP_LIPC_PROBE_LINE" ] && [ "$CONTEXT_START_LINE" -lt "$KPP_LIPC_PROBE_LINE" ] || {
+  echo "FAIL: Kindle Home must be requested before the KPPMainApp readiness probe." >&2; exit 1;
+}
+must_contain "$RECOVERY" 'APPMGRD_RESTORE_ATTEMPTS" -lt 2'
+must_contain "$RECOVERY" 'KPP Mods broker is still unavailable after 25 seconds'
+must_contain "$RECOVERY" 'PARTIAL SUCCESS: Kindle UI and WebReader were restored in safe mode'
+BROKER_HEALTH_LINE="$(grep -nF 'KPPMODS_HEALTH_OUTPUT=' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
+WEBREADER_RESTORE_LINE="$(grep -nF 'restore_webreader_after_reload || fail' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
+[ "$WEBREADER_RESTORE_LINE" -lt "$BROKER_HEALTH_LINE" ] || {
+  echo "FAIL: KPP Mods health waiting must not delay restoration of WebReader." >&2; exit 1;
+}
+
 APP_RESTORE_LINE="$(grep -nF 'restore_appmgrd_after_reload || fail' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
 WAIT_UI_LINE="$(grep -nF 'screen_status "Waiting for Kindle UI"' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
 [ "$APP_RESTORE_LINE" -lt "$WAIT_UI_LINE" ] || {
