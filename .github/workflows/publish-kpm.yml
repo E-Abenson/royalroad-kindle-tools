@@ -71,7 +71,6 @@ jobs:
           test "$(wc -l < "$RUNNER_TEMP/dropbox-plugin-files.txt" | tr -d ' ')" = "3"
           test -s kpm/package/files/Dropbox-Setup.sh
           test -s kpm/package/files/dropbox-auto-upload.sh
-          grep -Fq 'files.content.write' kpm/package/files/dropbox.koplugin.tar.gz 2>/dev/null || true
           grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh
@@ -106,7 +105,7 @@ jobs:
           import sys
           tag, floor = (arg.strip() for arg in sys.argv[1:3])
           def parse(value):
-              match = re.fullmatch(r"v?(\\d+)\\.(\\d+)\\.(\\d+)", value)
+              match = re.fullmatch(r"v?(\d+)\\.(\d+)\\.(\d+)", value)
               if not match:
                   raise SystemExit("Invalid semantic version: " + value)
               return tuple(map(int, match.groups()))
@@ -133,7 +132,7 @@ jobs:
           manifest["version"] = [int(part) for part in os.environ["VERSION"].split(".")]
           with open(path, "w", encoding="utf-8") as stream:
               json.dump(manifest, stream, indent=2)
-              stream.write("\\n")
+              stream.write("\n")
           PY
           mkdir -p dist
           python kpm-helper.py package pack kpm/package dist/
@@ -181,8 +180,8 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \\
-            --title "Royal Road Kindle Tools $RELEASE_VERSION" \\
+          gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
+            --title "Royal Road Kindle Tools $RELEASE_VERSION" \
             --notes "Royal Road Kindle Tools $RELEASE_VERSION includes a standalone POSIX shell diagnostic for Kindle Home and WebReader. It passively samples application/service health, process state, memory, and relevant system logs over two minutes, then uploads a report to Dropbox. It does not load a native module, access KPP Mods, change extension state, start/stop/restart any Kindle process or service, or capture live WebKit URLs/page content. KPP-dependent probe, recovery and diagnostic launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
 
       - name: Update KPM repository manifest
@@ -226,7 +225,7 @@ jobs:
               manifest["packages"]["rav-zvi-usb-overlay-fix"] = usb_package
           with open("kpm-repo/manifest.json", "w", encoding="utf-8") as stream:
               json.dump(manifest, stream, indent=2)
-              stream.write("\\n")
+              stream.write("\n")
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
