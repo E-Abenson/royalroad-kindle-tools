@@ -13,8 +13,8 @@ if grep -Eiq '(^|[;&|[:space:]])(kppmod|opkg)([[:space:]]|$)|kppmods-start|lipc-
   exit 1
 fi
 
-grep -Fq 'initctl status appmgrd' "$SCRIPT"
-grep -Fq 'initctl status webreader' "$SCRIPT"
+grep -Fq 'capture_service_status appmgrd' "$SCRIPT"
+grep -Fq 'capture_service_status webreader' "$SCRIPT"
 grep -Fq '/proc/[0-9]*' "$SCRIPT"
 grep -Fq 'PROCESS_SNAPSHOT=' "$SCRIPT"
 grep -Fq 'RECENT SYSTEM AND KERNEL LOGS' "$SCRIPT"
