@@ -59,7 +59,7 @@ fi
 # Confirm upload failure does not trigger a deletion or a repair action.
 must_contain "$SCRIPT" 'The launcher remains available; no KPP Mods changes were made.'
 must_not_contain "$SCRIPT" 'opkg remove kppmods'
-must_not_contain "$SCRIPT" 'kppmod apply'
+must_not_contain "$SCRIPT" '"$KPPMOD" apply'
 must_not_contain "$SCRIPT" 'kppmods-start" "$@'
 
 echo "PASS: KPP package registration, core backup, runtime, watchdog and crash evidence are collected without changing KPP state."
