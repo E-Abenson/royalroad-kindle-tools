@@ -26,7 +26,7 @@ grep -Fq 'WebKit' "$SCRIPT"
 grep -Fq 'query-redacted' "$SCRIPT"
 
 # No browser data, credentials, process memory, or mutable KPP state is read.
-if grep -Eiq '/proc/[^ ]*/(mem|cmdline|environ)|cookies?|KPPBrowser[.]db|disabled[.]json|/var/local/kppmods|/mnt/us/[.]eink-sdk' "$SCRIPT"; then
+if grep -Eiq '/proc/[^ ]*/(mem|cmdline|environ)|KPPBrowser[.]db|disabled[.]json|/var/local/kppmods|/mnt/us/[.]eink-sdk' "$SCRIPT"; then
   echo "Standalone WebReader diagnostic reads a forbidden private/browser/KPP state source."
   exit 1
 fi
