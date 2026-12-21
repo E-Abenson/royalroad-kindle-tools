@@ -83,7 +83,7 @@ WEBREADER_RESTORE_LINE="$(grep -nF 'restore_webreader_after_reload || fail' "$RE
 }
 
 APP_RESTORE_LINE="$(grep -nF 'restore_appmgrd_after_reload || fail' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
-WAIT_UI_LINE="$(grep -nF 'screen_status "Waiting for Kindle UI"' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
+WAIT_UI_LINE="$(grep -nF 'screen_status "Restoring Kindle UI"' "$RECOVERY" | tail -n 1 | cut -d: -f1)"
 [ "$APP_RESTORE_LINE" -lt "$WAIT_UI_LINE" ] || {
   echo "FAIL: appmgrd must be restarted before waiting for KPPMainApp LIPC." >&2; exit 1;
 }
