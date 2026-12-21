@@ -56,7 +56,7 @@ must_contain "$RECOVERY" 'safe_stop_kppmainapp_for_reload()'
 must_contain "$RECOVERY" 'restore_appmgrd_after_reload()'
 must_contain "$RECOVERY" 'stop_webreader_for_cache_safety()'
 must_contain "$RECOVERY" 'restore_webreader_after_reload()'
-must_contain "$RECOVERY" 'restore_appmgrd_after_reload || fail "The Kindle interface could not be restored after KPP safe mode."'
+must_contain "$RECOVERY" 'restore_appmgrd_after_reload || fail "appmgrd could not relaunch the saved Kindle UI context."'
 
 # Regression: the appmgrd context launch must precede the KPPMainApp LIPC
 # readiness check. Waiting for KPPMainApp before asking appmgrd to launch it
