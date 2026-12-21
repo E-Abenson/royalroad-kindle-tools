@@ -7,6 +7,7 @@ This package installs the maintenance and diagnostic launchers in Documents, plu
 - **KPM-Update-All** — repository refresh, package upgrade, cleanup, and version report.
 - **KPP-WebKit-Process-Check** — read-only process/WebKit and X11 window-owner check, with automatic Dropbox report upload. When present, the same report also includes the SDK-ready/completion markers and the last 80 lines of the private KPP Mods setup log, with sensitive-looking lines suppressed.
 - **RR-Probe-Runtime-Diagnostic** — one-time read-only comparison of the probe in the SDK source store, active runtime cache and live browser processes, plus the broker's current enabled/available state. Automatically uploads its report to Dropbox and removes its launcher only after upload confirmation.
+- **KPP-State-Recovery-Diagnostic** — one-time read-only check of the `kppmods` opkg registration, SDK core files and backup, runtime cache, Upstart jobs, browser processes, recovery watchdog/rollback state and recent crash messages. Automatically uploads to `/Kindle tests`; it does not repair, activate or restart anything.
 - **Install Royal Road Content Diagnostic** — one-time source-store-only installer for the verified r4 probe. It does not activate KPP Mods, change extension settings or restart either browser process.
 - **Install-KPP-Mods** — two-stage setup. The first tap prepares the eInk SDK only. A separate second tap installs KPP Mods; the upstream package post-install hook then activates it and restarts KPP. The temporary launcher removes itself after successful installation.
 
@@ -39,6 +40,14 @@ The one-time **Install-RR-WebView-Probe** launcher is included in this package a
 Run **Install-RR-WebView-Probe** once after KPM Update All installs the new package. The existing enabled/disabled choice is preserved. The new r4 source will be picked up at the next normal KPP Mods startup; this installer does not force that startup and does not claim that r4 is already active in the current runtime. After a normal KPP Mods startup, use **RR-Probe-Runtime-Diagnostic** to confirm the source-store and active-runtime versions.
 
 Open the Royal Road chapter inside KPP's **WebReader**, not the separate native Kindle browser. Once the new runtime has started, leave the chapter open for at least two minutes. The initial and follow-up reports, plus a report on first Royal Road navigation, upload automatically through the existing private Dropbox helper.
+
+## KPP State and Recovery Diagnostic
+
+The **KPP-State-Recovery-Diagnostic** launcher is intended for a Kindle where KPP Mods appears to have disappeared after a crash or restart. It checks the package-manager registration for `kppmods` separately from the SDK core files, the private core backup, the active runtime cache, KPPMainApp/WebReader Upstart and process state, the independent recovery watchdog, last-known-good/pending rollback files, and recent relevant crash records. It redacts probe URL and page-sample values and uploads one report to `/Kindle tests`.
+
+This collector is strictly read-only. It does not run package install/removal, enable/disable/reload extensions, prepare the runtime cache, run the KPP Mods startup helper, control Upstart jobs, or reboot. It writes only its report and upload bookkeeping under the private Royal Road Tools directory. It removes its launcher only after Dropbox confirms upload; failed uploads leave the launcher available. The report distinguishes a missing package registration from missing core files and from a stopped or unhealthy KPP service. A backup archive of core files alone cannot restore a deleted opkg registration.
+
+**Do not enable the Royal Road Content Diagnostic again while its activation crash is unresolved.** KPP Mods applies an extension-enable action by activating the new extension state and restarting the app-manager/browser jobs. A faulty native module can therefore crash the Kindle interface during the enable operation itself. Collect the state report first; do not use the native extension as a recovery or diagnostic tool.
 
 ## KPP Mods safety and recovery
 
