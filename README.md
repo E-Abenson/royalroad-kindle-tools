@@ -8,6 +8,7 @@ A focused KPM toolkit for read-only investigation of the Kindle's built-in KPP b
 - **KPM-Update-All** — repository refresh, package upgrade, retired-artifact cleanup, and version report.
 - **KPP Recovery** — safe-mode recovery and restoration of backed-up KPP Mods core files after an interrupted package operation.
 - **RR-Probe-Runtime-Diagnostic** — one-time comparison of the SDK source-store probe, immutable runtime cache, live KPP Mods state and the native library mapped into browser processes. Uploads its report to Dropbox, then removes itself.
+- **KPP-State-Recovery-Diagnostic** — one-time, read-only check of the KPP Mods opkg registration, core files and backup, Upstart jobs, running processes, recovery-watchdog state and recent crash records. Uploads to Dropbox without enabling extensions or restarting anything.
 - **Install Royal Road Content Diagnostic** — one-time source-store-only installer for probe r4. It verifies the payload and installs it without changing the extension setting or restarting KPP.
 
 The native probe monitors visible WebKit views inside KPP's **WebReader** and **KPPMainApp**. It does not inspect the separate native Kindle Browser. A complete chapter extractor is still under development.
@@ -25,6 +26,12 @@ The probe checks the visible WebKit view in both supported target processes. A m
 ## One-time probe runtime diagnostic
 
 The **RR-Probe-Runtime-Diagnostic** launcher is a read-only investigation of version mismatches such as an r4 source-store payload while a browser process still reports v9. It records the current `kppmod list` enabled/available state; compares the source-store extension with the active runtime-cache copy by manifest, SHA-256 and embedded build marker; and inspects the exact library path, hash and version marker mapped into each running KPPMainApp/WebReader process. It includes current-process native status records with URI and page-sample values redacted. The report is uploaded automatically to `/Kindle tests`. It does not change extension settings or files, prepare/rebuild the runtime cache, or restart a Kindle process. The Documents launcher is removed only after Dropbox confirms the upload; failed uploads leave it available for another attempt.
+
+## KPP state and recovery diagnostic
+
+The **KPP-State-Recovery-Diagnostic** launcher is intended for a Kindle where KPP Mods appears to have disappeared after a crash or restart. It separately checks the opkg registration for `kppmods`, the SDK core executables and libraries, the private core backup, the active runtime cache, KPP Upstart job status, KPPMainApp/WebReader processes, recovery watchdog logs, last-known-good and pending rollback state, and recent relevant system crash messages. It automatically uploads a report to `/Kindle tests`. It is read-only: it does not run package install/removal, change extension settings, rebuild the cache, start/stop/restart services, or reboot. Its report distinguishes missing KPP Mods package registration from missing core files and from a stopped/failed UI service. A core-file backup alone cannot recreate an opkg package registration.
+
+Do not enable the Royal Road native probe again while the activation crash is unresolved. KPP Mods applies an extension enable by reloading the app-manager/browser jobs, so a faulty native module can crash the Kindle UI during that transition. The next step is to diagnose the package/recovery state before attempting any repair or native extension activation.
 
 ## KPP crash recovery
 
