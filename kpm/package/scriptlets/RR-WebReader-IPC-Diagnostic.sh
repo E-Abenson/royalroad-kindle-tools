@@ -75,14 +75,16 @@ build_inventory() {
     }
     ($1=="r" || $1=="rw" || $1=="w") {
       perm=$1; type=$2; prop=$3; low=tolower(prop)
-      if (low ~ /(url|uri)/) {
+      if (low ~ /(url|uri)/ &&
+          tolower(service) ~ /(webreader|browser|webkit)/) {
         printf "PROPERTY|%s|%s|%s|%s\n", service,perm,type,prop
         if (perm=="r" && type=="Str")
           printf "QUERY_URI|%s|%s\n", service,prop
       } else if (service=="com.lab126.appmgrd" &&
                  prop=="activeApp" && perm=="r" && type=="Str") {
         printf "QUERY_ACTIVE_APP|%s|%s\n", service,prop
-      } else if (low ~ /(browser|web|page|title|address|active|current|tab|view|navigation|location)/) {
+      } else if (tolower(service) ~ /(webreader|browser|webkit)/ &&
+                 low ~ /(browser|web|page|title|address|active|current|tab|view|navigation|location)/) {
         printf "PROPERTY|%s|%s|%s|%s\n", service,perm,type,prop
       }
     }
