@@ -6,6 +6,7 @@ This package now provides a **standalone, shell-only WebReader diagnostic**, KPM
 
 - **KPM-Update-All** — refreshes the package, applies the deployment policy, removes retired launchers, and writes the version report.
 - **RR-WebReader-Diagnostic** — a standalone POSIX shell monitor. It starts a detached worker, records passive snapshots immediately and at 30-second intervals for two minutes, then uploads one report to `/Kindle tests`.
+- **RR-WebReader-IPC-Diagnostic** — a separate two-minute, read-only LIPC inventory and URI-property test. It lists property names/access flags without verbose values, then queries only `Str` properties whose access flag is strictly `r`. It uploads a separate report to `/Kindle tests`.
   
 ## RR-WebReader-Diagnostic
 
@@ -19,7 +20,7 @@ The report includes:
 
 It is deliberately limited. It does **not** retrieve the live WebKit URL, page text, browser history, cookies, process memory, command lines, or environment variables. A normal shell process cannot safely call WebKit's in-process `webkit_web_view_get_uri()` function from outside the browser. This diagnostic therefore reports process and service health rather than claiming to identify the active Royal Road page.
 
-The launcher does not load a native module into WebReader or Kindle Home. It does not call the KPP Mods CLI, `opkg`, SDK activation, or any KPP runtime command. It does not enable/disable extensions, edit settings, or start, stop, signal, or restart any Kindle process or service. Its only local writes are private report and upload-status files under `/mnt/us/.royalroadtools/webreader-diagnostic/`. The Dropbox helper uploads the completed report; if uploading fails, the local report is retained.
+Neither launcher loads a native module into WebReader or Kindle Home. They do not call the KPP Mods CLI, `opkg`, SDK activation, or any runtime command. It does not enable/disable extensions, edit settings, or start, stop, signal, or restart any Kindle process or service. Its only local writes are private report and upload-status files under `/mnt/us/.royalroadtools/webreader-diagnostic/`. The Dropbox helper uploads the completed report; if uploading fails, the local report is retained.
 
 ## Retired KPP-dependent tools
 
