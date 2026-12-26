@@ -94,7 +94,7 @@ jobs:
           PY
 
       - name: Download official KPM packager
-        run: curl -fsSL https://raw.githubusercontent.com/KindleModding/KPM/main/kpm-helper.py -o kpm-helper.py
+        run: curl --retry 5 --retry-all-errors --retry-delay 2 --retry-max-time 90 -fsSL https://raw.githubusercontent.com/KindleModding/KPM/main/kpm-helper.py -o kpm-helper.py
 
       - name: Calculate next package version
         id: version
