@@ -97,8 +97,8 @@ show_inventory() {
   if [ -s "$CANDIDATES" ]; then
     say "RELEVANT_SERVICES_AND_PROPERTIES"
     grep -E '^(SERVICE|PROPERTY)\|' "$CANDIDATES" | head -n 80
-    say "READONLY_URI_STRING_PROPERTIES=$(grep -c '^QUERY_URI|' "$CANDIDATES" 2>/dev/null || echo 0)"
-    say "READONLY_ACTIVE_APP_PROPERTIES=$(grep -c '^QUERY_ACTIVE_APP|' "$CANDIDATES" 2>/dev/null || echo 0)"
+    say "READONLY_URI_STRING_PROPERTIES=$(awk 'BEGIN { n=0 } /^QUERY_URI[|]/ { n++ } END { print n }' "$CANDIDATES")"
+    say "READONLY_ACTIVE_APP_PROPERTIES=$(awk 'BEGIN { n=0 } /^QUERY_ACTIVE_APP[|]/ { n++ } END { print n }' "$CANDIDATES")"
   else
     say "RELEVANT_SERVICES_AND_PROPERTIES=none-found"
     say "READONLY_URI_STRING_PROPERTIES=0"
