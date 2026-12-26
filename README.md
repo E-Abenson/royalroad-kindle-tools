@@ -5,6 +5,7 @@ A KPM package for a **standalone, shell-only Kindle WebReader diagnostic**, priv
 ## Kindle launchers
 
 - **RR-WebReader-Diagnostic** — passive two-minute observation of Kindle Home and WebReader health. It takes snapshots immediately and every 30 seconds, then uploads one report to Dropbox.
+- **RR-WebReader-IPC-Diagnostic** — a separate read-only LIPC inventory and URI-property test. It checks whether Kindle exposes a page URL through strictly read-only properties, without injecting code into WebReader.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-launcher cleanup, and version report.
 
 ## Standalone WebReader diagnostic
@@ -15,7 +16,7 @@ The report records read-only status for the stock `appmgrd` and `webreader` serv
 
 This is intentionally a **passive shell script**, not a native browser extension. It never injects code into WebReader or Kindle Home; it does not call the KPP Mods CLI, `opkg`, SDK activation, or KPP runtime commands. It does not change extension settings, modify browser data, or start, stop, signal, or restart any process or service.
 
-A shell-only process cannot safely call WebKit's in-process `webkit_web_view_get_uri()` function from outside the browser. Consequently, this diagnostic does not claim to capture the live page URL, page text, or browser history. It focuses on whether the Kindle's browser and UI processes are healthy.
+A shell-only process cannot safely call WebKit's in-process `webkit_web_view_get_uri()` function from outside the browser. The separate IPC diagnostic tests whether the Kindle exposes a read-only LIPC URL/URI property that can reveal the active page. It may find no such property; it reports only properties actually exposed and never guesses a URL.
 
 ## Retiring the KPP-dependent approach
 
