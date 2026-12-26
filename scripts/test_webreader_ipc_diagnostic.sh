@@ -9,7 +9,7 @@ sh -n "$SCRIPT"
 # strictly read-only in lipc-probe's access flags.
 grep -Fq 'lipc-probe -a' "$SCRIPT"
 grep -Fq 'lipc-get-prop' "$SCRIPT"
-grep -Fq 'permission == "r" && type == "Str"' "$SCRIPT"
+grep -Fq 'perm=="r" && type=="Str"' "$SCRIPT"
 grep -Fq 'QUERY_URI|' "$SCRIPT"
 grep -Fq 'query-redacted' "$SCRIPT"
 
