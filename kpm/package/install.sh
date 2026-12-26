@@ -428,7 +428,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: KPM Update All, KPP WebKit Process Check, and the one-time KPP Mods setup launcher (until setup succeeds)."
+say "Manual launchers installed: KPM Update All, WebReader health diagnostic, and WebReader read-only IPC diagnostic."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
