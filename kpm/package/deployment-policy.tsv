@@ -4,6 +4,7 @@ catalogue-package|royalroad-kindle-tools
 optional-kpm-package|rav-zvi-usb-overlay-fix
 install-launcher|KPM-Update-All.sh
 install-launcher|RR-WebReader-Diagnostic.sh
+install-launcher|RR-WebReader-IPC-Diagnostic.sh
 # Retire the previous KPP-dependent diagnostics, installers and recovery launcher.
 retire-launcher|KPP-WebKit-Process-Check.sh
 retire-launcher|RR-Probe-Runtime-Diagnostic.sh
