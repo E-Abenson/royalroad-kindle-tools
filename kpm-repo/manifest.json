@@ -10,11 +10,11 @@
       "description": "KPM maintenance, a standalone POSIX shell diagnostic for Kindle Home and WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. KPP-dependent probe and recovery launchers are retired.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.224/royalroad-kindle-tools_1.1.224_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.225/royalroad-kindle-tools_1.1.225_kindlehf.kpkg",
           "version": [
             1,
             1,
-            224
+            225
           ],
           "dependencies": [],
           "supported_platforms": [
