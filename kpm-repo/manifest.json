@@ -10,11 +10,11 @@
       "description": "KPM maintenance, two read-only LIPC diagnostics for Kindle WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. The superseded standalone process-health diagnostic and KPP-dependent probe/recovery launchers are retired.",
       "artifacts": [
         {
-          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.226/royalroad-kindle-tools_1.1.226_kindlehf.kpkg",
+          "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.227/royalroad-kindle-tools_1.1.227_kindlehf.kpkg",
           "version": [
             1,
             1,
-            226
+            227
           ],
           "dependencies": [],
           "supported_platforms": [
