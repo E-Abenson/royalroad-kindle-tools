@@ -2,12 +2,12 @@
   "manifest_version": 2,
   "id": "e-abenson",
   "name": "E-Abenson Kindle Tools",
-  "description": "Kindle maintenance with a passive standalone shell diagnostic for Kindle Home and WebReader, private Dropbox reports, and KOReader utilities. No KPP Mods probe or project recovery launchers are deployed.",
+  "description": "Kindle maintenance with a read-only LIPC URI diagnostic for Kindle WebReader, private Dropbox reports, and KOReader utilities. No KPP Mods probe or project recovery launchers are deployed.",
   "packages": {
     "royalroad-kindle-tools": {
       "name": "Royal Road Kindle Tools",
       "author": "E-Abenson",
-      "description": "KPM maintenance, a standalone POSIX shell diagnostic for Kindle Home and WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. KPP-dependent probe and recovery launchers are retired.",
+      "description": "KPM maintenance, a read-only LIPC URI diagnostic for Kindle WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. The obsolete standalone health diagnostic and KPP-dependent probe/recovery launchers are retired.",
       "artifacts": [
         {
           "url": "https://github.com/E-Abenson/royalroad-kindle-tools/releases/download/v1.1.225/royalroad-kindle-tools_1.1.225_kindlehf.kpkg",
