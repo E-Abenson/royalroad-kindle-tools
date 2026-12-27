@@ -46,9 +46,12 @@ jobs:
           done
           sh scripts/test_standalone_webreader_diagnostic.sh
           sh scripts/test_webreader_ipc_diagnostic.sh
+          sh scripts/test_webreader_lipc_preflight.sh
           test -s kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
           test -s kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
+          test -s kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
           grep -Fq 'install-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-launcher|RR-WebReader-LIPC-Preflight.sh' kpm/package/deployment-policy.tsv
           for launcher in KPP-WebKit-Process-Check.sh RR-Probe-Runtime-Diagnostic.sh KPP-State-Recovery-Diagnostic.sh Install-KPP-Mods.sh Install-RR-WebView-Probe.sh KPP-Recovery.sh; do
             grep -Fq "retire-launcher|$launcher" kpm/package/deployment-policy.tsv
             if grep -Fq "install-launcher|$launcher" kpm/package/deployment-policy.tsv; then
@@ -153,6 +156,7 @@ jobs:
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-IPC-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/RR-WebReader-LIPC-Preflight.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
@@ -186,7 +190,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes passive WebReader diagnostics. The health diagnostic samples Kindle Home/WebReader process and service health over two minutes; the separate IPC diagnostic inventories LIPC property names and queries only strictly read-only URI properties, with automatic Dropbox reports. It does not load a native module, access KPP Mods, change extension state, start/stop/restart any Kindle process or service, or inject code into WebKit. The IPC test may identify a URL only when the firmware exposes a suitable read-only LIPC property. KPP-dependent probe, recovery and diagnostic launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
+            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes passive WebReader diagnostics. The health diagnostic samples Kindle Home/WebReader process and service health over two minutes; the separate LIPC preflight tests service listing, full metadata enumeration, and targeted per-service probes while recording exit codes and bounded output excerpts; the IPC diagnostic inventories LIPC property names and queries only strictly read-only URI properties, with automatic Dropbox reports. It does not load a native module, access KPP Mods, change extension state, start/stop/restart any Kindle process or service, or inject code into WebKit. The IPC test may identify a URL only when the firmware exposes a suitable read-only LIPC property. KPP-dependent probe, recovery and diagnostic launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
 
       - name: Update KPM repository manifest
         if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
