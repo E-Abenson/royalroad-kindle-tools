@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM maintenance, passive WebReader health and read-only LIPC URI diagnostics with automatic Dropbox reports, and managed KOReader Dropbox/ScreenLockPin plugins. No browser extension, native injection, or project recovery action is deployed.",
+  "description": "KPM maintenance, passive WebReader health, LIPC command preflight, and read-only LIPC URI diagnostics with automatic Dropbox reports, and managed KOReader Dropbox/ScreenLockPin plugins. No browser extension, native injection, or project recovery action is deployed.",
   "version": [
     1,
     1,
