@@ -5,6 +5,7 @@ A KPM package for a **standalone, shell-only Kindle WebReader diagnostic**, priv
 ## Kindle launchers
 
 - **RR-WebReader-Diagnostic** — passive two-minute observation of Kindle Home and WebReader health. It takes snapshots immediately and every 30 seconds, then uploads one report to Dropbox.
+- **RR-WebReader-LIPC-Preflight** — a quick one-shot check of LIPC service listing, full metadata inventory, and targeted per-service probes. It records command exit codes and bounded output/error excerpts without querying property values.
 - **RR-WebReader-IPC-Diagnostic** — a separate read-only LIPC inventory and URI-property test. It checks whether Kindle exposes a page URL through strictly read-only properties, without injecting code into WebReader.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-launcher cleanup, and version report.
 
@@ -17,6 +18,8 @@ The report records read-only status for the stock `appmgrd` and `webreader` serv
 This is intentionally a **passive shell script**, not a native browser extension. It never injects code into WebReader or Kindle Home; it does not call the KPP Mods CLI, `opkg`, SDK activation, or KPP runtime commands. It does not change extension settings, modify browser data, or start, stop, signal, or restart any process or service.
 
 A shell-only process cannot safely call WebKit's in-process `webkit_web_view_get_uri()` function from outside the browser. The separate IPC diagnostic tests whether the Kindle exposes a read-only LIPC URL/URI property that can reveal the active page. It may find no such property; it reports only properties actually exposed and never guesses a URL.
+
+The LIPC preflight is the next diagnostic step when `lipc-probe -a` fails: it separately checks `lipc-probe -l`, repeats the full metadata inventory, and probes only matching WebReader/browser/reader services individually. It captures stderr and exit codes so a command failure can be distinguished from an absent URL property. It does not use `-v`, read property values, or make system changes.
 
 ## Retiring the KPP-dependent approach
 
