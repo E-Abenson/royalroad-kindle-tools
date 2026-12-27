@@ -361,7 +361,14 @@ while IFS='|' read -r ACTION ITEM; do
         say "Removed retired item: $ITEM"
       fi
       ;;
-    retire-cache|catalogue-package|optional-kpm-package) ;;
+    retire-cache)
+      case "$ITEM" in ""|/*|..|../*|*/..|*/../*|*[!A-Za-z0-9._/-]*) say "ERROR: Unsafe retired cache path in policy: $ITEM"; exit 1 ;; esac
+      if [ -f "$ITEM" ] || [ -L "$ITEM" ]; then
+        rm -f "$ITEM" || { say "ERROR: Could not remove retired package-cache file: $ITEM"; exit 1; }
+        say "Removed retired package-cache file: $ITEM"
+      fi
+      ;;
+    catalogue-package|optional-kpm-package) ;;
     *) say "ERROR: Unknown deployment-policy action: $ACTION"; exit 1 ;;
   esac
 done < "$POLICY"
@@ -428,7 +435,7 @@ if ! mv -f "$STAMP_TEMP" "$DOCS/.RoyalRoadTools-installed-version.txt"; then
 fi
 
 say "Retired-artifact cleanup is built into KPM-Update-All; no cleanup helper or temporary handoff is created."
-say "Manual launchers installed: KPM Update All, WebReader health diagnostic, and WebReader read-only IPC diagnostic."
+say "Manual launchers installed: KPM Update All, WebReader LIPC Preflight, and WebReader read-only IPC diagnostic."
 say "The separate USB overlay package is not staged or reapplied by this package; any existing installation is left untouched."
 say "The version-report helper is private; no version-report launcher is installed."
 say "The version report is refreshed after KPM exits, not from inside the KPM install hook."
