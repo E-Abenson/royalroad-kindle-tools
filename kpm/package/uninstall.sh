@@ -33,7 +33,8 @@ fi
 # Retire this project's visible launchers, including legacy KPP launchers.
 # These are ordinary Documents files only; no KPP services/settings are touched.
 for ITEM in \
-  RR-WebReader-Diagnostic.sh KPM-Update-All.sh RoyalRoadTools-Version-Info.sh \
+  RR-WebReader-Diagnostic.sh RR-WebReader-IPC-Diagnostic.sh RR-WebReader-LIPC-Preflight.sh \
+  KPM-Update-All.sh RoyalRoadTools-Version-Info.sh \
   KPP-WebKit-Process-Check.sh RR-Probe-Runtime-Diagnostic.sh \
   KPP-State-Recovery-Diagnostic.sh Install-KPP-Mods.sh \
   Install-RR-WebView-Probe.sh KPP-Recovery.sh \

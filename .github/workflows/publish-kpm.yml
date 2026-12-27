@@ -37,20 +37,26 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate shell syntax and standalone diagnostic safety
+      - name: Validate shell syntax and WebReader diagnostic retirement
         run: |
           set -eu
           find install kpm/package -type f -name '*.sh' -print | while IFS= read -r file; do
             echo "Checking $file"
             sh -n "$file"
           done
-          sh scripts/test_standalone_webreader_diagnostic.sh
+          sh scripts/test_retired_webreader_health_diagnostic.sh
           sh scripts/test_webreader_ipc_diagnostic.sh
           sh scripts/test_webreader_lipc_preflight.sh
-          test -s kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
+          test ! -e kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
           test -s kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
           test -s kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
-          grep -Fq 'install-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'retire-cache|scriptlets/RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
+          if grep -Fq 'install-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv; then
+            echo "Superseded WebReader health diagnostic is still configured for installation."
+            exit 1
+          fi
+          grep -Fq 'install-launcher|RR-WebReader-IPC-Diagnostic.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-launcher|RR-WebReader-LIPC-Preflight.sh' kpm/package/deployment-policy.tsv
           for launcher in KPP-WebKit-Process-Check.sh RR-Probe-Runtime-Diagnostic.sh KPP-State-Recovery-Diagnostic.sh Install-KPP-Mods.sh Install-RR-WebView-Probe.sh KPP-Recovery.sh; do
             grep -Fq "retire-launcher|$launcher" kpm/package/deployment-policy.tsv
@@ -60,11 +66,12 @@ jobs:
             fi
           done
           ! grep -Eiq 'kppmod|kppmods|opkg|kppmods-start|lipc-set-prop|initctl[[:space:]]+(start|stop|restart)' kpm/package/install.sh
-          ! grep -Eiq 'kppmod|kppmods|opkg|kppmods-start|lipc-set-prop|initctl[[:space:]]+(start|stop|restart)' kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
           ! grep -Eiq 'kppmod|opkg|initctl|lipc|/var/local/kppmods|/mnt/us/[.]eink-sdk|KPPBrowser[.]db|disabled[.]json' kpm/package/uninstall.sh
           ! grep -Fq 'install-kppmods-probe-payload|' kpm/package/deployment-policy.tsv
           ! grep -Fq 'install-kppmods-recovery|' kpm/package/deployment-policy.tsv
-          echo "Standalone diagnostic has no KPP Mods activation, recovery, or process-control path."
+          grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
+          grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
+          echo "The superseded health script is retired; both current LIPC diagnostics remain active."
 
       - name: Validate Dropbox KOReader plugin and uploader
         run: |
@@ -80,7 +87,8 @@ jobs:
           grep -Fq 'install-private-dropbox-helper|dropbox-auto-upload.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-private-dropbox-helper|Dropbox-Setup.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install_private_dropbox_helper' kpm/package/install.sh
-          grep -Fq 'DROPBOX_HELPER="$PROJECT_ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
+          grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
+          grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
 
       - name: Validate package metadata and optional USB package index
         run: |
@@ -154,7 +162,7 @@ jobs:
           test -s "$PC_SETUP_ZIP"
           tar -tzf "$PACKAGE" > dist/PACKAGE-CONTENTS.txt
           grep -qx 'manifest.json' dist/PACKAGE-CONTENTS.txt
-          grep -qx 'scriptlets/RR-WebReader-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
+          ! grep -qx 'scriptlets/RR-WebReader-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-IPC-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-LIPC-Preflight.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
@@ -190,7 +198,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes passive WebReader diagnostics. The health diagnostic samples Kindle Home/WebReader process and service health over two minutes; the separate LIPC preflight tests service listing, full metadata enumeration, and targeted per-service probes while recording exit codes and bounded output excerpts; the IPC diagnostic inventories LIPC property names and queries only strictly read-only URI properties, with automatic Dropbox reports. It does not load a native module, access KPP Mods, change extension state, start/stop/restart any Kindle process or service, or inject code into WebKit. The IPC test may identify a URL only when the firmware exposes a suitable read-only LIPC property. KPP-dependent probe, recovery and diagnostic launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
+            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes two read-only LIPC WebReader diagnostics with automatic Dropbox reports. The LIPC preflight tests service listing, metadata enumeration, and targeted per-service probes while recording exit codes and bounded output excerpts; the IPC diagnostic queries only strictly read-only URI properties and may identify a URL only when the firmware exposes a suitable property. Neither loads a native module, accesses KPP Mods, changes extension state, starts/stops/restarts any Kindle process or service, or injects code into WebKit. The superseded standalone process-health diagnostic, KPP-dependent probe, and recovery launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
 
       - name: Update KPM repository manifest
         if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
@@ -212,12 +220,12 @@ jobs:
               "manifest_version": 2,
               "id": "e-abenson",
               "name": "E-Abenson Kindle Tools",
-              "description": "Kindle maintenance with a passive standalone shell diagnostic for Kindle Home and WebReader, private Dropbox reports, and KOReader utilities. No KPP Mods probe or project recovery launchers are deployed.",
+              "description": "Kindle maintenance with read-only LIPC diagnostics for Kindle WebReader, private Dropbox reports, and KOReader utilities. No KPP Mods probe or project recovery launchers are deployed.",
               "packages": {
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM maintenance, a standalone POSIX shell diagnostic for Kindle Home and WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. KPP-dependent probe and recovery launchers are retired.",
+                      "description": "KPM maintenance, two read-only LIPC diagnostics for Kindle WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. The superseded standalone process-health diagnostic and KPP-dependent probe/recovery launchers are retired.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,
