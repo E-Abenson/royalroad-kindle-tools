@@ -122,7 +122,7 @@ worker() {
   say "- URL credentials, query strings, and fragments are redacted."
   say "- Does not run lipc-probe -a or -v."
   say "- Does not call setters, events, action properties, or hash properties."
-  say "- Does not read browser memory, command lines, environment, cookies, page text, or browser databases."
+  say "- Does not read browser memory, command lines, environment, cookies, page text, or browser storage databases."
   say "- Does not start, stop, signal, or restart any Kindle process or service."
   say "- Does not change Kindle, browser, extension, or KPP settings."
   say ""
