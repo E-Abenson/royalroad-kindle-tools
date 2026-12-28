@@ -47,9 +47,11 @@ jobs:
           sh scripts/test_retired_webreader_health_diagnostic.sh
           sh scripts/test_webreader_ipc_diagnostic.sh
           sh scripts/test_webreader_lipc_preflight.sh
+          sh scripts/test_webreader_targeted_url_test.sh
           test ! -e kpm/package/scriptlets/RR-WebReader-Diagnostic.sh
           test -s kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
           test -s kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
+          test -s kpm/package/scriptlets/RR-WebReader-Targeted-URL-Test.sh
           grep -Fq 'retire-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'retire-cache|scriptlets/RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv
           if grep -Fq 'install-launcher|RR-WebReader-Diagnostic.sh' kpm/package/deployment-policy.tsv; then
@@ -58,6 +60,7 @@ jobs:
           fi
           grep -Fq 'install-launcher|RR-WebReader-IPC-Diagnostic.sh' kpm/package/deployment-policy.tsv
           grep -Fq 'install-launcher|RR-WebReader-LIPC-Preflight.sh' kpm/package/deployment-policy.tsv
+          grep -Fq 'install-launcher|RR-WebReader-Targeted-URL-Test.sh' kpm/package/deployment-policy.tsv
           for launcher in KPP-WebKit-Process-Check.sh RR-Probe-Runtime-Diagnostic.sh KPP-State-Recovery-Diagnostic.sh Install-KPP-Mods.sh Install-RR-WebView-Probe.sh KPP-Recovery.sh; do
             grep -Fq "retire-launcher|$launcher" kpm/package/deployment-policy.tsv
             if grep -Fq "install-launcher|$launcher" kpm/package/deployment-policy.tsv; then
@@ -71,6 +74,8 @@ jobs:
           ! grep -Fq 'install-kppmods-recovery|' kpm/package/deployment-policy.tsv
           grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-IPC-Diagnostic.sh
           grep -Fq 'DROPBOX="$ROOT/dropbox-uploader/dropbox-auto-upload.sh"' kpm/package/scriptlets/RR-WebReader-LIPC-Preflight.sh
+          grep -Fq 'dropbox-auto-upload.sh' kpm/package/scriptlets/RR-WebReader-Targeted-URL-Test.sh
+          grep -Fq 'dropbox-auto-upload.sh' kpm/package/scriptlets/RR-WebReader-Targeted-URL-Test.sh
           echo "The superseded health script is retired; both current LIPC diagnostics remain active."
 
       - name: Validate Dropbox KOReader plugin and uploader
@@ -165,6 +170,7 @@ jobs:
           ! grep -qx 'scriptlets/RR-WebReader-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-IPC-Diagnostic.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/RR-WebReader-LIPC-Preflight.sh' dist/PACKAGE-CONTENTS.txt
+          grep -qx 'scriptlets/RR-WebReader-Targeted-URL-Test.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'scriptlets/KPM-Update-All.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/Dropbox-Setup.sh' dist/PACKAGE-CONTENTS.txt
           grep -qx 'files/dropbox-auto-upload.sh' dist/PACKAGE-CONTENTS.txt
@@ -198,7 +204,7 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" "$PACKAGE" "$PC_SETUP_ZIP" "dist/SHA256SUMS" \
             --title "Royal Road Kindle Tools $RELEASE_VERSION" \
-            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes two read-only LIPC WebReader diagnostics with automatic Dropbox reports. The LIPC preflight tests service listing, metadata enumeration, and targeted per-service probes while recording exit codes and bounded output excerpts; the IPC diagnostic queries only strictly read-only URI properties and may identify a URL only when the firmware exposes a suitable property. Neither loads a native module, accesses KPP Mods, changes extension state, starts/stops/restarts any Kindle process or service, or injects code into WebKit. The superseded standalone process-health diagnostic, KPP-dependent probe, and recovery launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
+            --notes "Royal Road Kindle Tools $RELEASE_VERSION includes three read-only LIPC WebReader diagnostics with automatic Dropbox reports. The LIPC preflight tests service listing, metadata enumeration, and targeted per-service probes while recording exit codes and bounded output excerpts; the IPC diagnostic queries only strictly read-only URI properties; the targeted URL test verifies and reads only appmgrd activeView, appmgrd peekHistoryView, and kppbrowser getLastOpenPage when each is declared r Str, recording only sanitized URL/URI results. Neither loads a native module, accesses KPP Mods, changes extension state, starts/stops/restarts any Kindle process or service, or injects code into WebKit. The superseded standalone process-health diagnostic, KPP-dependent probe, and recovery launchers are retired and excluded from the package. Existing upstream KPP Mods files/settings and user data are left untouched. Includes Dropbox upload support, the manual KOReader Dropbox plugin, and optional separate USB overlay package."
 
       - name: Update KPM repository manifest
         if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
@@ -225,7 +231,7 @@ jobs:
                   "royalroad-kindle-tools": {
                       "name": "Royal Road Kindle Tools",
                       "author": "E-Abenson",
-                      "description": "KPM maintenance, two read-only LIPC diagnostics for Kindle WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. The superseded standalone process-health diagnostic and KPP-dependent probe/recovery launchers are retired.",
+                      "description": "KPM maintenance, three read-only LIPC diagnostics for Kindle WebReader with Dropbox reports, and the managed KOReader Dropbox plugin. The superseded standalone process-health diagnostic and KPP-dependent probe/recovery launchers are retired.",
                       "artifacts": [{
                           "url": f"https://github.com/{repo}/releases/download/{tag}/{filename}",
                           "version": version,

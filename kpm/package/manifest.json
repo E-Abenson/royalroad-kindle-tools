@@ -3,7 +3,7 @@
   "id": "royalroad-kindle-tools",
   "name": "Royal Road Kindle Tools",
   "author": "E-Abenson",
-  "description": "KPM maintenance, LIPC command preflight and read-only LIPC URI diagnostics for Kindle WebReader with automatic Dropbox reports, and managed KOReader Dropbox/ScreenLockPin plugins. The obsolete standalone process-health diagnostic and KPP-dependent probe/recovery launchers are retired.",
+  "description": "KPM maintenance, LIPC command preflight, read-only LIPC URI diagnostics and targeted read-only browser URL-property tests for Kindle WebReader with automatic Dropbox reports, and managed KOReader Dropbox/ScreenLockPin plugins. Obsolete process-health and KPP-dependent probe/recovery launchers are retired.",
   "version": [
     1,
     1,
