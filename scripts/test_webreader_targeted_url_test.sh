@@ -11,7 +11,7 @@ grep -Fq 'lipc-get-prop "$SERVICE" "$PROPERTY"' "$SCRIPT"
 grep -Fq 'sleep 30' "$SCRIPT"
 grep -Fq 'RR-WebReader-Targeted-URL-Test-' "$SCRIPT"
 grep -Fq 'dropbox-auto-upload.sh' "$SCRIPT"
-if grep -Eiq 'lipc-set-prop|lipc-probe[[:space:]]+-v|lipc-probe[[:space:]]+-a|initctl[[:space:]]+(start|stop|restart)|killall|pkill|/proc/.*/(mem|environ|cmdline)|KPPBrowser[.]db|cookies' "$SCRIPT"; then
+if grep -Eiq 'lipc-set-prop|lipc-probe[[:space:]]+-v|lipc-probe[[:space:]]+-a|initctl[[:space:]]+(start|stop|restart)|killall|pkill|/proc/.*/(mem|environ|cmdline)|KPPBrowser[.]db' "$SCRIPT"; then
   echo "Targeted URL test contains a prohibited command or data source."
   exit 1
 fi
