@@ -7,6 +7,7 @@ A KPM package for a **standalone, shell-only Kindle WebReader diagnostic**, priv
 - **RR-WebReader-Diagnostic** — passive two-minute observation of Kindle Home and WebReader health. It takes snapshots immediately and every 30 seconds, then uploads one report to Dropbox.
 - **RR-WebReader-LIPC-Preflight** — a quick one-shot check of LIPC service listing, full metadata inventory, and targeted per-service probes. It records command exit codes and bounded output/error excerpts without querying property values.
 - **RR-WebReader-IPC-Diagnostic** — a separate read-only LIPC inventory and URI-property test. It checks whether Kindle exposes a page URL through strictly read-only properties, without injecting code into WebReader.
+- **RR-WebReader-Targeted-URL-Test** — a two-minute follow-up that reads only three verified read-only string properties: `appmgrd activeView`, `appmgrd peekHistoryView`, and `kppbrowser getLastOpenPage`. It records only sanitized URL/URI results.
 - **KPM-Update-All** — repository refresh, package upgrade, retired-launcher cleanup, and version report.
 
 ## Standalone WebReader diagnostic
@@ -19,7 +20,7 @@ This is intentionally a **passive shell script**, not a native browser extension
 
 A shell-only process cannot safely call WebKit's in-process `webkit_web_view_get_uri()` function from outside the browser. The separate IPC diagnostic tests whether the Kindle exposes a read-only LIPC URL/URI property that can reveal the active page. It may find no such property; it reports only properties actually exposed and never guesses a URL.
 
-The LIPC preflight is the next diagnostic step when `lipc-probe -a` fails: it separately checks `lipc-probe -l`, repeats the full metadata inventory, and probes only matching WebReader/browser/reader services individually. It captures stderr and exit codes so a command failure can be distinguished from an absent URL property. It does not use `-v`, read property values, or make system changes.
+The LIPC preflight separately checks `lipc-probe -l`, the full metadata inventory, and selected per-service metadata probes. On the tested Kindle, service listing and individual probes succeed while full inventory exits 1. The targeted URL test therefore bypasses full inventory and verifies/reads only the three specific read-only string properties already identified.
 
 ## Retiring the KPP-dependent approach
 
