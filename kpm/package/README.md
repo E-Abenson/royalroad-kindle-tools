@@ -1,12 +1,13 @@
 # Royal Road Kindle Tools — KPM package
 
-This package provides KPM maintenance, Dropbox upload support, the existing KOReader plugins, and two **read-only LIPC diagnostics for Kindle WebReader**. The older standalone process-health diagnostic has been retired from installation and removed from the cached package scripts. The native KPP Mods probe and project KPP recovery launchers are also retired from deployment.
+This package provides KPM maintenance, Dropbox upload support, the existing KOReader plugins, and three **read-only LIPC diagnostics for Kindle WebReader**. The older standalone process-health diagnostic has been retired from installation and removed from the cached package scripts. The native KPP Mods probe and project KPP recovery launchers are also retired from deployment.
 
 ## Installed launchers
 
 - **KPM-Update-All** — refreshes repositories, upgrades packages, applies the deployment policy, removes retired launchers and cached scripts, and writes the version report.
 - **RR-WebReader-LIPC-Preflight** — a quick one-shot LIPC command preflight. It tests service listing, metadata inventory, and targeted per-service metadata probes, recording exit codes and bounded stdout/stderr excerpts. It never requests property values. The report uploads to `/Kindle tests`.
 - **RR-WebReader-IPC-Diagnostic** — a separate two-minute, read-only LIPC inventory and URI-property test. It lists property names and access flags without verbose values, then queries only string properties whose access flag is strictly `r`. URL credentials, query strings, and fragments are redacted. It uploads a report to `/Kindle tests`.
+- **RR-WebReader-Targeted-URL-Test** — a two-minute, narrowly scoped test of three properties already identified by the preflight: `appmgrd activeView`, `appmgrd peekHistoryView`, and `kppbrowser getLastOpenPage`. Before each read, it verifies the property is declared strictly read-only string (`r Str`); it records only URL/URI results and discards other values. It uploads a report to `/Kindle tests`.
 
 ## WebReader diagnostics
 
@@ -24,7 +25,7 @@ This is **not** an uninstall of upstream KPP Mods. The update does not remove th
 
 ## KPM cleanup
 
-The installed/retired inventory exists in one `deployment-policy.tsv` file. The package installer and updater use that same list. Retired launchers are removed from the visible Documents root, and retired scripts are also removed from the cached package directory. This removes the superseded `RR-WebReader-Diagnostic.sh` while preserving the LIPC Preflight and IPC Diagnostic launchers. Ordinary books, EPUBs, browser data, unrelated bookmarks, and other user files are preserved. Only a short cleanup count is added to `KPM-Update-All.log`.
+The installed/retired inventory exists in one `deployment-policy.tsv` file. The package installer and updater use that same list. Retired launchers are removed from the visible Documents root, and retired scripts are also removed from the cached package directory. This removes the superseded `RR-WebReader-Diagnostic.sh` while preserving the LIPC Preflight, IPC Diagnostic, and Targeted URL Test launchers. Ordinary books, EPUBs, browser data, unrelated bookmarks, and other user files are preserved. Only a short cleanup count is added to `KPM-Update-All.log`.
 
 ## Dropbox support and KOReader plugin
 
